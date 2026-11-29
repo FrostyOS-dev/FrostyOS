@@ -16,17 +16,21 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "Server.hpp"
+#include "Band.hpp"
 #include "Cursor.hpp"
 #include "Keys.hpp"
+#include "LayerArranger.hpp"
+#include "Window.hpp"
 
 #include <algorithm>
-#include <asm/input.h>
 #include <cmath>
 #include <errno.h>
 #include <signal.h>
 #include <stdio.h>
 #include <time.h>
 #include <unistd.h>
+
+#include <asm/input.h>
 
 #include <LibWM/Protocol.hpp>
 #include <LibWM/SharedMem.hpp>
@@ -50,6 +54,23 @@ namespace WM {
         return (uint64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
     }
 
+    static Band BandForKind(LayerKind k) {
+        switch (k) {
+        case LayerKind::Background:
+            return Band::Background;
+        case LayerKind::Bottom:
+            return Band::Bottom;
+        case LayerKind::Overlay:
+            return Band::Overlay;
+        default:
+            return Band::Top;
+        }
+    }
+
+    static int WireSize(uint32_t v) {
+        return v > (uint32_t)MaxLayerSize ? MaxLayerSize + 1 : (int)v;
+    }
+
     static bool IDOk(const Client& c, uint32_t id) {
         return id >= 1 && id <= P::LastClientId && !c.objects.count(id);
     }
@@ -68,6 +89,7 @@ namespace WM {
             Output o;
             o.display = &d;
             o.rect = {x, 0, x + (int)m.width, (int)m.height};
+            o.usable = o.rect;
             o.back.assign((size_t)m.width * m.height, BACKGROUND_COLOUR);
             o.damage = o.rect;
             outputs.push_back(std::move(o));
@@ -122,7 +144,9 @@ namespace WM {
                 if (waitMS < 0 || ms < waitMS)
                     waitMS = ms;
             };
-
+            
+            if (AnyLayoutDirty())
+                wakeIn(0);
             if (NeedsFrame())
                 wakeIn(nextFrame > now ? (int64_t)(nextFrame - now) : 0);
             if (input != nullptr && input->NextTimeoutMS(now) >= 0)
@@ -165,6 +189,8 @@ namespace WM {
                 input->Tick(NowMS());
             }
 
+            UpdateLayout();
+
             if (NeedsFrame() && NowMS() >= nextFrame) {
                 Repaint();
                 nextFrame = NowMS() + frameIntervalMS;
@@ -195,11 +221,13 @@ namespace WM {
             g_quit = 1;
         });
         actions.Register("focus-next", [this]() -> void {
-            if (windows.size() > 1)
-                SetFocus(windows.front().get(), true);
+            const auto& floating = bands.Of(Band::Floating);
+            if (floating.size() > 1)
+                SetFocus(floating.front(), true);
         });
 
         DamageCursor();
+
         input = std::make_unique<InputManager>(backend, *seat);
         return input->Initialise();
     }
@@ -211,6 +239,14 @@ namespace WM {
                 break;
             auto c = std::make_unique<Client>();
             c->conn = std::move(conn);
+            pid_t pid;
+            uid_t uid;
+            gid_t gid;
+            if (c->conn.PeerCred(pid, uid, gid)) {
+                c->pid = pid;
+                c->uid = uid;
+                c->credsKnown = true;
+            }
             clients.push_back(std::move(c));
             seen++;
         }
@@ -310,7 +346,51 @@ namespace WM {
             Obj o(Type::Window);
             o.window = w;
             c.objects.emplace(b.newID, std::move(o));
-            windows.push_back(w);
+            bands.Add(w.get(), Band::Floating);
+            return;
+        }
+        case P::Display::CreateLayerWindow: {
+            if (c.version < 3)
+                return c.Error(0, P::InvalidOpcode);
+            P::CreateLayerWindow b;
+            if (!Parse(m, b))
+                return c.Error(0, P::BadSize);
+            if (!IDOk(c, b.newID))
+                return c.Error(0, P::IdInUse);
+
+            LayerSpec spec;
+            if (b.layer > P::Layer::Overlay || (b.output != P::AnyOutput && b.output >= outputs.size()))
+                return c.Error(0, P::BadParams);
+            spec.kind = static_cast<LayerKind>(b.layer);
+            if (!MayCreateLayer(c, spec.kind))
+                return c.Error(0, P::NotPermitted);
+            spec.anchor = b.anchor;
+            spec.width = WireSize(b.width);
+            spec.height = WireSize(b.height);
+            spec.margin = {b.marginLeft, b.marginTop, b.marginRight, b.marginBottom};
+            spec.exclusive = b.exclusive;
+            spec.keyboard = b.keyboard;
+            spec.requestedOutput = b.output;
+            if (!LayerSpecValid(spec))
+                return c.Error(0, P::BadParams);
+            spec.order = nextLayerOrder++;
+
+            size_t home = b.output != P::AnyOutput ? b.output : (seat != nullptr ? OutputAt(seat->PointerX(), seat->PointerY()) : 0);
+            spec.exclusive = layerPolicy.ClampExclusive(spec.exclusive, spec.anchor, outputs[home].rect);
+
+            auto w = std::make_shared<WindowObj>();
+            w->owner = &c;
+            w->id = b.newID;
+            w->role = Role::Layer;
+            w->layer = spec;
+            w->sizeSource = SizeSource::Assigned;
+            w->output = home;
+
+            Obj o(Type::Window);
+            o.window = w;
+            c.objects.emplace(b.newID, std::move(o));
+            bands.Add(w.get(), BandForKind(spec.kind));
+            MarkLayoutDirty(w->output);
             return;
         }
         default:
@@ -377,12 +457,32 @@ namespace WM {
             if (!Parse(m, a))
                 return c.Error(id, P::BadSize);
             if (a.serial == 0 || a.serial > w.lastConfigureSerial)
-                return c.Error(id, P::BadSize);
+                return c.Error(id, P::BadSerial);
             auto it = std::find_if(w.configures.begin(), w.configures.end(), [&](const PendingConfigure& p) { return p.serial == a.serial; });
             if (it != w.configures.end()) {
                 w.ackedSerial = a.serial;
                 w.configures.erase(w.configures.begin(), it + 1);
             }
+            return;
+        }
+        case P::Window::SetLayerParams: {
+            if (w.role != Role::Layer)
+                return c.Error(id, P::InvalidObject);
+            P::SetLayerParams b;
+            if (!Parse(m, b))
+                return c.Error(id, P::BadSize);
+
+            LayerSpec spec = w.hasPendingLayer ? w.pendingLayer : w.layer;
+            spec.anchor = b.anchor;
+            spec.width = WireSize(b.width);
+            spec.height = WireSize(b.height);
+            spec.margin = {b.marginLeft, b.marginTop, b.marginRight, b.marginBottom};
+            spec.exclusive = b.exclusive;
+            spec.keyboard = b.keyboard;
+            if (!LayerSpecValid(spec))
+                return c.Error(id, P::BadParams);
+            w.pendingLayer = spec;
+            w.hasPendingLayer = true;
             return;
         }
         case P::Window::Frame:
@@ -392,13 +492,8 @@ namespace WM {
             Commit(w);
             return;
         case P::Window::Destroy: {
-            AddDamage(w.GetRect());
-            auto self = o.window;
-            ForgetWindow(self.get());
-            windows.erase(std::remove(windows.begin(), windows.end(), self), windows.end());
+            RemoveWindow(&w);
             c.objects.erase(id);
-            UpdatePointerFocus();
-            FixFocus();
             return;
         }
         default:
@@ -417,7 +512,7 @@ namespace WM {
             w.current = w.pending;
             w.pendingAttach = false;
 
-            if (w.current != nullptr) {
+            if (w.current != nullptr && w.role == Role::Normal) {
                 if (!w.placed)
                     PlaceNewWindow(w);
                 else if (w.sizeSource == SizeSource::Buffer)
@@ -431,6 +526,16 @@ namespace WM {
             }
         }
 
+        bool keyboardModeChanged = false;
+        if (w.role == Role::Layer && w.hasPendingLayer) {
+            LayerSpec spec = w.pendingLayer;
+            spec.exclusive = layerPolicy.ClampExclusive(spec.exclusive, spec.anchor, outputs[w.output].rect);
+            keyboardModeChanged = spec.keyboard != w.layer.keyboard;
+            w.layer = spec;
+            w.hasPendingLayer = false;
+            MarkLayoutDirty(w.output);
+        }
+
         if (w.current) {
             Rect bufr{0, 0, (int)w.current->width, (int)w.current->height};
             Rect content = w.Content();
@@ -439,10 +544,17 @@ namespace WM {
         w.pendingDamage = {};
         w.committedSerial = w.ackedSerial;
 
-        if (seat != nullptr && w.current != nullptr && keyboardFocus == nullptr)
+        if (seat != nullptr && w.role == Role::Normal && w.current != nullptr && keyboardFocus == nullptr)
             SetFocus(&w, false);
-        if (mapStateChanged)
+
+        if (mapStateChanged) {
             UpdatePointerFocus();
+            if (w.role == Role::Layer)
+                MarkLayoutDirty(w.output);
+        }
+
+        if (w.role == Role::Layer && (mapStateChanged || keyboardModeChanged))
+            UpdateExclusiveKeyboard();
 
         if (w.pendingFrame) {
             w.frameCB = true;
@@ -472,12 +584,12 @@ namespace WM {
             RepaintOutput(o);
 
         uint32_t t = (uint32_t)NowMS();
-        for (auto& w : windows) {
+        bands.ForEachBottomUp([&](WindowObj* w) {
             if (w->frameCB) {
                 w->frameCB = false;
                 w->owner->Send(w->id, P::Window::FrameDone, P::FrameDone{t});
             }
-        }
+        });
     }
 
     void Server::RepaintOutput(Output& o) {
@@ -495,14 +607,14 @@ namespace WM {
         for (int y = d.y0; y < d.y1; y++)
             std::fill_n(row(y, d.x0), d.x1 - d.x0, BACKGROUND_COLOUR);
 
-        for (auto& w : windows) {
+        bands.ForEachBottomUp([&](WindowObj* w) {
             if (!w->current)
-                continue;
+                return;
 
             Rect content = w->Content();
             Rect r = w->GetRect().Interset(d);
             if (r.Empty())
-                continue;
+                return;
 
             const BufferObj& b = *w->current;
             const uint8_t* base = b.pool->Data() + b.offset;
@@ -523,12 +635,12 @@ namespace WM {
                 }
                 letterbox(y, r.x0, covered.x0);
                 const uint32_t* src = (const uint32_t*)(base + (size_t)(y - content.y0) * b.stride) +  (covered.x0 - content.x0);
-                uint32_t* dst = row(y, r.x0);
-                for (int x = 0; x < r.x1 - r.x0; x++)
+                uint32_t* dst = row(y, covered.x0);
+                for (int x = 0; x < covered.Width(); x++)
                     dst[x] = opaque ? (src[x] | 0xFF000000) : BlendPreMul(src[x], dst[x]);
                 letterbox(y, covered.x1, r.x1);
             }
-        }
+        });
 
         if (seat != nullptr) {
             Rect cr = cursorRect.Interset(d);
@@ -546,17 +658,70 @@ namespace WM {
     }
 
     void Server::DropWindows(Client& c) {
-        for (auto& w : windows) {
-            if (w->owner == &c) {
-                AddDamage(w->GetRect());
-                ForgetWindow(w.get());
+        std::vector<WindowObj*> mine;
+        for (auto& [id, o] : c.objects) {
+            if (o.type == Type::Window)
+                mine.push_back(o.window.get());
+        }
+        for (WindowObj* w : mine)
+            RemoveWindow(w, false);
+        SettleFocus();
+    }
+
+    void Server::RemoveWindow(WindowObj* w, bool settle) {
+        AddDamage(w->GetRect());
+        ForgetWindow(w);
+        bool layer = w->role == Role::Layer;
+        size_t output = w->output;
+        bands.Remove(w);
+        if (layer)
+            MarkLayoutDirty(output);
+        if (settle)
+            SettleFocus();
+    }
+
+    void Server::SettleFocus() {
+        UpdatePointerFocus();
+        UpdateExclusiveKeyboard();
+        FixFocus();
+    }
+
+    bool Server::CanFocus(const WindowObj* w) const {
+        if (w->role == Role::Normal)
+            return true;
+        return w->layer.keyboard != LayerKeyboard::None;
+    }
+
+    WindowObj* Server::ExclusiveKeyboardWindow() const {
+        for (Band b : {Band::Overlay, Band::Top}) {
+            const auto& v = bands.Of(b);
+            for (auto it = v.rbegin(); it != v.rend(); ++it) {
+                if ((*it)->current != nullptr && (*it)->layer.keyboard == LayerKeyboard::Exclusive)
+                    return *it;
             }
         }
-        windows.erase(std::remove_if(windows.begin(), windows.end(), [&](auto& w) {
-            return w->owner == &c;
-        }), windows.end());
-        UpdatePointerFocus();
-        FixFocus();
+        return nullptr;
+    }
+
+    void Server::UpdateExclusiveKeyboard() {
+        if (seat == nullptr)
+            return;
+        if (WindowObj* exclusive = ExclusiveKeyboardWindow()) {
+            if (keyboardFocus != exclusive)
+                SetFocus(exclusive, false);
+            return;
+        }
+
+        if (keyboardFocus != nullptr && keyboardFocus->role == Role::Layer && (keyboardFocus->current == nullptr || !CanFocus(keyboardFocus)))
+            SetFocus(TopNormalWindow(), false);
+    }
+
+    WindowObj* Server::TopNormalWindow() {
+        return bands.FindTopDown([](WindowObj* w) { return w->role == Role::Normal; });
+    }
+
+    bool Server::MayCreateLayer(const Client& c, LayerKind kind) const {
+        return layerPolicy.Allows(c.credsKnown, c.uid, kind);
     }
 
     static uint32_t ToMS(uint64_t ns) {
@@ -569,7 +734,7 @@ namespace WM {
             return;
         // A window only sees releases and repeats for keys whose press it saw
         if (e.state == FOSI_KV_PRESS)
-            w->keysSent.reset(e.key);
+            w->keysSent.set(e.key);
         else if (!w->keysSent.test(e.key))
             return;
         if (e.state == FOSI_KV_RELEASE)
@@ -616,11 +781,9 @@ namespace WM {
 
     WindowObj* Server::WindowAt(double x, double y) const {
         int ix = (int)std::floor(x), iy = (int)std::floor(y);
-        for (auto it = windows.rbegin(); it != windows.rend(); it++) {
-            if ((*it)->current != nullptr && (*it)->GetRect().Contains(ix, iy))
-                return it->get();
-        }
-        return nullptr;
+        return bands.FindTopDown([&](WindowObj* w) {
+            return w->current != nullptr && w->GetRect().Contains(ix, iy);
+        });
     }
 
     void Server::UpdatePointerFocus() {
@@ -632,12 +795,17 @@ namespace WM {
         if (pointerFocus != nullptr)
             SendTo(pointerFocus, P::Window::PointerLeave, P::PointerLeave{nextSerial++});
         pointerFocus = target;
-        if (target != nullptr) {
+        if (target != nullptr)
             SendTo(target, P::Window::PointerEnter, P::PointerEnter{nextSerial++, P::ToFixed(target->LocalX(seat->PointerX())), P::ToFixed(target->LocalY(seat->PointerY()))});
-        }
     }
 
     void Server::SetFocus(WindowObj* w, bool raise) {
+        WindowObj* exclusive = ExclusiveKeyboardWindow();
+        if (exclusive != nullptr && w != exclusive)
+            return;
+
+        if (w != nullptr && !CanFocus(w))
+            return;
         if (raise && w != nullptr)
             RaiseWindow(w);
         if (w == keyboardFocus)
@@ -653,20 +821,14 @@ namespace WM {
         }
         keyboardFocus = w;
         if (w != nullptr) {
-            SendTo(w, P::Window::KeyboardEntry, P::KeyboardEnter{nextSerial++});
+            SendTo(w, P::Window::KeyboardEnter, P::KeyboardEnter{nextSerial++});
             SendTo(w, P::Window::Modifiers, P::ModifiersBody{nextSerial++, seat->Modifiers()});
         }
     }
 
     void Server::RaiseWindow(WindowObj* w) {
-        auto it = std::find_if(windows.begin(), windows.end(), [&](auto& p) {
-            return p.get() == w;
-        });
-
-        if (it == windows.end() || it + 1 == windows.end())
-            return;
-        std::rotate(it, it + 1, windows.end());
-        AddDamage(w->GetRect());
+        if (bands.Raise(w))
+            AddDamage(w->GetRect());
     }
 
     void Server::ForgetWindow(WindowObj* w) {
@@ -679,8 +841,11 @@ namespace WM {
     }
 
     void Server::FixFocus() {
-        if (seat != nullptr && keyboardFocus == nullptr && !windows.empty())
-            SetFocus(windows.back().get(), false);
+        if (seat == nullptr || keyboardFocus != nullptr)
+            return;
+        WindowObj* top = TopNormalWindow();
+        if (top != nullptr)
+            SetFocus(top, false);
     }
 
     void Server::DamageCursor() {
@@ -688,6 +853,55 @@ namespace WM {
         int x = (int)std::floor(seat->PointerX()), y = (int)std::floor(seat->PointerY());
         cursorRect = {x, y, x + CursorWidth, y + CursorHeight};
         AddDamage(cursorRect);
+    }
+
+    void Server::MarkLayoutDirty(size_t output) {
+        if (output < outputs.size())
+            outputs[output].layoutDirty = true;
+    }
+
+    bool Server::AnyLayoutDirty() const {
+        return std::any_of(outputs.begin(), outputs.end(), [](const Output& o) {
+            return o.layoutDirty;
+        });
+    }
+
+    void Server::UpdateLayout() {
+        for (size_t i = 0; i < outputs.size(); i++) {
+            if (!outputs[i].layoutDirty)
+                continue;
+            outputs[i].layoutDirty = false;
+            ArrangeOutput(i);
+        }
+    }
+
+    void Server::ArrangeOutput(size_t index) {
+        Output& out = outputs[index];
+
+        std::vector<WindowObj*> wins;
+        std::vector<LayerInput> inputs;
+        for (size_t b = 0; b < BandCount; b++) {
+            if (!GetBandInfo(static_cast<Band>(b)).isLayer)
+                continue;
+            for (WindowObj* w : bands.Of(static_cast<Band>(b))) {
+                if (w->output != index)
+                    continue;
+                wins.push_back(w);
+                inputs.push_back({w->layer, w->current != nullptr});
+            }
+        }
+
+        std::vector<Rect> frames;
+        Rect usable = ArrangeLayers(out.rect, inputs, frames);
+
+        for (size_t i = 0; i < wins.size(); i++) {
+            WindowObj& w = *wins[i];
+            if (w.placed && w.sizeSource == SizeSource::Assigned && w.frame == frames[i])
+                continue;
+            AssignFrame(w, frames[i], 0);
+        }
+
+        out.usable = usable;
     }
 
     static Insets ResolveInsets(const WindowObj&) {
@@ -705,7 +919,7 @@ namespace WM {
         }
 
         w.output = OutputAt(px, py);
-        const Rect& out = outputs[w.output].rect;
+        const Rect& out = outputs[w.output].usable;
 
         w.insets = ResolveInsets(w);
         int fw = (int)w.current->width + w.insets.left + w.insets.right;

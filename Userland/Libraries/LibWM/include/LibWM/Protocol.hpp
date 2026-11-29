@@ -21,7 +21,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stdint.h>
 
 namespace LibWM::Proto {
-    constexpr uint32_t Version = 2; // Configure is version 2
+    constexpr uint32_t Version = 3; // Configure is version 2, layer windows are version 3
     constexpr uint32_t LastClientId = 0xFEFFFFFF;
 
     enum : uint32_t {
@@ -36,11 +36,13 @@ namespace LibWM::Proto {
         IdInUse,
         BadPool,
         BadBuffer,
-        BadSerial
+        BadSerial,
+        BadParams,
+        NotPermitted
     };
 
     namespace Display {
-        enum Request : uint16_t { Hello = 0, Sync = 1, CreatePool = 2, CreateWindow = 3 };
+        enum Request : uint16_t { Hello = 0, Sync = 1, CreatePool = 2, CreateWindow = 3, CreateLayerWindow = 4 };
         enum Event   : uint16_t { Welcome = 0, SyncDone = 1, Error = 2 };
     }
 
@@ -54,17 +56,31 @@ namespace LibWM::Proto {
     }
 
     namespace Window {
-        enum Request : uint16_t { Attach = 0, Damage = 1, Frame = 2, Commit = 3, Destroy = 4, AckConfigure = 5 };
+        enum Request : uint16_t { Attach = 0, Damage = 1, Frame = 2, Commit = 3, Destroy = 4, AckConfigure = 5, SetLayerParams = 6 };
         enum Event   : uint16_t {
             FrameDone = 0,
             PointerEnter = 1, PointerLeave = 2, PointerMotion = 3, PointerButton = 4, PointerAxis = 5,
-            KeyboardEntry = 6, KeyboardLeave = 8, Key = 8, Modifiers = 9, Configure = 10
+            KeyboardEnter = 6, KeyboardLeave = 7, Key = 8, Modifiers = 9, Configure = 10
         };
     }
 
     namespace ConfigureFlag {
         enum : uint32_t { Activated = 1, Maximised = 2, Fullscreen = 4, Tiled = 8 };
     }
+
+    namespace Layer {
+        enum : uint32_t { Background = 0, Bottom = 1, Top = 2, Overlay = 3 };
+    }
+
+    namespace Anchor {
+        enum : uint32_t { Top = 1, Bottom = 2, Left = 4, Right = 8 };
+    }
+
+    namespace KeyboardMode {
+        enum : uint32_t { None = 0, OnDemand = 1, Exclusive = 2 };
+    }
+
+    constexpr uint32_t AnyOutput = 0xFFFFFFFF;
 
     struct Hello        { uint32_t version; };
     struct Welcome      { uint32_t version, width, height; };
@@ -91,6 +107,22 @@ namespace LibWM::Proto {
 
     struct Configure    { uint32_t serial, width, height, flags; };
     struct AckConfigure { uint32_t serial; };
+
+    struct CreateLayerWindow {
+        uint32_t newID, layer, anchor;
+        uint32_t width, height;
+        int32_t marginLeft, marginTop, marginRight, marginBottom;
+        int32_t exclusive;
+        uint32_t keyboard;
+        uint32_t output;
+    };
+
+    struct SetLayerParams {
+        uint32_t anchor, width, height;
+        int32_t marginLeft, marginTop, marginRight, marginBottom;
+        int32_t exclusive;
+        uint32_t keyboard;
+    };
 
     // Coordinates are window local and 24.8 fixed point
 

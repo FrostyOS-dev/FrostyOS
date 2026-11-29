@@ -17,11 +17,13 @@ set(window_manager_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Backends/FrostyOS/FrostyOSInputBackend.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Backends/FrostyOS/FrostyOSVideoBackend.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Backends/VideoBackend.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/BandStack.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Init.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/InputConfig.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/InputManager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Keymap.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Keys.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/LayerArranger.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/PixelFormat.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Seat.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Server.cpp

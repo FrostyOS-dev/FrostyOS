@@ -19,7 +19,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define _WM_SERVER_HPP
 
 #include <algorithm>
-#include <bitset>
 #include <memory>
 #include <stddef.h>
 #include <stdint.h>
@@ -31,12 +30,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <LibWM/Protocol.hpp>
 #include <LibWM/SharedMem.hpp>
 
+#include "BandStack.hpp"
 #include "Cursor.hpp"
 #include "InputConfig.hpp"
 #include "InputManager.hpp"
-#include "Keys.hpp"
+#include "LayerPolicy.hpp"
 #include "Rect.hpp"
 #include "Seat.hpp"
+#include "Window.hpp"
 
 #include "Backends/InputDevice.hpp"
 #include "Backends/VideoBackend.hpp"
@@ -45,70 +46,6 @@ namespace WM {
 
     using namespace LibWM;
     namespace P = LibWM::Proto;
-
-    struct BufferObj {
-        uint32_t id;
-        std::shared_ptr<SharedMemory> pool;
-        uint32_t offset, width, height, stride, format;
-        bool alive = true;
-    };
-
-    struct Insets { int left = 0, top = 0, right = 0, bottom = 0; };
-
-    enum class SizeSource {
-        Buffer,  // the client: the frame follows the size of the buffer
-        Assigned // the server: the frame has an assigned size
-    };
-
-    struct PendingConfigure {
-        uint32_t serial;
-        int width, height;
-        uint32_t flags;
-    };
-
-    struct Client;
-    struct WindowObj {
-        Client* owner;
-        uint32_t id;
-
-        Rect frame;
-        Insets insets;
-        SizeSource sizeSource = SizeSource::Buffer;
-        bool placed = false;
-        size_t output = 0; // home output, index into Server::outputs
-
-        std::vector<PendingConfigure> configures;
-        uint32_t lastConfigureSerial = 0;
-        uint32_t ackedSerial = 0;
-        uint32_t committedSerial = 0;
-        PendingConfigure lastConfigure = {};
-
-        std::shared_ptr<BufferObj> current;
-        std::shared_ptr<BufferObj> pending;
-        bool pendingAttach = false;
-        Rect pendingDamage;
-        bool pendingFrame = false, frameCB = false;
-        int commits = 0;
-        std::bitset<KeyCount> keysSent;
-
-        Rect Content() const {
-            return {frame.x0 + insets.left, frame.y0 + insets.top, frame.x1 - insets.right, frame.y1 - insets.bottom};
-        }
-
-        Rect GetRect() const {
-            if (!current)
-                return {frame.x0, frame.y0, frame.x0, frame.y0};
-            return frame;
-        }
-
-        double LocalX(double gx) const {
-            return gx - (frame.x0 + insets.left);
-        }
-
-        double LocalY(double gy) const {
-            return gy - (frame.y0 + insets.top);
-        }
-    };
 
     enum class Type {
         Pool,
@@ -127,6 +64,8 @@ namespace WM {
     struct Output {
         VideoDisplay* display = nullptr;
         Rect rect;
+        Rect usable;
+        bool layoutDirty = true;
         std::vector<uint32_t> back;
         Rect damage;
     };
@@ -136,6 +75,9 @@ namespace WM {
         std::unordered_map<uint32_t, Obj> objects;
         bool dead = false;
         uint32_t version = 0;
+        pid_t pid = 0;
+        uid_t uid = 0;
+        bool credsKnown = false;
 
         template <typename T>
         void Send(uint32_t obj, uint16_t op, const T& body) {
@@ -170,6 +112,8 @@ namespace WM {
 
         ActionRegistry& Actions() { return actions; }
 
+        void SetLayerPolicy(LayerPolicy policy) { layerPolicy = std::move(policy); }
+
     private:
         void AcceptClients();
         void Readable(Client& c);
@@ -192,6 +136,14 @@ namespace WM {
         void Repaint();
         void RepaintOutput(Output& o);
         void DropWindows(Client& c);
+        void RemoveWindow(WindowObj* w, bool settle = true);
+        void SettleFocus();
+
+        bool CanFocus(const WindowObj* w) const;
+        WindowObj* ExclusiveKeyboardWindow() const;
+        void UpdateExclusiveKeyboard();
+        WindowObj* TopNormalWindow();
+        bool MayCreateLayer(const Client& c, LayerKind kind) const;
 
         void OnKey(const KeyEvent& e) override;
         void OnModifiers(uint32_t mods) override;
@@ -206,6 +158,11 @@ namespace WM {
         void ForgetWindow(WindowObj* w);
         void FixFocus();
         void DamageCursor();
+
+        void MarkLayoutDirty(size_t output);
+        bool AnyLayoutDirty() const;
+        void UpdateLayout();
+        void ArrangeOutput(size_t index);
 
         void PlaceNewWindow(WindowObj& w);
         void FollowBuffer(WindowObj& w);
@@ -223,10 +180,9 @@ namespace WM {
         std::vector<std::unique_ptr<Client>> clients;
         int seen = 0;
 
-        std::vector<std::shared_ptr<WindowObj>> windows;
+        BandStack bands;
         std::vector<Output> outputs;
         bool frameScheduled = false;
-        int windowSerial = 0;
         uint64_t frameIntervalMS = 16;
         
         size_t clientCount = 0;
@@ -242,6 +198,8 @@ namespace WM {
         WindowObj* pointerFocus = nullptr;
         WindowObj* grabWindow = nullptr;
         uint32_t nextSerial = 1;
+        uint64_t nextLayerOrder = 1;
+        LayerPolicy layerPolicy;
 
         std::vector<uint32_t> cursorPixels = BuildCursorPixels();
         Rect cursorRect;
