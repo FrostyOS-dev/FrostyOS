@@ -43,7 +43,6 @@ namespace LibWM {
             fd = shm_open(name, O_RDWR | O_CREAT | O_EXCL, 0600);
             if (fd < 0 && errno != EEXIST) {
                 int e = errno;
-                fprintf(stderr, "shm_open failed: %s\n", strerror(e));
                 errno = e;
                 return {};
             }
@@ -57,7 +56,6 @@ namespace LibWM {
 
         if (ftruncate(fd, (off_t)size) < 0) {
             int e = errno;
-            fprintf(stderr, "ftruncate failed: %s\n", strerror(e));
             close(fd);
             errno = e;
             return {};
@@ -66,7 +64,6 @@ namespace LibWM {
         void* p = mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
         if (p == MAP_FAILED) {
             int e = errno;
-            fprintf(stderr, "mmap failed: %s\n", strerror(e));
             close(fd);
             errno = e;
             return {};
