@@ -125,7 +125,6 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/fs/InitRAMFS.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/fs/Pipe.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/fs/VFS.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/Graphics/Colour.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Graphics/Framebuffer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Graphics/VGAFont.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/ACPI/FADT.cpp

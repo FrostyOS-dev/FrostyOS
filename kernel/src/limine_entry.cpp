@@ -15,6 +15,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include "Graphics/Framebuffer.hpp"
 #include "limine.h"
 #include "debug.h"
 #include "kernel.hpp"
@@ -74,11 +75,26 @@ static volatile struct limine_module_request module_request = {
     .internal_modules = nullptr
 };
 
-void limine_request_fail(const char* request_name) {
+static void limine_request_fail(const char* request_name) {
     debug_puts("limine_request_fail: ");
     debug_puts(request_name);
     debug_puts("\n");
     while (true) {}
+}
+
+static PixelFormat BuildPixform(limine_framebuffer* fb) {
+#define PXF_CHECK(_bpp, rshift, rmask, gshift, gmask, bshift, bmask, format) if (fb->bpp == _bpp && fb->red_mask_shift == rshift && fb->red_mask_size == rmask && fb->green_mask_shift == gshift && fb->green_mask_size == gmask && fb->blue_mask_shift == bshift && fb->blue_mask_size == bmask) return format
+
+    PXF_CHECK(16, 11, 5,  5, 6,  0, 5, PixelFormat::RGB565);
+    PXF_CHECK(32, 16, 8,  8, 8,  0, 8, PixelFormat::XRGB8888);
+    PXF_CHECK(32, 16, 8,  8, 8,  0, 8, PixelFormat::ARGB8888);
+    PXF_CHECK(32,  8, 8, 16, 8, 24, 8, PixelFormat::BGRX8888);
+    PXF_CHECK(32,  8, 8, 16, 8, 24, 8, PixelFormat::BGRA8888);
+    PXF_CHECK(32, 24, 8, 16, 8,  8, 8, PixelFormat::RGBX8888);
+    PXF_CHECK(32, 24, 8, 16, 8,  8, 8, PixelFormat::RGBA8888);
+
+#undef PXF_CHECK
+    return PixelFormat::UNKNOWN;
 }
 
 void _start() {
@@ -109,13 +125,7 @@ void _start() {
         fb->width,
         fb->height,
         fb->pitch,
-        fb->bpp,
-        (uint8_t)((1 << fb->red_mask_size) - 1),
-        fb->red_mask_shift,
-        (uint8_t)((1 << fb->green_mask_size) - 1),
-        fb->green_mask_shift,
-        (uint8_t)((1 << fb->blue_mask_size) - 1),
-        fb->blue_mask_shift
+        BuildPixform(fb)
     };
     g_kernelParams.MemoryMap = (MemoryMapEntry**)memmap_request.response->entries;
     g_kernelParams.MemoryMapEntryCount = memmap_request.response->entry_count;

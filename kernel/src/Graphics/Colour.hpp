@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2024  Frosty515
+Copyright (©) 2024-2026  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -20,29 +20,52 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <stdint.h>
 
-class Colour
-{
+#include "Framebuffer.hpp"
+
+class Colour {
 public:
-    Colour();
-    Colour(uint8_t r, uint8_t g, uint8_t b);
+    Colour() = default;
+    Colour(uint8_t r, uint8_t g, uint8_t b) : m_r(r), m_g(g), m_b(b) {}
 
-    uint64_t Render(uint16_t bpp, uint8_t red_mask, uint8_t red_shift, uint8_t green_mask, uint8_t green_shift, uint8_t blue_mask, uint8_t blue_shift);
+    inline uint64_t Render(PixelFormat pixform) {
+        if (!m_dirty)
+            return m_colour;
+        switch (pixform) {
+        case PixelFormat::RGB565:
+            m_colour = (((m_r >> 3) & 0x1F) << 11) | (((m_g >> 2) & 0x3F) << 5) | ((m_b >> 3) & 0x1F);
+            break;
+        case PixelFormat::ARGB8888:
+        case PixelFormat::XRGB8888:
+            m_colour = 0xFF000000 | ((m_r & 0xFF) << 16) | ((m_g & 0xFF) << 8) | (m_b & 0xFF);
+            break;
+        case PixelFormat::BGRA8888:
+        case PixelFormat::BGRX8888:
+            m_colour = ((m_b & 0xFF) << 24) | ((m_g & 0xFF) << 16) | ((m_r & 0xFF) << 8) | 0xFF;
+            break;
+        case PixelFormat::RGBA8888:
+        case PixelFormat::RGBX8888:
+            m_colour = ((m_r & 0xFF) << 24) | ((m_g & 0xFF) << 16) | ((m_b & 0xFF) << 8) | 0xFF;
+            break;
+        }
+        m_dirty = false;
+        return m_colour;
+    }
 
-    uint8_t GetR() const;
-    uint8_t GetG() const;
-    uint8_t GetB() const;
+    inline uint8_t GetR() const { return m_r; }
+    inline uint8_t GetG() const { return m_g; }
+    inline uint8_t GetB() const { return m_b; }
 
-    void SetR(uint8_t r);
-    void SetG(uint8_t g);
-    void SetB(uint8_t b);
+    inline void SetR(uint8_t r) { m_r = r; }
+    inline void SetG(uint8_t g) { m_g = g; }
+    inline void SetB(uint8_t b) { m_b = b; }
 
 private:
-    bool m_dirty;
-    uint64_t m_colour;
+    bool m_dirty = true;
+    uint64_t m_colour = 0;
 
-    uint8_t m_r;
-    uint8_t m_g;
-    uint8_t m_b;
+    uint8_t m_r = 0;
+    uint8_t m_g = 0;
+    uint8_t m_b = 0;
 };
 
-#endif
+#endif /* _COLOUR_HPP */

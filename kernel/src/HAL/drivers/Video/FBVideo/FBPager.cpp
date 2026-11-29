@@ -59,7 +59,7 @@ namespace Video {
             page = VMM::Page::Alloc();
             if (page == nullptr)
                 return false;
-            page->physAddr = from_HHDM((uint64_t)fb->BaseAddress + offset);
+            page->physAddr = from_HHDM((uint64_t)fb->baseAddr + offset);
             page->protection = display->GetDefaultProt();
             obj->pages.Insert(page, offset);
         }

@@ -38,19 +38,18 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace Video {
     uint32_t PixelFormatFromFB(FrameBuffer* fb) {
-#define PXF_CHECK(_bpp, rshift, rmask, gshift, gmask, bshift, bmask, format) if (fb->bpp == _bpp && fb->red_shift == rshift && fb->red_mask == rmask && fb->green_shift == gshift && fb->green_mask == gmask && fb->blue_shift == bshift && fb->blue_mask == bmask) return format
-
-        PXF_CHECK(16, 11, 0x1F,  5, 0x3F,  0, 0x1F, FOSV_PIXFORM_RGB565);
-        PXF_CHECK(32, 16, 0xFF,  8, 0xFF,  0, 0xFF, FOSV_PIXFORM_XRGB8888);
-        PXF_CHECK(32, 16, 0xFF,  8, 0xFF,  0, 0xFF, FOSV_PIXFORM_ARGB8888);
-        PXF_CHECK(32,  8, 0xFF, 16, 0xFF, 24, 0xFF, FOSV_PIXFORM_BGRX8888);
-        PXF_CHECK(32,  8, 0xFF, 16, 0xFF, 24, 0xFF, FOSV_PIXFORM_BGRA8888);
-        PXF_CHECK(32, 24, 0xFF, 16, 0xFF,  8, 0xFF, FOSV_PIXFORM_RGBX8888);
-        PXF_CHECK(32, 24, 0xFF, 16, 0xFF,  8, 0xFF, FOSV_PIXFORM_RGBA8888);
-
-#undef PXF_CHECK
-
-        return FOSV_PIXFORM_UNKNOWN;
+        switch (fb->pixform) {
+#define PIXFORM_CASE(a) case PixelFormat::a: return FOSV_PIXFORM_##a;
+            PIXFORM_CASE(RGB565)
+            PIXFORM_CASE(ARGB8888)
+            PIXFORM_CASE(XRGB8888)
+            PIXFORM_CASE(BGRA8888)
+            PIXFORM_CASE(BGRX8888)
+            PIXFORM_CASE(RGBA8888)
+            PIXFORM_CASE(RGBX8888)
+            PIXFORM_CASE(UNKNOWN)
+#undef PIXFORM_CASE
+        }
     }
 
     FBDisplay::FBDisplay(uint64_t id) : Display(id), m_framebuffer(nullptr), m_device(nullptr), m_memObj(nullptr) {
@@ -103,7 +102,7 @@ namespace Video {
 
         size = MIN(size, bufferSize - offset);
 
-        memcpy(out, m_framebuffer->BaseAddress, size);
+        memcpy(out, m_framebuffer->baseAddr, size);
 
         if (bytesRead != nullptr)
             *bytesRead = size;
@@ -125,7 +124,7 @@ namespace Video {
 
         size = MIN(size, bufferSize - offset);
 
-        memcpy(m_framebuffer->BaseAddress, in, size);
+        memcpy(m_framebuffer->baseAddr, in, size);
 
         if (bytesWritten != nullptr)
             *bytesWritten = size;

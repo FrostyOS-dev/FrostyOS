@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2024  Frosty515
+Copyright (©) 2024-2026  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -20,21 +20,26 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <stdint.h>
 
-#include "Colour.hpp"
+enum class PixelFormat {
+    RGB565,
+    ARGB8888,
+    XRGB8888,
+    BGRA8888,
+    BGRX8888,
+    RGBA8888,
+    RGBX8888,
+    UNKNOWN
+};
 
 struct FrameBuffer {
-    void* BaseAddress;
+    void* baseAddr;
     uint64_t width;
     uint64_t height;
     uint64_t pitch;
-    uint16_t bpp;
-    uint8_t red_mask;
-    uint8_t red_shift;
-    uint8_t green_mask;
-    uint8_t green_shift;
-    uint8_t blue_mask;
-    uint8_t blue_shift;
+    PixelFormat pixform;
 };
+
+class Colour;
 
 void WriteToFrameBuffer(FrameBuffer* fb, uint64_t x, uint64_t y, Colour colour);
 void WriteToFrameBuffer(FrameBuffer* fb, uint64_t x, uint64_t y, uint8_t r, uint8_t g, uint8_t b);
