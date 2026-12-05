@@ -50,6 +50,7 @@ namespace Video {
             PIXFORM_CASE(UNKNOWN)
 #undef PIXFORM_CASE
         }
+        return FOSV_PIXFORM_UNKNOWN;
     }
 
     FBDisplay::FBDisplay(uint64_t id) : Display(id), m_framebuffer(nullptr), m_device(nullptr), m_memObj(nullptr) {
