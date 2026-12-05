@@ -16,6 +16,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "FBDisplay.hpp"
+#include "Memory/PageIndex.hpp"
 #include "FBPager.hpp"
 
 #include <stdint.h>
@@ -41,7 +42,7 @@ namespace Video {
         return nullptr; // not a valid operation
     }
 
-    bool FBDisplayPager::GetPage(VMM::MemoryObject* obj, uint64_t offset, VMM::Page** outPage, bool write) {
+    bool FBDisplayPager::GetPage(VMM::MemoryObject* obj, uint64_t offset, uint64_t* outPhys, bool write) {
         (void)write;
         if ((offset >> PAGE_SIZE_SHIFT) + 1 > obj->size)
             return false;
@@ -54,16 +55,13 @@ namespace Video {
         if (fb == nullptr)
             return false;
 
-        VMM::Page* page = obj->pages.Find(offset);
-        if (page == nullptr) {
-            page = VMM::Page::Alloc();
-            if (page == nullptr)
+        uint64_t phys = obj->pages.Get(offset);
+        if (phys == 0) {
+            phys = from_HHDM((uint64_t)fb->baseAddr + offset);
+            if (obj->pages.Insert(offset, phys) != VMM::PageIndex::Result::Ok)
                 return false;
-            page->physAddr = from_HHDM((uint64_t)fb->baseAddr + offset);
-            page->protection = display->GetDefaultProt();
-            obj->pages.Insert(page, offset);
         }
-        *outPage = page;
+        *outPhys = phys;
         return true;
     }
 

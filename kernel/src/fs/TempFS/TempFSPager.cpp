@@ -41,24 +41,28 @@ namespace FS {
 
     void* TempFSPager::AllocatePage() {
         void* phys = g_PMM->AllocatePage();
+        if (phys == nullptr)
+            return nullptr;
         memset(to_HHDM(phys), 0, PAGE_SIZE);
         return phys;
     }
 
-    bool TempFSPager::GetPage(VMM::MemoryObject* obj, uint64_t offset, VMM::Page** outPage, bool write) {
+    bool TempFSPager::GetPage(VMM::MemoryObject* obj, uint64_t offset, uint64_t* outPhys, bool write) {
         (void)write;
         if ((offset >> PAGE_SIZE_SHIFT) + 1 > obj->size)
             return false;
-        VMM::Page* page = obj->pages.Find(offset);
-        if (page == nullptr) {
-            page = VMM::Page::Alloc();
-            if (page == nullptr)
+        uint64_t phys = obj->pages.Get(offset);
+        if (phys == 0) {
+            void* frame = AllocatePage();
+            if (frame == nullptr)
                 return false;
-            page->physAddr = (uint64_t)AllocatePage();
-            page->protection = VMM::Protection::READ_WRITE_EXECUTE;
-            obj->pages.Insert(page, offset);
+            if (obj->pages.Insert(offset, (uint64_t)frame) != VMM::PageIndex::Result::Ok) {
+                FreePage(frame);
+                return false;
+            }
+            phys = (uint64_t)frame;
         }
-        *outPage = page;
+        *outPhys = phys;
         return true;
     }
 
@@ -70,14 +74,12 @@ namespace FS {
         if (from >= to)
             return;
         obj->lock.Lock();
-        obj->pages.ForEachFrom([&](uint64_t offset, VMM::Page* p) -> bool {
+        obj->pages.ForEachFrom([&](uint64_t offset, uint64_t phys) -> bool {
             if (offset >= to)
                 return false;
-            if (p->physAddr == 0)
-                return true;
             uint64_t s = from > offset ? from - offset : 0;
             uint64_t e = (to - offset) < PAGE_SIZE ? to - offset : PAGE_SIZE;
-            memset((uint8_t*)(to_HHDM(p->physAddr) + s), 0, e - s);
+            memset((uint8_t*)(to_HHDM(phys) + s), 0, e - s);
             return true;
         }, ALIGN_DOWN(from, PAGE_SIZE));
         obj->lock.Unlock();
@@ -86,17 +88,16 @@ namespace FS {
     void TempFSPager::DiscardPages(VMM::MemoryObject* obj, uint64_t fromOffset) {
         while (true) {
             obj->lock.Lock();
-            VMM::Page* page = obj->pages.FindGE(fromOffset);
-            if (page == nullptr) {
+            uint64_t offset = 0;
+            uint64_t phys = 0;
+            if (!obj->pages.FindGE(fromOffset, &offset, &phys)) {
                 obj->lock.Unlock();
                 return;
             }
-            obj->pages.Remove(page);
+            obj->pages.Remove(offset);
             obj->lock.Unlock();
 
-            if (page->physAddr != 0)
-                FreePage((void*)page->physAddr);
-            VMM::Page::Free(page);
+            FreePage((void*)phys);
         }
     }
 }

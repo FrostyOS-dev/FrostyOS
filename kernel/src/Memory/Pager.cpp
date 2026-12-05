@@ -16,7 +16,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "Pager.hpp"
+#include "PagingUtil.hpp"
 #include "PMM.hpp"
+#include "VMM.hpp"
+
+#include <stdint.h>
+#include <string.h>
+#include <util.h>
 
 namespace VMM {
     DefaultPager::DefaultPager() {
@@ -32,8 +38,24 @@ namespace VMM {
     }
 
 
-    bool DefaultPager::GetPage(MemoryObject* obj, uint64_t offset, Page** outPage, bool write) {
-        return false;
+    bool DefaultPager::GetPage(MemoryObject* obj, uint64_t offset, uint64_t* outPhys, bool write) {
+        (void)write;
+        if ((offset >> PAGE_SIZE_SHIFT) + 1 > obj->size)
+            return false;
+        uint64_t phys = obj->pages.Get(offset);
+        if (phys == 0) {
+            void* frame = AllocatePage();
+            if (frame == nullptr)
+                return false;
+            memset(to_HHDM(frame), 0, PAGE_SIZE);
+            if (obj->pages.Insert(offset, (uint64_t)frame) != PageIndex::Result::Ok) {
+                FreePage(frame);
+                return false;
+            }
+            phys = (uint64_t)frame;
+        }
+        *outPhys = phys;
+        return true;
     }
 
     void DefaultPager::FreePage(void* page) {

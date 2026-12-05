@@ -29,7 +29,7 @@ namespace Video {
         virtual ~FBDisplayPager() override;
 
         virtual void* AllocatePage() override;
-        virtual bool GetPage(VMM::MemoryObject* obj, uint64_t offset, VMM::Page** outPage, bool write) override;
+        virtual bool GetPage(VMM::MemoryObject* obj, uint64_t offset, uint64_t* outPhys, bool write) override;
         virtual void FreePage(void* page) override;
     };
 }

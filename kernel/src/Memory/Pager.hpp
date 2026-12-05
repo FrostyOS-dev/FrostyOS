@@ -22,7 +22,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace VMM {
     struct MemoryObject;
-    struct Page;
 
     // physical memory backed pager, subclasses can expand it to be more
     class DefaultPager {
@@ -31,7 +30,7 @@ namespace VMM {
         virtual ~DefaultPager();
 
         virtual void* AllocatePage(); // Allocate a physical page
-        virtual bool GetPage(MemoryObject* obj, uint64_t offset, Page** outPage, bool write); // obj is assumed to already be locked
+        virtual bool GetPage(MemoryObject* obj, uint64_t offset, uint64_t* outPhys, bool write); // obj is assumed to already be locked
         virtual void FreePage(void* page); // Free a physical page
 
     };

@@ -24,6 +24,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <DataStructures/AVLTree.hpp>
 
+#include "PageIndex.hpp"
 #include "Pager.hpp"
 
 class PageMapper;
@@ -62,15 +63,10 @@ namespace VMM {
         uint32_t flags;
     };
 
-    struct Page {
-        AVLTree::Node node;
-        uint64_t physAddr; // 0 when not assigned
-        Protection protection; // highest protection this page is capable of
-        bool isWired; // pageable
-        uint16_t flags;
-
-        static Page* Alloc();
-        static void Free(Page* p);
+    struct Anon {
+        uint32_t refCount;
+        uint32_t reserved;
+        uint64_t physAddr;
     };
 
     enum class ObjectKind : uint8_t {
@@ -83,7 +79,7 @@ namespace VMM {
         uint64_t size; // pages
         uint64_t refCount;
         ObjectKind kind;
-        AVLTree::IntrusiveTree<Page, offsetof(Page, node)> pages; // keyed by offset in bytes
+        PageIndex pages; // Anon: an Anon*, Backed: physical address of the resident frame
         DefaultPager* pager;
         void* pagerData;
         Mutex lock;
@@ -102,6 +98,7 @@ namespace VMM {
 
         struct {
             Protection protection;
+            Protection maxProtection;
             CacheType cacheType;
             bool user;
             bool needsCopy; // True if write fault should trigger an anonymous copy
@@ -119,6 +116,7 @@ namespace VMM {
         bool allocPhys;
         bool addrIsHint; // if provided address is unavailable and not null, allocate at a different address
         bool replace; // Allow for this allocation to replace any exisiting allocation(s)
+        Protection maxProtection = Protection::READ_WRITE_EXECUTE;
     };
 
     constexpr AllocFlags DEFAULT_KALLOC_FLAGS = {Protection::READ_WRITE, CacheType::DEFAULT, false, true, true, false, false, false};

@@ -488,9 +488,9 @@ namespace FS {
         if (m_memObj != nullptr) {
             void* addr = nullptr;
             m_memObj->lock.Lock();
-            VMM::Page* p = m_memObj->pages.Find(pageIndex << PAGE_SIZE_SHIFT);
-            if (p != nullptr && p->physAddr != 0)
-                addr = (void*)to_HHDM(p->physAddr);
+            uint64_t phys = m_memObj->pages.Get(pageIndex << PAGE_SIZE_SHIFT);
+            if (phys != 0)
+                addr = (void*)to_HHDM(phys);
             m_memObj->lock.Unlock();
             if (addr != nullptr)
                 return addr;
@@ -555,9 +555,8 @@ namespace FS {
             return 0;
         uint64_t count = 0;
         m_memObj->lock.Lock();
-        m_memObj->pages.ForEach([&](uint64_t, VMM::Page* p) -> bool {
-            if (p->physAddr != 0)
-                count++;
+        m_memObj->pages.ForEach([&](uint64_t, uint64_t) -> bool {
+            count++;
             return true;
         });
         m_memObj->lock.Unlock();
