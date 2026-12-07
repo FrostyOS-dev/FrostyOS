@@ -41,6 +41,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #ifdef __x86_64__
 #include <arch/x86_64/Memory/PagingInit.hpp>
+#include <arch/x86_64/Memory/PageMapper.hpp>
 
 #include <arch/x86_64/Scheduling/Task.hpp>
 #include <arch/x86_64/Scheduling/TaskUtil.hpp>
@@ -78,6 +79,9 @@ namespace Scheduler {
         Processor::DisableInterrupts();
         ProcessorState* state = GetCurrentProcessorState();
         Process* parent = thread->GetParent();
+#ifdef __x86_64__
+        x86_64_PageMapper::Activate(static_cast<x86_64_PageMapper*>(thread->runMapper), thread->GetRegisters().CR3);
+#endif
         if (parent != nullptr && parent->GetMode() == ProcessMode::USER) {
             state->processor->SwitchKernelStack(thread->GetKernelStack());
             state->processor->RestoreExtraContext(thread->GetExtraContext());
@@ -119,6 +123,7 @@ namespace Scheduler {
         processor->startAllowed = 0;
         memset(processor->runCounts, 0, sizeof(processor->runCounts));
         processor->currentThread = nullptr;
+        processor->activeMapper = nullptr;
         memset(&(processor->registers), 0, sizeof(processor->registers));
 
         g_processorCount++;
@@ -408,6 +413,7 @@ namespace Scheduler {
 #ifdef __x86_64__
         x86_64_SetThreadRegisters(&(thread->GetMutableRegisters()), thread->GetStack(), thread->GetEntryPoint(), process->GetMode(), mapper);
 #endif
+        thread->runMapper = mapper;
 
         if (process->GetMode() == ProcessMode::USER)
             GetCurrentProcessorState()->processor->InitExtraContext(thread->GetExtraContext());
@@ -783,6 +789,7 @@ namespace Scheduler {
         g_BSPState.id = 0;
         g_BSPState.processor = g_BSP;
         g_BSPState.currentThread = nullptr;
+        g_BSPState.activeMapper = nullptr;
         g_BSPState.isIdle = 0;
         g_BSPState.startAllowed = 0;
         for (uint32_t i = 0; i < NICE_LEVELS; i++)

@@ -26,6 +26,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #ifdef __x86_64__
 #include <arch/x86_64/ArchDefs.h>
+#include <arch/x86_64/CPUTable.hpp>
 #include <arch/x86_64/Panic.hpp>
 
 #include <arch/x86_64/interrupts/APIC/LocalAPIC.hpp>
@@ -132,6 +133,8 @@ bool InitMADT() {
     }
 
 #ifdef __x86_64__
+    if (!x86_64_CPUTable::Reserve(lapics.getCount()))
+        PANIC("Failed to reserve CPU table");
 
     for (uint64_t i = 0; i < lapics.getCount(); i++) { // use loop instead of Enumerate due to too many local variable accesses
         acpi_madt_lapic* lapic_table = lapics.get(i);

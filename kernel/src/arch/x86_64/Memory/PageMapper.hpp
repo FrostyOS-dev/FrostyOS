@@ -24,6 +24,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <Memory/PageMapper.hpp>
 
+#include "../CPUMask.hpp"
+
 class x86_64_PageMapper : public PageMapper {
 public:
     x86_64_PageMapper();
@@ -51,9 +53,16 @@ public:
 
     bool SwapToThis() override;
 
+    static void Activate(x86_64_PageMapper* next, uint64_t root);
+
 private:
+    void WaitUntilInactive();
+
     void* m_pageTable;
     spinlock_t m_lock;
+
+    bool m_hasMask;
+    x86_64_CPUMask m_activeCPUs;
 };
 
 PageMapper* CreatePageMapper();

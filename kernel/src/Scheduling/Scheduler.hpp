@@ -34,6 +34,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define DEFAULT_TIMESLICE 10
 
 class TTY;
+class PageMapper;
 
 namespace Scheduler {
     
@@ -55,6 +56,8 @@ namespace Scheduler {
         
         ProcessorState* next;
         ProcessorState* prev;
+
+        PageMapper* activeMapper;
     };
 
     struct OrphanCandidate {

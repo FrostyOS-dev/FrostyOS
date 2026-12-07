@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "ArchDefs.h"
 #include "CPUID.h"
+#include "CPUTable.hpp"
 #include "GDT.hpp"
 #include "MSR.h"
 #include "PIT.hpp"
@@ -33,6 +34,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "interrupts/APIC/IOAPIC.hpp"
 
 #include "Memory/PagingInit.hpp"
+#include "Memory/PagingUtil.hpp"
 
 #include "Scheduling/Task.hpp"
 #include "Scheduling/TaskUtil.hpp"
@@ -96,6 +98,9 @@ x86_64_Processor::~x86_64_Processor() {
     } else
         m_info.SIMDInfo.XSAVESize = 512;
 
+    x86_64_CPUTable::MarkOnline(static_cast<uint32_t>(m_state->id));
+    x86_64_FlushTLB();
+
     spinlock_release(&apLock);
 
     Scheduler::WaitForStart(m_state);
@@ -152,6 +157,9 @@ void x86_64_Processor::Init(uint64_t HHDMOffset, MemoryMapEntry** memoryMap, uin
 void x86_64_Processor::InitBSPLate() {
     if (!m_BSP)
         return;
+
+    if (!x86_64_CPUTable::IsReserved())
+        x86_64_CPUTable::Reserve(static_cast<uint32_t>(Scheduler::GetProcessorCount()));
 
     x86_64_IDT_SetISTS();
     assert(x86_64_InitSyscall());

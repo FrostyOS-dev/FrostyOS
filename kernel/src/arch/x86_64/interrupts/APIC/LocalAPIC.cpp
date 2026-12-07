@@ -21,7 +21,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "../IDT.hpp"
 #include "../ISR.hpp"
 
-#include "../../GDT.hpp"
+#include "../../CPUTable.hpp"
 #include "../../MSR.h"
 #include "../../Panic.hpp"
 #include "../../Processor.hpp"
@@ -43,6 +43,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Memory/PageMapper.hpp>
 #include <Memory/PagingUtil.hpp>
 #include <Memory/VMM.hpp>
+
+#include <Scheduling/Scheduler.hpp>
 
 #define x86_64_MSR_APIC_BASE 0x1B
 
@@ -137,8 +139,10 @@ void x86_64_LAPIC::Init(bool started) {
     spuriousVector |= 0x100; // enable
     WriteRegister(x86_64_LAPIC_Register::SpuriousIV, spuriousVector);
 
-    if (m_BSP)
+    if (m_BSP) {
         static_cast<x86_64_Processor*>(g_BSP)->SetLAPIC(this);
+        x86_64_CPUTable::Register(0, m_ID, &Scheduler::g_BSPState);
+    }
 }
 
 bool x86_64_LAPIC::InitTimer() {
@@ -225,6 +229,11 @@ void x86_64_LAPIC::AddNMISource(uint8_t LINT, bool activeLow, bool levelTriggere
 }
 
 void x86_64_LAPIC::StartCPU() {
+    if (!x86_64_CPUTable::IsReserved() || Scheduler::GetProcessorCount() >= x86_64_CPUTable::Capacity()) {
+        printf("Not starting AP %hhu: CPU table not reserved or full\n", m_ID);
+        return;
+    }
+
     if ((uint64_t)from_HHDM(g_KernelRootPageTable) > UINT32_MAX)
         PANIC("Unable to start AP, root page table is too high in physical memory");
 
@@ -239,6 +248,7 @@ void x86_64_LAPIC::StartCPU() {
     proc->SetLAPIC(this);
     Scheduler::ProcessorState* state = Scheduler::InitNewProcessor(proc);
     proc->SetCPUState(state);
+    x86_64_CPUTable::Register(static_cast<uint32_t>(state->id), m_ID, state);
 
     g_KPageMapper->MapPage(AP_TRAMP_LOAD, AP_TRAMP_LOAD, VMM::Protection::READ_WRITE_EXECUTE, false, VMM::CacheType::DEFAULT);
 

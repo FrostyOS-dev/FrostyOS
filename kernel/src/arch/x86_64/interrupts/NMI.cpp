@@ -20,13 +20,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "APIC/IPI.hpp"
 
 #include "../ArchDefs.h"
+#include "../CPUMask.hpp"
+#include "../CPUTable.hpp"
 #include "../Processor.hpp"
 
 #include "../Memory/PagingUtil.hpp"
 
 #include "../Scheduling/TaskUtil.hpp"
-
-#include "debug.h"
 
 #include <spinlock.h>
 #include <string.h>
@@ -90,12 +90,12 @@ namespace x86_64_GlobalNMI {
             cpuCount = Scheduler::GetProcessorCount() - 1; // Don't raise on current cpu
         if (cpuCount == 0)
             return;
-        spinlock_acquire(&g_NMIData.raiseLock);
+        spinlock_acquire_int(&g_NMIData.raiseLock);
         SetData(type, data, cpuCount);
         x86_64_IPI::RaiseIPI(lapic, 0, 0, x86_64_IPI::DeliveryMode::NMI, x86_64_IPI::TriggerMode::Edge, x86_64_IPI::DestMode::Physical, x86_64_IPI::DestShort::AllExcSelf);
         if (wait)
             WaitForCPUs(cpuCount);
-        spinlock_release(&g_NMIData.raiseLock);
+        spinlock_release_int(&g_NMIData.raiseLock);
     }
 
 }
@@ -127,28 +127,28 @@ namespace x86_64_LocalNMI { // for NMIs on a specific CPU
         if (current == nullptr || target == nullptr)
             return;
 
-        spinlock_acquire(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+        spinlock_acquire_int(&x86_64_GlobalNMI::g_NMIData.raiseLock);
 
         x86_64_LAPIC* currentLAPIC = current->GetLAPIC();
         if (currentLAPIC == nullptr) {
-            spinlock_release(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+            spinlock_release_int(&x86_64_GlobalNMI::g_NMIData.raiseLock);
             return;
         }
 
         if (target == nullptr) {
-            spinlock_release(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+            spinlock_release_int(&x86_64_GlobalNMI::g_NMIData.raiseLock);
             return;
         }
 
         x86_64_LAPIC* targetLAPIC = target->GetLAPIC();
         if (targetLAPIC == nullptr) {
-            spinlock_release(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+            spinlock_release_int(&x86_64_GlobalNMI::g_NMIData.raiseLock);
             return; 
         }
 
         LocalNMIData* NMIData = static_cast<LocalNMIData*>(target->NMIData);
         if (NMIData == nullptr) {
-            spinlock_release(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+            spinlock_release_int(&x86_64_GlobalNMI::g_NMIData.raiseLock);
             return; 
         }
 
@@ -178,14 +178,134 @@ namespace x86_64_LocalNMI { // for NMIs on a specific CPU
             Processor::EnableInterrupts(flags);
         }
 
+        spinlock_release_int(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+    }
+}
+
+namespace x86_64_Shootdown {
+    namespace {
+        struct Request {
+            uint64_t start;
+            uint64_t pageCount;
+        };
+
+        Request g_request = {0, 0};
+        x86_64_CPUMask g_pending;
+        x86_64_CPUMask g_targets;
+
+        constexpr uint64_t ACK_SPIN_LIMIT = 1UL << 28;
+
+        bool HasOtherCPU(const x86_64_CPUMask& mask, uint32_t self) {
+            for (uint32_t w = 0; w < mask.WordCount(); w++) {
+                uint64_t value = mask.LoadWord(w);
+                if (w == (self >> 6))
+                    value &= ~(1UL << (self & 63));
+                if (value != 0)
+                    return true;
+            }
+            return false;
+        }
+    }
+
+    bool Init(uint32_t cpuCapacity) {
+        return g_pending.Init(cpuCapacity) && g_targets.Init(cpuCapacity);
+    }
+
+    void Perform(const x86_64_CPUMask* scope, uint64_t start, uint64_t pageCount) {
+        if (!x86_64_CPUTable::IsReserved() || !g_pending.IsInitialised())
+            return; // single-CPU early boot
+
+        Scheduler::ProcessorState* state = GetCurrentProcessorState();
+        if (state == nullptr)
+            return;
+
+        x86_64_LAPIC* lapic = static_cast<x86_64_Processor*>(state->processor)->GetLAPIC();
+        if (lapic == nullptr)
+            return;
+
+        const x86_64_CPUMask& online = x86_64_CPUTable::OnlineMask();
+        const x86_64_CPUMask& source = scope != nullptr ? *scope : online;
+        const uint32_t self = static_cast<uint32_t>(state->id);
+        const uint32_t words = g_targets.WordCount();
+
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);
+
+        if (!HasOtherCPU(source, self))
+            return;
+
+        spinlock_acquire(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+
+        bool broadcast = Scheduler::isRunning() && x86_64_CPUTable::OnlineCount() == Scheduler::GetProcessorCount();
+        bool any = false;
+        for (uint32_t w = 0; w < words; w++) {
+            uint64_t keep = ~UINT64_C(0);
+            if (w == (self >> 6))
+                keep = ~(UINT64_C(1) << (self & 63));
+            uint64_t targets = source.LoadWord(w) & keep;
+            if (targets != (online.LoadWord(w) & keep))
+                broadcast = false;
+            g_targets.StoreWord(w, targets);
+            if (targets != 0)
+                any = true;
+        }
+
+        if (!any) {
+            spinlock_release(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+            return;
+        }
+
+        __atomic_store_n(&g_request.start, start, __ATOMIC_RELAXED);
+        __atomic_store_n(&g_request.pageCount, pageCount, __ATOMIC_RELAXED);
+        for (uint32_t w = 0; w < words; w++)
+            g_pending.StoreWord(w, g_targets.LoadWord(w));
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);
+
+        using namespace x86_64_IPI;
+        if (broadcast)
+            RaiseIPI(lapic, 0, 0, DeliveryMode::NMI, TriggerMode::Edge, DestMode::Physical, DestShort::AllExcSelf);
+        else {
+            g_targets.ForEach([&](uint32_t cpu) {
+                RaiseIPI(lapic, x86_64_CPUTable::GetAPICID(cpu), 0, DeliveryMode::NMI, TriggerMode::Edge, DestMode::Physical, DestShort::None);
+            });
+        }
+
+        uint64_t spins = 0;
+        while (g_pending.Any()) {
+            PAUSE();
+            if (++spins >= ACK_SPIN_LIMIT) {
+                PANIC("TLB shootdown timed out");
+            }
+        }
+
         spinlock_release(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+    }
+
+    bool HandleNMI() {
+        if (!g_pending.IsInitialised())
+            return false;
+
+        uint32_t cpu = x86_64_CPUTable::CurrentIndexNoGS();
+        if (cpu == X86_64_CPU_INVALID || !g_pending.Test(cpu))
+            return false; // not for this cpu
+
+        uint64_t start = __atomic_load_n(&g_request.start, __ATOMIC_RELAXED);
+        uint64_t count = __atomic_load_n(&g_request.pageCount, __ATOMIC_RELAXED);
+
+        x86_64_InvalidatePages(start, count * PAGE_SIZE);
+
+        g_pending.Clear(cpu);
+        return true;
     }
 }
 
 bool x86_64_HandleNMI(x86_64_ISR_Frame* frame) {
     using namespace x86_64_GlobalNMI;
+
+    bool status = x86_64_Shootdown::HandleNMI();
+    if (status && *reinterpret_cast<volatile x86_64_NMIType*>(&g_NMIData.type) == x86_64_NMIType::NONE)
+        return true;
+
     spinlock_acquire(&g_NMIData.lock);
-    bool status = false;
     if (g_NMIData.type != x86_64_NMIType::NONE) {
         status = true;
         x86_64_NMIType type = g_NMIData.type;

@@ -46,6 +46,7 @@ struct x86_64_NMI_InvPagesData {
 
 class x86_64_LAPIC;
 class x86_64_Processor;
+class x86_64_CPUMask;
 
 bool x86_64_HandleNMI(x86_64_ISR_Frame* frame);
 
@@ -61,6 +62,14 @@ namespace x86_64_LocalNMI { // for NMIs on a specific CPU
 
     void Raise(x86_64_Processor* current, Scheduler::ProcessorState* target, x86_64_NMIType type, void* data = nullptr, bool wait = true);
     void Raise(x86_64_Processor* current, x86_64_Processor* target, x86_64_NMIType type, void* data = nullptr, bool wait = true);
+}
+
+namespace x86_64_Shootdown {
+    bool Init(uint32_t cpuCapacity);
+
+    void Perform(const x86_64_CPUMask* scope, uint64_t start, uint64_t pageCount);
+
+    bool HandleNMI();
 }
 
 #endif /* _x86_64_NMI_HPP */

@@ -332,6 +332,7 @@ bool Thread::Fork(Thread* other, uint64_t newReturnValue, CPU_Registers* regs) {
     
     PageMapper* pageMapper = vmm->GetPageMapper();
     Processor::ForkRegisters(&m_Registers, regs, 0, pageMapper->GetPageTable());
+    runMapper = pageMapper;
 
     return true;
 }

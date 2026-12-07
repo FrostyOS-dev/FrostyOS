@@ -35,6 +35,7 @@ struct ThreadEntryPoint {
 };
 
 class Process;
+class PageMapper;
 
 namespace Scheduler {
     struct ProcessorState;
@@ -156,6 +157,8 @@ public:
 
     FutexWaitQueue* blockedFutex = nullptr;
     FutexWakeReason wakeReason = FutexWakeReason::None;
+
+    PageMapper* runMapper = nullptr;
 
     spinlock_t eventLock;
     bool eventWaitActive;

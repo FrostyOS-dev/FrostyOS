@@ -21,25 +21,28 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "PagingUtil.hpp"
 #include "PAT.hpp"
 
-#include "../interrupts/APIC/LocalAPIC.hpp"
-
 #include "../interrupts/NMI.hpp"
 
+#include "../CPUTable.hpp"
 #include "../Processor.hpp"
 
 #include <spinlock.h>
 #include <util.h>
+
+#include <HAL/Processor.hpp>
 
 #include <Memory/PageMapper.hpp>
 #include <Memory/PagingUtil.hpp>
 #include <Memory/PMM.hpp>
 #include <Memory/VMM.hpp>
 
-x86_64_PageMapper::x86_64_PageMapper() : m_pageTable(nullptr), m_lock(SPINLOCK_DEFAULT_VALUE) {
+#include <Scheduling/Scheduler.hpp>
+
+x86_64_PageMapper::x86_64_PageMapper() : m_pageTable(nullptr), m_lock(SPINLOCK_DEFAULT_VALUE), m_hasMask(false) {
     
 }
 
-x86_64_PageMapper::x86_64_PageMapper(void* pageTable) : m_pageTable(pageTable), m_lock(SPINLOCK_DEFAULT_VALUE) {
+x86_64_PageMapper::x86_64_PageMapper(void* pageTable) : m_pageTable(pageTable), m_lock(SPINLOCK_DEFAULT_VALUE), m_hasMask(false) {
 
 }
 
@@ -176,16 +179,17 @@ uint64_t x86_64_PageMapper::GetPhysicalAddr(uint64_t virt) {
 }
 
 void x86_64_PageMapper::InvalidatePages(uint64_t virt, size_t count, bool shootdown) {
+    if (count == 0)
+        return;
+
+    int flags = Processor::DisableInterrupts();
+
     x86_64_InvalidatePages(virt, count * PAGE_SIZE);
-    if (shootdown) {
-        x86_64_Processor* proc = static_cast<x86_64_Processor*>(GetCurrentProcessor());
-        if (proc != nullptr) {
-            x86_64_NMI_InvPagesData data = {virt, count};
-            x86_64_LAPIC* lapic = proc->GetLAPIC();
-            if (lapic != nullptr)
-                x86_64_GlobalNMI::Raise(lapic, x86_64_NMIType::INVPAGES, &data);
-        }
-    }
+    
+    if (shootdown)
+        x86_64_Shootdown::Perform(m_hasMask ? &m_activeCPUs : nullptr, virt, count);
+
+    Processor::EnableInterrupts(flags);
 }
 
 void x86_64_PageMapper::SetPageTable(void* pageTable) {
@@ -214,22 +218,78 @@ bool x86_64_PageMapper::isPermsReduction(VMM::Protection oldProt, VMM::Protectio
 }
 
 void x86_64_PageMapper::Create() {
+    if (x86_64_CPUTable::IsReserved() && m_activeCPUs.Init(x86_64_CPUTable::Capacity()))
+        m_hasMask = true;
+
     m_pageTable = to_HHDM(g_PMM->AllocatePage());
     void* kernelPageTable = ((x86_64_PageMapper*)g_KPageMapper)->m_pageTable;
     memcpy(m_pageTable, kernelPageTable, PAGE_SIZE);
 }
 
 void x86_64_PageMapper::Delete() {
+    WaitUntilInactive();
+
     g_PMM->FreePage(from_HHDM(m_pageTable));
     m_pageTable = nullptr;
+    m_hasMask = false;
+    m_activeCPUs.Destroy();
 }
 
 bool x86_64_PageMapper::SwapToThis() {
     if (m_pageTable == nullptr)
         return false;
 
-    x86_64_LoadCR3((uint64_t)from_HHDM(m_pageTable));
+    int flags = Processor::DisableInterrupts();
+
+    Scheduler::ProcessorState* state = GetCurrentProcessorState();
+    Thread* thread = state != nullptr ? state->currentThread : nullptr;
+
+    Activate(this, (uint64_t)from_HHDM(m_pageTable));
+    if (thread != nullptr)
+        thread->runMapper = this;
+
+    Processor::EnableInterrupts(flags);
     return true;
+}
+
+void x86_64_PageMapper::Activate(x86_64_PageMapper* next, uint64_t root) {
+    Scheduler::ProcessorState* state = GetCurrentProcessorState();
+
+    if (next != nullptr && !next->m_hasMask)
+        next = nullptr;
+
+    x86_64_PageMapper* prev = static_cast<x86_64_PageMapper*>(state->activeMapper);
+    const uint32_t cpu = static_cast<uint32_t>(state->id);
+
+    if (next != nullptr && next != nullptr)
+        next->m_activeCPUs.Set(cpu);
+
+    uint64_t current;
+    __asm__ volatile ("mov %%cr3, %0" : "=r"(current));
+    if (current != root)
+        x86_64_LoadCR3(root);
+
+    if (next != prev) {
+        state->activeMapper = next;
+        if (prev != nullptr)
+            prev->m_activeCPUs.Clear(cpu);
+    }
+}
+
+#define PAGE_MAPPER_DELETE_SPIN_LIMIT (1UL << 28)
+
+void x86_64_PageMapper::WaitUntilInactive() {
+    if (!m_hasMask)
+        return;
+
+    uint64_t spins = 0;
+    while (m_activeCPUs.Any()) {
+        PAUSE();
+        spins++;
+        if (spins >= PAGE_MAPPER_DELETE_SPIN_LIMIT) {
+            PANIC("x86_64_PageMapper::Delete() while the mapper is still loaded on a CPU");
+        }
+    }
 }
 
 PageMapper* CreatePageMapper() {
