@@ -127,6 +127,7 @@ PS2Controller::~PS2Controller() {
 }
 
 int PS2Controller::Init(DeviceManager::DeviceInfo* info) {
+    int state = Processor::DisableInterrupts();
     // Disable the controller
     int rc = SendCommand(PS2_CMD_DISABLE_PORT_1);
     if (rc < 0)
@@ -266,20 +267,26 @@ int PS2Controller::Init(DeviceManager::DeviceInfo* info) {
     if (rc < 0)
         return rc;
 
-    config = std::bit_cast<PS2Config>(data);
-    config.port1IRQEnabled = channel1Works;
-    config.port1TranslationEnabled = channel1Works;
-    config.port1ClockDisabled = !channel1Works;
+    data &= 0x8C; // keep: systemFlag, unused0, unused1
 
-    config.port2IRQEnabled = channel2Works;
-    config.port2ClockDisabled = !channel2Works;
+    if (channel1Works)
+        data |= 0x41; // port 1 irq, port 1 translation
+    else
+        data |= 0x10; // port 1 clock disabled
+
+    if (channel2Works)
+        data |= 0x2; // port 2 irq
+    else
+        data |= 0x20; // port 2 clock disabled
 
     rc = SendCommand(PS2_CMD_WRITE_CONFIG_BYTE);
     if (rc < 0)
         return rc;
-    rc = WriteData(std::bit_cast<uint8_t>(config));
+    rc = WriteData(data);
     if (rc < 0)
         return rc;
+
+    Processor::EnableInterrupts(state);
 
     DeviceManager::CreateParams params{};
     params.info = info;
