@@ -46,8 +46,6 @@ public:
     void SetPageTable(void* pageTable);
     void* GetPageTable() const override;
 
-    bool isPermsReduction(VMM::Protection oldProt, VMM::Protection newProt) const override;
-
     void Create() override;
     void Delete() override;
 

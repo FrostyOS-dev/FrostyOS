@@ -200,23 +200,6 @@ void* x86_64_PageMapper::GetPageTable() const {
     return m_pageTable;
 }
 
-bool x86_64_PageMapper::isPermsReduction(VMM::Protection oldProt, VMM::Protection newProt) const {
-    using namespace VMM;
-    switch (newProt) {
-    case Protection::READ:
-        return oldProt != newProt;
-    case Protection::WRITE:
-    case Protection::READ_WRITE:
-        return oldProt != Protection::EXECUTE && oldProt != Protection::READ_EXECUTE && oldProt != Protection::READ_WRITE_EXECUTE;
-    case Protection::EXECUTE:
-    case Protection::READ_EXECUTE:
-        return oldProt != Protection::WRITE && oldProt != Protection::READ_WRITE && oldProt != Protection::READ_WRITE_EXECUTE;
-    case Protection::READ_WRITE_EXECUTE:
-        return false;
-    }
-    return true;
-}
-
 void x86_64_PageMapper::Create() {
     if (x86_64_CPUTable::IsReserved() && m_activeCPUs.Init(x86_64_CPUTable::Capacity()))
         m_hasMask = true;

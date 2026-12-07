@@ -675,7 +675,7 @@ namespace VMM {
 
             m_mapEntriesLock.Unlock(); // need to hold the lock for the whole function to ensure it can't be unmapped on us part way through
 
-            shootdown |= (user ^ wasUser ) || m_pageMapper->isPermsReduction(oldProt, prot);
+            shootdown |= (user ^ wasUser ) || !isLessOrEqualProt(oldProt, prot);
 
             currentCount += count;
             first = false;

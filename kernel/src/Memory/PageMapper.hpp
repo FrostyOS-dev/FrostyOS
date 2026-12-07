@@ -39,8 +39,6 @@ public:
 
     virtual void* GetPageTable() const = 0;
 
-    virtual bool isPermsReduction(VMM::Protection oldProt, VMM::Protection newProt) const = 0;
-
     virtual void Create() = 0;
     virtual void Delete() = 0;
 
