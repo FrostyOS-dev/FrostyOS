@@ -1199,9 +1199,9 @@ namespace VMM {
             if (lock)
                 m_mapEntriesLock.Unlock();
 
-            m_vmRegionAllocator->FreePages(reinterpret_cast<void*>(virt), count, full, lock);
-
             ReleaseEntry(entry, true);
+
+            m_vmRegionAllocator->FreePages(reinterpret_cast<void*>(virt), count, full, lock);
 
             first = false;
             currentCount += count;
