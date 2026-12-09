@@ -23,6 +23,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stdio.h>
 
 #include <DataStructures/AVLTree.hpp>
+#include <DataStructures/IntrusiveList.hpp>
 
 #include "PageIndex.hpp"
 #include "Pager.hpp"
@@ -83,10 +84,12 @@ namespace VMM {
         DefaultPager* pager;
         void* pagerData;
         Mutex lock;
+        IntrusiveList attached;
     };
 
     struct MapEntry {
         AVLTree::Node node;
+
         uint64_t startVirt;
         uint64_t endVirt;
 
@@ -96,6 +99,9 @@ namespace VMM {
         MemoryObject* anon;
         uint64_t anonOffset; // bytes
 
+        PageMapper* mapper;
+        ListNode attach;
+
         struct {
             Protection protection;
             Protection maxProtection;
@@ -104,6 +110,7 @@ namespace VMM {
             bool needsCopy; // True if write fault should trigger an anonymous copy
             bool isPrivate;
             bool zero;
+            bool pagerRef;
         } flags;
     };
 
@@ -181,6 +188,7 @@ namespace VMM {
 
     MemoryObject* CreateMemObj();
     void ReleaseMemoryObject(MemoryObject* obj);
+    void TruncateMemoryObject(MemoryObject* obj, uint64_t newSizePages);
     void RefMemObj(MemoryObject* obj);
     bool UnrefMemObj(MemoryObject* obj);
     bool MemObjIsShared(MemoryObject* obj);

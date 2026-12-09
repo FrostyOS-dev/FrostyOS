@@ -191,7 +191,7 @@ int LoadELFFile(const char* path, void* base, Process* proc, const Credential& c
             uint64_t byteSize = ALIGN_DOWN(phdr.p_filesz, PAGE_SIZE);
             if (byteSize > 0) { // Don't need to remap this section as no kernel-mode writes occur
                 void* mem = nullptr;
-                rc = FS::VFS_MapFile((void*)phdr.p_vaddr, byteSize, prot, MAP_PRIVATE | MAP_FIXED, true, vnode, phdr.p_offset, &mem, vmm, cred);
+                rc = FS::VFS_MapFile((void*)phdr.p_vaddr, byteSize, prot, VMM::Protection::READ_WRITE_EXECUTE, MAP_PRIVATE | MAP_FIXED, true, vnode, phdr.p_offset, &mem, vmm, cred);
                 if (rc < 0 || mem == nullptr) {
                     vnode->Unlock();
                     FS::VFS_Close(vnode, cred);

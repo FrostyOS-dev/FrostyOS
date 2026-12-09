@@ -140,6 +140,9 @@ void x86_64_MapPage(void* pageTable, uint64_t virtualAddress, uint64_t physicalA
 bool x86_64_RemapPage(void* pageTable, uint64_t virtualAddress, uint32_t flags);
 void x86_64_UnmapPage(void* pageTable, uint64_t virtualAddress);
 
+uint64_t x86_64_UnmapRange(void* pageTable, uint64_t virtualAddress, uint64_t end);
+void x86_64_ReclaimTables(void* pageTable, uint64_t virtualAddress);
+
 void x86_64_Map2MiBPage(void* pageTable, uint64_t virtualAddress, uint64_t physicalAddress, uint32_t flags);
 void x86_64_Remap2MiBPage(void* pageTable, uint64_t virtualAddress, uint32_t flags);
 void x86_64_Unmap2MiBPage(void* pageTable, uint64_t virtualAddress);

@@ -15,7 +15,10 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include "TempFS.hpp"
 #include "TempFSPager.hpp"
+
+#include "../VFS.hpp"
 
 #include <stdint.h>
 #include <spinlock.h>
@@ -85,19 +88,11 @@ namespace FS {
         obj->lock.Unlock();
     }
 
-    void TempFSPager::DiscardPages(VMM::MemoryObject* obj, uint64_t fromOffset) {
-        while (true) {
-            obj->lock.Lock();
-            uint64_t offset = 0;
-            uint64_t phys = 0;
-            if (!obj->pages.FindGE(fromOffset, &offset, &phys)) {
-                obj->lock.Unlock();
-                return;
-            }
-            obj->pages.Remove(offset);
-            obj->lock.Unlock();
+    void TempFSPager::OnAttach(void* pagerData) {
+        RefVNode(static_cast<TempFSVNode*>(pagerData));
+    }
 
-            FreePage((void*)phys);
-        }
+    void TempFSPager::OnDetach(void* pagerData) {
+        UnrefVNode(static_cast<TempFSVNode*>(pagerData));
     }
 }

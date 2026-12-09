@@ -20,7 +20,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <stdint.h>
 
-#include <DataStructures/AVLTree.hpp>
 #include <DataStructures/LinkedList.hpp>
 
 #include <Memory/VMM.hpp>
@@ -78,23 +77,14 @@ namespace FS {
         virtual int Ioctl(size_t op, void* arg, int* result, Process* proc, const Credential& cred) override;
         virtual bool HasChildren() override;
 
-        void* GetAddr(uint64_t offset);
         VMM::Protection GetDefaultProt() const;
 
     private:
-        struct Block {
-            void* addr;
-            size_t pages;
-        };
-
         void* GetPageAddr(uint64_t pageIndex, bool create);
-        Block* CreateBlock(uint64_t offset, uint64_t pages); // offset and pages are page count numbers, not bytes
         void SyncObjSize(uint64_t minPages);
 
         bool EnsureMemObj();
         uint64_t CountResidentPages();
-
-        size_t m_blockCount;
 
         char* m_name;
         size_t m_nameLen;
@@ -105,7 +95,6 @@ namespace FS {
         VMM::MemoryObject* m_memObj;
         VMM::Protection m_defaultProt;
 
-        AVLTree::wAVLTree<uint64_t, Block*> m_blocks;
         LinkedList::RearInsertLinkedList<TempFSVNode> m_children;
     };
 }

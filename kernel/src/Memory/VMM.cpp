@@ -157,6 +157,7 @@ namespace VMM {
 
     // lock is held, refCount == 0
     static void DestroyMemoryObject(MemoryObject* obj) {
+        assert(obj->attached.Empty());
         obj->pages.Drain([&](uint64_t, uint64_t slot) -> void {
             ReleaseSlot(obj, slot);
         });
@@ -170,11 +171,39 @@ namespace VMM {
     }
 
     static inline MapEntry* CreateEntry() {
-        return static_cast<MapEntry*>(g_VMMHeap.CacheAlloc(g_entryCache, 0));
+        MapEntry* e = static_cast<MapEntry*>(g_VMMHeap.CacheAlloc(g_entryCache, 0));
+        if (e != nullptr) {
+            e->anonOffset = 0;
+            e->objectOffset = 0;
+            e->mapper = nullptr;
+            e->attach.prev = nullptr;
+            e->attach.next = nullptr;
+            e->flags.pagerRef = false;
+        }
+        return e;
     }
 
     static inline void FreeEntry(MapEntry* e) {
         g_VMMHeap.CacheFree(g_entryCache, e);
+    }
+
+    static inline void AttachEntry(MapEntry* e, MemoryObject* obj) {
+        obj->attached.PushFront(&e->attach);
+    }
+
+    static inline void DetachEntry(MapEntry* e, MemoryObject* obj) {
+        obj->attached.Remove(&e->attach);
+    }
+
+    static inline MapEntry* EntryFromAttach(ListNode* n) {
+        return reinterpret_cast<MapEntry*>(reinterpret_cast<uint8_t*>(n) - offsetof(MapEntry, attach));
+    }
+
+    static inline void PagerAttach(MapEntry* e, MemoryObject* obj) {
+        if (obj->pager == nullptr)
+            return;
+        e->flags.pagerRef = true;
+        obj->pager->OnAttach(obj->pagerData);
     }
 
     bool InitCaches() {
@@ -197,6 +226,7 @@ namespace VMM {
             obj->refCount = 0;
             obj->pager = nullptr;
             obj->pagerData = nullptr;
+            obj->kind = ObjectKind::Backed; // anon map must be set explicitly
         }
         return obj;
     }
@@ -309,10 +339,8 @@ namespace VMM {
         // Step 4: Build the map entry
         entry->startVirt = (uint64_t)pages;
         entry->endVirt = (uint64_t)pages + count * PAGE_SIZE;
-        entry->anon = anon;
-        entry->anonOffset = 0;
+        entry->anon = anon; // offset 0
         entry->object = nullptr;
-        entry->objectOffset = 0;
         entry->flags.protection = allocFlags.protection;
         entry->flags.maxProtection = allocFlags.maxProtection;
         entry->flags.cacheType = allocFlags.cacheType;
@@ -320,6 +348,7 @@ namespace VMM {
         entry->flags.needsCopy = false;
         entry->flags.isPrivate = allocFlags.isPrivate;
         entry->flags.zero = allocFlags.zero;
+        entry->mapper = m_pageMapper;
 
         m_mapEntriesLock.Lock();
         m_mapEntries.Insert(entry, (uint64_t)pages);
@@ -336,11 +365,7 @@ namespace VMM {
             return nullptr;
 
         uint64_t page = offset >> PAGE_SIZE_SHIFT;
-
-        obj->lock.Lock();
-        bool inRange = (page + count) <= obj->size;
-        obj->lock.Unlock();
-        if (!inRange)
+        if (page + count < page)
             return nullptr;
 
         // Step 1: get a VM region. doing this first as it is more likely to fail (whilst still being quite unlikely), and easier to cleanup
@@ -394,10 +419,27 @@ namespace VMM {
             anon->kind = ObjectKind::Anon;
         }
 
-        // Step 4: Allocate physical addresses if requested
+        // Step 4: Build the MapEntry
+        entry->startVirt = (uint64_t)pages;
+        entry->endVirt = entry->startVirt + count * PAGE_SIZE;
+        entry->anon = anon;
+        entry->object = obj;
+        entry->objectOffset = offset;
+        entry->flags.protection = allocFlags.protection;
+        entry->flags.maxProtection = allocFlags.maxProtection;
+        entry->flags.cacheType = allocFlags.cacheType;
+        entry->flags.user = allocFlags.user;
+        entry->flags.needsCopy = false;
+        entry->flags.isPrivate = allocFlags.isPrivate;
+        entry->flags.zero = false;
+        entry->mapper = m_pageMapper;
+
+        // Step 5: Allocate physical addresses if requested
+        obj->lock.Lock();
         if (allocFlags.allocPhys) {
-            obj->lock.Lock();
             for (uint64_t i = 0; i < count; i++) {
+                if (page + i >= obj->size)
+                    break;
                 uint64_t phys = 0;
                 if (!obj->pager->GetPage(obj, offset + i * PAGE_SIZE, &phys, false)) {
                     obj->lock.Unlock();
@@ -413,24 +455,12 @@ namespace VMM {
                 }
                 m_pageMapper->MapPage(((uint64_t)pages + i * PAGE_SIZE), phys, WithoutWrite(allocFlags.protection), allocFlags.user, allocFlags.cacheType);
             }
-            obj->lock.Unlock();
         }
 
-        // Step 5: Build the MapEntry
-        entry->startVirt = (uint64_t)pages;
-        entry->endVirt = entry->startVirt + count * PAGE_SIZE;
-        entry->anon = anon;
-        entry->object = obj;
-        entry->objectOffset = offset;
-        entry->flags.protection = allocFlags.protection;
-        entry->flags.maxProtection = allocFlags.maxProtection;
-        entry->flags.cacheType = allocFlags.cacheType;
-        entry->flags.user = allocFlags.user;
-        entry->flags.needsCopy = false;
-        entry->flags.isPrivate = allocFlags.isPrivate;
-        entry->flags.zero = false;
-
         RefMemObj(obj);
+        AttachEntry(entry, obj);
+        obj->lock.Unlock();
+        PagerAttach(entry, obj);
 
         m_mapEntriesLock.Lock();
         m_mapEntries.Insert(entry, (uint64_t)pages);
@@ -537,6 +567,8 @@ namespace VMM {
         entry->flags.needsCopy = false;
         entry->flags.isPrivate = flags.isPrivate;
         entry->flags.zero = flags.zero;
+        entry->mapper = m_pageMapper;
+        AttachEntry(entry, obj);
 
         obj->lock.Unlock();
 
@@ -783,63 +815,86 @@ namespace VMM {
         const bool needsCopy = entry->flags.needsCopy;
 
         // Lock handoff
-        (anon != nullptr ? anon->lock : obj->lock).Lock();
+        if (anon != nullptr)
+            anon->lock.Lock();
+        if (obj != nullptr)
+            obj->lock.Lock();
         m_mapEntriesLock.Unlock();
 
         bool result = false;
         bool bus = false;
 
-        if (anon == nullptr) {
+        if (obj != nullptr && (objKey >> PAGE_SIZE_SHIFT) >= obj->size)
+            bus = true;
+        else if (anon == nullptr) {
             uint64_t phys = 0;
             if (!obj->pager->GetPage(obj, objKey, &phys, code.write))
                 bus = true;
             else
                 result = code.present ? m_pageMapper->RemapPage(virtAddr, prot, user, cacheType)
                                       : m_pageMapper->MapPage(virtAddr, phys, prot, user, cacheType);
-            obj->lock.Unlock();
-            if (busError != nullptr)
-                *busError = bus;
-            return result;
-        }
-
-        const uint64_t slot = anon->pages.Get(anonKey);
-        if (slot != 0) {
-            Anon* ap = SlotToAnon(slot);
-            const bool needsCow = isPrivate && (needsCopy || AnonIsShared(ap));
-            if (code.write && needsCow) {
-                Anon* na = NewAnon(ap->physAddr, false);
-                if (na != nullptr) {
+        } else {
+            const uint64_t slot = anon->pages.Get(anonKey);
+            if (slot != 0) {
+                Anon* ap = SlotToAnon(slot);
+                const bool needsCow = isPrivate && (needsCopy || AnonIsShared(ap));
+                if (code.write && needsCow) {
+                    Anon* na = NewAnon(ap->physAddr, false);
+                    if (na != nullptr) {
+                        const bool replaced = m_pageMapper->GetPhysicalAddr(virtAddr) != 0;
+                        if (m_pageMapper->MapPage(virtAddr, na->physAddr, prot, user, cacheType)) {
+                            anon->pages.Replace(anonKey, AnonToSlot(na));
+                            if (replaced)
+                                m_pageMapper->InvalidatePages(virtAddr, 1, true);
+                            AnonUnref(ap);
+                            result = true;
+                        } else
+                            AnonUnref(na);
+                    }
+                } else {
                     const bool replaced = m_pageMapper->GetPhysicalAddr(virtAddr) != 0;
-                    if (m_pageMapper->MapPage(virtAddr, na->physAddr, prot, user, cacheType)) {
-                        anon->pages.Replace(anonKey, AnonToSlot(na));
-                        if (replaced)
-                            m_pageMapper->InvalidatePages(virtAddr, 1, true);
-                        AnonUnref(ap);
-                        result = true;
-                    } else
-                        AnonUnref(na);
+                    const Protection mp = needsCow ? WithoutWrite(prot) : prot;
+                    result = code.present ? m_pageMapper->RemapPage(virtAddr, mp, user, cacheType)
+                                          : m_pageMapper->MapPage(virtAddr, ap->physAddr, mp, user, cacheType);
+                    if (replaced)
+                        m_pageMapper->InvalidatePages(virtAddr, 1, true);
+                }
+            } else if (obj != nullptr) {
+                uint64_t phys = 0;
+                if (!obj->pager->GetPage(obj, objKey, &phys, code.write))
+                    bus = true;
+                else if (code.write) {
+                    Anon* na = NewAnon(phys, false);
+                    if (na != nullptr) {
+                        if (anon->pages.Insert(anonKey, AnonToSlot(na)) != PageIndex::Result::Ok)
+                            AnonUnref(na);
+                        else {
+                            const bool replaced = m_pageMapper->GetPhysicalAddr(virtAddr) != 0;
+                            if (m_pageMapper->MapPage(virtAddr, na->physAddr, prot, user, cacheType)) {
+                                if (replaced)
+                                    m_pageMapper->InvalidatePages(virtAddr, 1, true);
+                                result = true;
+                            } else {
+                                anon->pages.Remove(anonKey);
+                                AnonUnref(na);
+                            }
+                        }
+                    }
+                } else {
+                    const bool replaced = m_pageMapper->GetPhysicalAddr(virtAddr) != 0;
+                    result = m_pageMapper->MapPage(virtAddr, phys, WithoutWrite(prot), user, cacheType);
+                    if (replaced)
+                        m_pageMapper->InvalidatePages(virtAddr, 1, true);
                 }
             } else {
-                const bool replaced = m_pageMapper->GetPhysicalAddr(virtAddr) != 0;
-                const Protection mp = needsCow ? WithoutWrite(prot) : prot;
-                result = code.present ? m_pageMapper->RemapPage(virtAddr, mp, user, cacheType)
-                                      : m_pageMapper->MapPage(virtAddr, ap->physAddr, mp, user, cacheType);
-                if (replaced)
-                    m_pageMapper->InvalidatePages(virtAddr, 1, true);
-            }
-        } else if (obj != nullptr) {
-            obj->lock.Lock();
-            uint64_t phys = 0;
-            if (!obj->pager->GetPage(obj, objKey, &phys, code.write))
-                bus = true;
-            else if (code.write) {
-                Anon* na = NewAnon(phys, false);
+                Anon* na = NewAnon(0, zero);
                 if (na != nullptr) {
                     if (anon->pages.Insert(anonKey, AnonToSlot(na)) != PageIndex::Result::Ok)
                         AnonUnref(na);
                     else {
+                        const Protection mp = (isPrivate && needsCopy) ? WithoutWrite(prot) : prot;
                         const bool replaced = m_pageMapper->GetPhysicalAddr(virtAddr) != 0;
-                        if (m_pageMapper->MapPage(virtAddr, na->physAddr, prot, user, cacheType)) {
+                        if (m_pageMapper->MapPage(virtAddr, na->physAddr, mp, user, cacheType)) {
                             if (replaced)
                                 m_pageMapper->InvalidatePages(virtAddr, 1, true);
                             result = true;
@@ -849,34 +904,13 @@ namespace VMM {
                         }
                     }
                 }
-            } else {
-                const bool replaced = m_pageMapper->GetPhysicalAddr(virtAddr) != 0;
-                result = m_pageMapper->MapPage(virtAddr, phys, WithoutWrite(prot), user, cacheType);
-                if (replaced)
-                    m_pageMapper->InvalidatePages(virtAddr, 1, true);
-            }
-            obj->lock.Unlock();
-        } else {
-            Anon* na = NewAnon(0, zero);
-            if (na != nullptr) {
-                if (anon->pages.Insert(anonKey, AnonToSlot(na)) != PageIndex::Result::Ok)
-                    AnonUnref(na);
-                else {
-                    const Protection mp = (isPrivate && needsCopy) ? WithoutWrite(prot) : prot;
-                    const bool replaced = m_pageMapper->GetPhysicalAddr(virtAddr) != 0;
-                    if (m_pageMapper->MapPage(virtAddr, na->physAddr, mp, user, cacheType)) {
-                        if (replaced)
-                            m_pageMapper->InvalidatePages(virtAddr, 1, true);
-                        result = true;
-                    } else {
-                        anon->pages.Remove(anonKey);
-                        AnonUnref(na);
-                    }
-                }
             }
         }
 
-        anon->lock.Unlock();
+        if (obj != nullptr)
+            obj->lock.Unlock();
+        if (anon != nullptr)
+            anon->lock.Unlock();
         if (busError != nullptr)
             *busError = bus;
         return result;
@@ -945,25 +979,43 @@ namespace VMM {
             size_t bytesInRegion = entry->endVirt - virtAddr;
             size_t bytesToProcess = MIN(bytesInPage, MIN(bytesInRegion, maxSize - totalCopied));
 
+            if (entry->object != nullptr) {
+                MemoryObject* o = entry->object;
+                o->lock.Lock();
+                const bool pastEOF = ((entry->objectOffset + pageIndex * PAGE_SIZE) >> PAGE_SIZE_SHIFT) >= o->size;
+                o->lock.Unlock();
+                if (pastEOF) {
+                    m_mapEntriesLock.Unlock();
+                    if (outSize != nullptr)
+                        *outSize = totalCopied;
+                    return false;
+                }
+            }
+
             const char* srcHHDM = nullptr;
             bool isZeroPage = false;
+            MemoryObject* held = nullptr;
 
             // Step 1: Resolve HHDM pointer or demand-zero state
             if (entry->anon != nullptr) {
                 MemoryObject* anon = entry->anon;
                 anon->lock.Lock();
                 uint64_t slot = anon->pages.Get(pageIndex * PAGE_SIZE + entry->anonOffset);
-                if (slot != 0 && SlotToAnon(slot)->physAddr != 0)
+                if (slot != 0 && SlotToAnon(slot)->physAddr != 0) {
                     srcHHDM = reinterpret_cast<const char*>(to_HHDM(SlotToAnon(slot)->physAddr)) + pageOffset;
-                anon->lock.Unlock();
+                    held = anon;
+                } else
+                    anon->lock.Unlock();
 
                 if (srcHHDM == nullptr && entry->object != nullptr) { // private file page not yet copied
                     MemoryObject* obj = entry->object;
                     obj->lock.Lock();
                     uint64_t phys = obj->pages.Get(entry->objectOffset + pageIndex * PAGE_SIZE);
-                    if (phys != 0)
+                    if (phys != 0) {
                         srcHHDM = reinterpret_cast<const char*>(to_HHDM(phys)) + pageOffset;
-                    obj->lock.Unlock();
+                        held = obj;
+                    } else
+                        obj->lock.Unlock();
                 }
                 if (srcHHDM == nullptr && entry->flags.zero)
                     isZeroPage = true;
@@ -971,11 +1023,14 @@ namespace VMM {
                 MemoryObject* obj = entry->object;
                 obj->lock.Lock();
                 uint64_t phys = obj->pages.Get(entry->objectOffset + pageIndex * PAGE_SIZE);
-                if (phys != 0)
+                if (phys != 0) {
                     srcHHDM = reinterpret_cast<const char*>(to_HHDM(phys)) + pageOffset;
-                else if (entry->flags.zero)
-                    isZeroPage = true;
-                obj->lock.Unlock();
+                    held = obj;
+                } else {
+                    if (entry->flags.zero)
+                        isZeroPage = true;
+                    obj->lock.Unlock();
+                }
             }
 
             // Step 2: Handle unpopulated file-backed pages safely
@@ -1009,12 +1064,17 @@ namespace VMM {
                 totalCopied++;
 
                 if (c == '\0') {
+                    if (held != nullptr)
+                        held->lock.Unlock();
                     m_mapEntriesLock.Unlock();
                     if (outSize != nullptr)
                         *outSize = totalCopied;
                     return true; // Null terminator reached
                 }
             }
+
+            if (held != nullptr)
+                held->lock.Unlock();
 
             virtAddr += bytesToProcess;
         }
@@ -1076,6 +1136,15 @@ namespace VMM {
             }
 
             c->flags = e->flags;
+            c->mapper = m_pageMapper;
+
+            if (c->object != nullptr) {
+                c->object->lock.Lock();
+                AttachEntry(c, c->object);
+                c->object->lock.Unlock();
+                if (c->flags.pagerRef)
+                    c->object->pager->OnAttach(c->object->pagerData);
+            }
             m_mapEntries.Insert(c, c->startVirt);
             return true;
         });
@@ -1117,9 +1186,14 @@ namespace VMM {
     }
 
     MapEntry* VMM::SplitMapEntry(MapEntry* entry, uint64_t lowerPages, MapEntry* spare) {
+        MemoryObject* obj = entry->object;
+        if (obj != nullptr)
+            obj->lock.Lock();
+
         spare->startVirt = entry->startVirt + lowerPages * PAGE_SIZE;
         spare->endVirt = entry->endVirt;
         spare->flags = entry->flags;
+        spare->mapper = entry->mapper;
 
         if (entry->anon != nullptr) {
             spare->anonOffset = entry->anonOffset + lowerPages * PAGE_SIZE;
@@ -1131,10 +1205,17 @@ namespace VMM {
             spare->objectOffset = entry->objectOffset + lowerPages * PAGE_SIZE;
             spare->object = entry->object;
             RefMemObj(spare->object);
+            AttachEntry(spare, obj);
         } else
             spare->object = nullptr;
 
         entry->endVirt = spare->startVirt;
+
+        if (obj != nullptr) {
+            obj->lock.Unlock();
+            if (spare->flags.pagerRef)
+                obj->pager->OnAttach(obj->pagerData);
+        }
         return spare;
     }
 
@@ -1242,6 +1323,17 @@ namespace VMM {
             return false;
         }
         uint64_t rel = virt - e->startVirt;
+
+        if (e->object != nullptr) {
+            e->object->lock.Lock();
+            const bool pastEOF = ((e->objectOffset + rel) >> PAGE_SIZE_SHIFT) >= e->object->size;
+            e->object->lock.Unlock();
+            if (pastEOF) {
+                m_mapEntriesLock.Unlock();
+                return false;
+            }
+        }
+
         bool ready = false;
 
         if (e->anon != nullptr) {
@@ -1313,6 +1405,14 @@ namespace VMM {
         const bool exclusive = e->flags.isPrivate && !e->flags.needsCopy;
         MemoryObject* anon = e->anon;
         MemoryObject* obj = e->object;
+
+        DefaultPager* hookPager = nullptr;
+        void* hookData = nullptr;
+        if (obj != nullptr && e->flags.pagerRef) {
+            hookPager = obj->pager;
+            hookData = obj->pagerData;
+        }
+
         uint64_t lo = UINT64_MAX;
         uint64_t hi = 0;
         auto unmap = [&](uint64_t rel) {
@@ -1365,17 +1465,70 @@ namespace VMM {
         }
         if (obj != nullptr) {
             obj->lock.Lock();
+            DetachEntry(e, obj);
             if (UnrefMemObj(obj))
                 DestroyMemoryObject(obj);
             else
                 obj->lock.Unlock();
         }
         FreeEntry(e);
+
+        if (hookPager != nullptr)
+            hookPager->OnDetach(hookData);
     }
 
 
     void ReleaseMemoryObject(MemoryObject* obj) {
         if (UnrefMemObj(obj))
             DestroyUnpublishedMemoryObject(obj);
+    }
+
+    void TruncateMemoryObject(MemoryObject* obj, uint64_t newSizePages) {
+        assert(obj->kind == ObjectKind::Backed);
+        const uint64_t cutoff = newSizePages << PAGE_SIZE_SHIFT;
+
+        obj->lock.Lock();
+        if (newSizePages >= obj->size) {
+            obj->size = newSizePages;
+            obj->lock.Unlock();
+            return;
+        }
+        obj->size = newSizePages;
+
+        for (ListNode* n = obj->attached.head; n != nullptr; n = n->next) {
+            MapEntry* e = EntryFromAttach(n);
+            const uint64_t len = e->endVirt - e->startVirt;
+            if (e->objectOffset + len <= cutoff)
+                continue;
+
+            const uint64_t fromOff = e->objectOffset > cutoff ? e->objectOffset : cutoff;
+            const uint64_t va = e->startVirt + (fromOff - e->objectOffset);
+            const uint64_t pages = (e->endVirt - va) >> PAGE_SIZE_SHIFT;
+
+            e->mapper->UnmapRange(va, pages);
+            e->mapper->InvalidatePages(va, pages, true);
+            e->mapper->ReclaimTables(va, pages);
+        }
+        obj->lock.Unlock();
+
+        uint64_t frames[256];
+        uint64_t from = cutoff;
+        while (true) {
+            size_t count = 0;
+            uint64_t off = 0;
+            uint64_t slot = 0;
+            obj->lock.Lock();
+            while (count < 256 && obj->pages.FindGE(from, &off, &slot)) {
+                obj->pages.Remove(off);
+                frames[count++] = slot;
+                from = off + PAGE_SIZE;
+            }
+            obj->lock.Unlock();
+
+            for (size_t i = 0; i < count; i++)
+                ReleaseSlot(obj, frames[i]);
+            if (count < 256)
+                break;
+        }
     }
 }

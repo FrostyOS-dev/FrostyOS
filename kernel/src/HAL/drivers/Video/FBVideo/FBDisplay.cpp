@@ -150,6 +150,7 @@ namespace Video {
             m_memObj->pagerData = this;
             m_memObj->size = DIV_ROUNDUP(bufferSize, PAGE_SIZE);
             m_memObj->refCount = 1;
+            m_memObj->kind = VMM::ObjectKind::Backed;
         }
         m_lock.Unlock();
 

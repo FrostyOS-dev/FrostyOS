@@ -33,6 +33,9 @@ namespace VMM {
         virtual bool GetPage(MemoryObject* obj, uint64_t offset, uint64_t* outPhys, bool write); // obj is assumed to already be locked
         virtual void FreePage(void* page); // Free a physical page
 
+        virtual void OnAttach(void* pagerData);
+        virtual void OnDetach(void* pagerData);
+
     };
 
     extern DefaultPager* g_defaultPager;

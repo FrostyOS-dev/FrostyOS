@@ -91,18 +91,12 @@ namespace FS {
     }
 
     
-    TempFSVNode::TempFSVNode(VFS* vfs) : VNode(vfs), m_blockCount(0), m_name(nullptr), m_nameLen(0), m_linkDest(nullptr), m_linkLen(0), m_memObj(nullptr), m_defaultProt(VMM::Protection::READ_WRITE), m_blocks(), m_children() {
+    TempFSVNode::TempFSVNode(VFS* vfs) : VNode(vfs), m_name(nullptr), m_nameLen(0), m_linkDest(nullptr), m_linkLen(0), m_memObj(nullptr), m_defaultProt(VMM::Protection::READ_WRITE), m_children() {
 
     }
 
     TempFSVNode::~TempFSVNode() {
         assert(m_children.getCount() == 0 && "directory freed while it still has children");
-        m_blocks.forEach([&](uint64_t, Block* block) -> bool {
-            VMM::g_KVMM->FreePages(block->addr);
-            delete block;
-            return true;
-        });
-        m_blocks.Clear();
         if (m_memObj != nullptr)
             VMM::ReleaseMemoryObject(m_memObj);
         delete[] m_name;
@@ -146,7 +140,10 @@ namespace FS {
         if (offset + size < offset || offset + size > (uint64_t)INT64_MAX)
             return -EFBIG;
 
-        if (m_memObj != nullptr && offset > m_attr.size)
+        if (!EnsureMemObj())
+            return -ENOMEM;
+
+        if (offset > m_attr.size)
             static_cast<TempFS*>(m_vfs)->GetPager()->ZeroRange(m_memObj, m_attr.size, offset);
         SyncObjSize((offset + size + PAGE_SIZE - 1) >> PAGE_SIZE_SHIFT);
 
@@ -328,9 +325,6 @@ namespace FS {
         if (offset + size < offset)
             return -EFBIG;
 
-        if (offset + size > ALIGN_UP_BASE2(m_attr.size, PAGE_SIZE))
-            return -EINVAL;
-
         if (!EnsureMemObj())
             return -ENOMEM;
 
@@ -362,42 +356,13 @@ namespace FS {
         }
 
         uint64_t newPages = DIV_ROUNDUP(newSize, PAGE_SIZE);
-        uint64_t cutoff = newPages << PAGE_SIZE_SHIFT;
-
         m_attr.size = newSize;
-        SyncObjSize(0);
         if (obj == nullptr)
             return ESUCCESS;
 
-        pager->ZeroRange(obj, newSize, cutoff);
+        pager->ZeroRange(obj, newSize, newPages << PAGE_SIZE_SHIFT);
 
-        bool userMapped = __atomic_load_n(&obj->refCount, __ATOMIC_ACQUIRE) > m_blockCount + 1; // each block and vnode hold 1 ref
-
-        if (userMapped) {
-            // TODO: reverse map to revoke user mappings
-            pager->ZeroRange(obj, cutoff, UINT64_MAX);
-            return ESUCCESS;
-        }
-
-        while (true) {
-            m_blocks.lock();
-            AVLTree::wAVLTreeNode* node = m_blocks.FindNodeOrHigher(newPages);
-            if (node == nullptr) {
-                m_blocks.unlock();
-                break;
-            }
-
-            Block* b = reinterpret_cast<Block*>(node->value);
-            m_blocks.RemoveNode(node);
-            m_blocks.unlock();
-
-            assert(b->pages == 1);
-            VMM::g_KVMM->FreePages(b->addr);
-            m_blockCount--;
-            delete b;
-        }
-
-        pager->DiscardPages(obj, cutoff);
+        VMM::TruncateMemoryObject(obj, newPages);
         return ESUCCESS;
     }
 
@@ -468,58 +433,25 @@ namespace FS {
         return m_children.getCount() != 0;
     }
 
-    void* TempFSVNode::GetAddr(uint64_t offset) {
-        void* addr = GetPageAddr(offset >> PAGE_SIZE_SHIFT, false);
-        return addr == nullptr ? nullptr : (void*)((uint64_t)addr + offset % PAGE_SIZE);
-    }
-
     VMM::Protection TempFSVNode::GetDefaultProt() const {
         return m_defaultProt;
     }
     
     void* TempFSVNode::GetPageAddr(uint64_t pageIndex, bool create) {
-        AVLTree::wAVLTreeNode* node = m_blocks.FindNodeOrLower(pageIndex);
-        if (node != nullptr) {
-            Block* b = reinterpret_cast<Block*>(node->value);
-            if (pageIndex < node->key + b->pages)
-                return (void*)((uint64_t)b->addr + (pageIndex - node->key) * PAGE_SIZE);
-        }
-
-        if (m_memObj != nullptr) {
-            void* addr = nullptr;
-            m_memObj->lock.Lock();
-            uint64_t phys = m_memObj->pages.Get(pageIndex << PAGE_SIZE_SHIFT);
-            if (phys != 0)
-                addr = (void*)to_HHDM(phys);
-            m_memObj->lock.Unlock();
-            if (addr != nullptr)
-                return addr;
-        }
-
-        if (!create)
+        if (m_memObj == nullptr && (!create || !EnsureMemObj()))
             return nullptr;
-        Block* b = CreateBlock(pageIndex, 1);
-        return b != nullptr ? b->addr : nullptr;
-    }
 
-    TempFSVNode::Block* TempFSVNode::CreateBlock(uint64_t offset, uint64_t pages) {
-        if (!EnsureMemObj())
-            return nullptr;
-        
-        Block* block = new Block;
-        block->pages = pages;
-        block->addr = VMM::g_KVMM->AllocMemObjAnonPages(pages, this, offset << PAGE_SIZE_SHIFT, VMM::DEFAULT_KALLOC_FLAGS, &m_memObj, static_cast<TempFS*>(m_vfs)->GetPager());
-        if (block->addr == nullptr) {
-            delete block;
-            return nullptr;
-        }
+        TempFSPager* pager = static_cast<TempFS*>(m_vfs)->GetPager();
+        uint64_t phys = 0;
+        m_memObj->lock.Lock();
+        if (create) {
+            if (!pager->GetPage(m_memObj, pageIndex << PAGE_SIZE_SHIFT, &phys, true))
+                phys = 0;
+        } else
+            phys = m_memObj->pages.Get(pageIndex << PAGE_SIZE_SHIFT);
+        m_memObj->lock.Unlock();
 
-        m_blockCount++;
-        SyncObjSize(offset + pages);
-
-        m_defaultProt = VMM::Protection::READ_WRITE;
-        m_blocks.Insert(offset, block);
-        return block;
+        return phys != 0 ? (void*)to_HHDM(phys) : nullptr;
     }
 
     void TempFSVNode::SyncObjSize(uint64_t minPages) {

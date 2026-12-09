@@ -62,5 +62,11 @@ namespace VMM {
         g_PMM->FreePage(page);
     }
 
+    void DefaultPager::OnAttach(void*) {        
+    }
+
+    void DefaultPager::OnDetach(void*) {        
+    }
+
     DefaultPager* g_defaultPager = nullptr;
 }

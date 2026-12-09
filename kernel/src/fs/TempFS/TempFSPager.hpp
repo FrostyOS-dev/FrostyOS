@@ -34,8 +34,10 @@ namespace FS {
         virtual bool GetPage(VMM::MemoryObject* obj, uint64_t offset, uint64_t* outPhys, bool write) override; // obj is assumed to already be locked
         virtual void FreePage(void* page) override;
 
+        virtual void OnAttach(void* pagerData) override;
+        virtual void OnDetach(void* pagerData) override;
+
         void ZeroRange(VMM::MemoryObject* obj, uint64_t from, uint64_t to);
-        void DiscardPages(VMM::MemoryObject* obj, uint64_t fromOffset);
     };
 }
 

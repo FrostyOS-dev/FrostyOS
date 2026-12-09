@@ -20,6 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <assert.h>
 #include <string.h>
+#include <util.h>
 
 #include <Memory/PagingUtil.hpp>
 #include <Memory/PMM.hpp>
@@ -183,6 +184,58 @@ void x86_64_UnmapPage(void* pageTable, uint64_t virtualAddress) {
 
     // loop through the stack and delete any empty page tables
     for (uint64_t i = 0; i < count; i++) {
+        uint64_t* entry = (uint64_t*)entryStack[i];
+        if (entry == nullptr)
+            return;
+        uint64_t* table = (uint64_t*)to_HHDM(*entry & 0x000F'FFFF'FFFF'F000);
+        for (uint64_t j = 0; j < 512; j++) {
+            if (table[j] & 1)
+                return;
+        }
+        g_PMM->FreePage(from_HHDM(table));
+        *entry = 0;
+    }
+}
+
+static inline uint64_t NextBoundary(uint64_t va, uint64_t span) {
+    uint64_t next = ALIGN_DOWN(va, span) + span;
+    return next > va ? next : UINT64_MAX;
+}
+
+uint64_t x86_64_UnmapRange(void* pageTable, uint64_t virtualAddress, uint64_t end) {
+    uint64_t levels = x86_64_Is5LevelPagingSupported() ? 5 : 4;
+    for (uint64_t i = levels; i >= 2; i--) {
+        uint64_t pageTableEntry = (uint64_t)pageTable + ((virtualAddress >> (12 + (i - 1) * 9)) & 0x1FF) * 8;
+        void* next = x86_64_GetNextPageTable((void*)pageTableEntry, i);
+        if (next == nullptr) {
+            uint64_t span = (uint64_t)1 << (12 + (i - 1) * 9);
+            return NextBoundary(virtualAddress, span);
+        }
+        pageTable = to_HHDM(next);
+    }
+
+    uint64_t* pt = (uint64_t*)pageTable;
+    uint64_t stop = MIN(end, NextBoundary(virtualAddress, 512 * PAGE_SIZE));
+    for (; virtualAddress < stop; virtualAddress += PAGE_SIZE)
+        pt[(virtualAddress >> 12) & 0x1FF] = 0;
+    return stop;
+}
+
+void x86_64_ReclaimTables(void* pageTable, uint64_t virtualAddress) {
+    uint64_t count = x86_64_Is5LevelPagingSupported() ? 5 : 4;
+    uint64_t entryStack[4];
+    memset(entryStack, 0, sizeof(entryStack));
+
+    for (uint64_t i = count; i >= 2; i--) {
+        uint64_t pageTableEntry = (uint64_t)pageTable + ((virtualAddress >> (12 + (i - 1) * 9)) & 0x1FF) * 8;
+        void* next = x86_64_GetNextPageTable((void*)pageTableEntry, i);
+        if (next == nullptr)
+            break;
+        entryStack[i - 2] = pageTableEntry;
+        pageTable = to_HHDM(next);
+    }
+
+    for (uint64_t i = 0; i < count - 1; i++) {
         uint64_t* entry = (uint64_t*)entryStack[i];
         if (entry == nullptr)
             return;

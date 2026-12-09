@@ -236,8 +236,10 @@ namespace FS {
     int VFS_OpenExec(const char* path, VNode** out, VAttr* outAttr, VNode* cwd, const Credential& cred);
     int VFS_Close(VNode* vnode, const Credential& cred);
 
+    VMM::Protection VFS_MaxMapProtection(int openFlags, int mapFlags);
+
     // Map a vnode into memory. Flags are assumed to be pre-validated.
-    int VFS_MapFile(void* hint, size_t length, VMM::Protection prot, int flags, bool user, VNode* vnode, uint64_t offset, void** addr, VMM::VMM* vmm, const Credential& cred);
+    int VFS_MapFile(void* hint, size_t length, VMM::Protection prot, VMM::Protection maxProt, int flags, bool user, VNode* vnode, uint64_t offset, void** addr, VMM::VMM* vmm, const Credential& cred);
 
     int VFS_BuildPath(VNode* vnode, char* buf, size_t size, const Credential& cred);
     int VFS_BuildRelativePath(VNode* fromDir, VNode* to, char* buf, size_t size, const Credential& cred);

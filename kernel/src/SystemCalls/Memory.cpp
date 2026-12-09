@@ -104,7 +104,7 @@ void* sys_mmap(void* addr, size_t length, int prot, int flags, sys_mmapExtraArgs
         }
     
         vnode->Lock();
-        int rc = FS::VFS_MapFile(addr, pageCount * PAGE_SIZE, protection, flags, true, vnode, kArgs.offset, &mem, vmm, proc->GetCred());
+        int rc = FS::VFS_MapFile(addr, pageCount * PAGE_SIZE, protection, FS::VFS_MaxMapProtection(desc->GetFlagsAndAccess(), flags), flags, true, vnode, kArgs.offset, &mem, vmm, proc->GetCred());
         vnode->Unlock();
         desc->Unref();
         if (rc < 0)

@@ -673,12 +673,23 @@ namespace FS {
         return rc;
     }
 
-    int VFS_MapFile(void* hint, size_t length, VMM::Protection prot, int flags, bool user, VNode* vnode, uint64_t offset, void** addr, VMM::VMM* vmm, const Credential& cred) {
+    VMM::Protection VFS_MaxMapProtection(int openFlags, int mapFlags) {
+        uint8_t max = static_cast<uint8_t>(VMM::Protection::READ_EXECUTE);
+        if ((mapFlags & MAP_PRIVATE) > 0 || (openFlags & O_ACCMODE) == O_RDWR)
+            max |= static_cast<uint8_t>(VMM::Protection::WRITE);
+        return static_cast<VMM::Protection>(max);
+    }
+
+    int VFS_MapFile(void* hint, size_t length, VMM::Protection prot, VMM::Protection maxProt, int flags, bool user, VNode* vnode, uint64_t offset, void** addr, VMM::VMM* vmm, const Credential& cred) {
         if (vmm == nullptr || vnode == nullptr || addr == nullptr)
             return -EINVAL;
 
+        if ((static_cast<uint8_t>(prot) & ~static_cast<uint8_t>(maxProt)) != 0)
+            return -EACCES;
+
         VMM::AllocFlags allocFlags = VMM::DEFAULT_ALLOC_FLAGS;
         allocFlags.protection = prot;
+        allocFlags.maxProtection = maxProt;
         allocFlags.user = user;
         allocFlags.isPrivate = (flags & MAP_PRIVATE) > 0;
         allocFlags.allocPhys = (flags & MAP_POPULATE) > 0;
