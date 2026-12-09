@@ -138,7 +138,11 @@ bool FileDescriptor::isOpen() const {
 }
 
 int FileDescriptor::Read(void* buf, size_t count, size_t* realCount) {
-    if (buf == nullptr || realCount == nullptr)
+    return Read(buf, count, m_offset, realCount, true);
+}
+
+int FileDescriptor::Read(void* buf, size_t count, int64_t offset, size_t* realCount, bool setOffset) {
+    if (buf == nullptr || realCount == nullptr || offset < 0)
         return -EINVAL;
 
     if (count == 0) {
@@ -193,10 +197,12 @@ int FileDescriptor::Read(void* buf, size_t count, size_t* realCount) {
         }
         size_t bytesRead = 0;
         m_vnode->Lock();
-        rc = m_vnode->Read(buf, count, GetFlags() & O_NONBLOCK, m_offset, &bytesRead, m_cred);
+        rc = m_vnode->Read(buf, count, GetFlags() & O_NONBLOCK, offset, &bytesRead, m_cred);
         m_vnode->Unlock();
-        m_offset += bytesRead;
+        offset += bytesRead;
         *realCount = bytesRead;
+        if (setOffset)
+            m_offset = offset;
         break;
     }
     case FDType::Directory: {
@@ -210,7 +216,11 @@ int FileDescriptor::Read(void* buf, size_t count, size_t* realCount) {
 }
 
 int FileDescriptor::Write(const void* buf, size_t count, size_t* realCount) {
-    if (buf == nullptr || realCount == nullptr)
+    return Write(buf, count, m_offset, realCount, true);
+}
+
+int FileDescriptor::Write(const void* buf, size_t count, int64_t offset, size_t* realCount, bool setOffset) {
+    if (buf == nullptr || realCount == nullptr || offset < 0)
         return -EINVAL;
 
     if (count == 0) {
@@ -266,8 +276,7 @@ int FileDescriptor::Write(const void* buf, size_t count, size_t* realCount) {
         bool append = (__atomic_load_n(&m_flags, __ATOMIC_ACQUIRE) & O_APPEND) > 0;
         m_vnode->Lock();
         size_t bytesWritten = 0;
-        size_t offset = m_offset;
-        if (append) {
+        if (append && setOffset) {
             FS::VAttr attr;
             rc = m_vnode->GetAttr(&attr);
             if (rc < 0) {
@@ -280,7 +289,8 @@ int FileDescriptor::Write(const void* buf, size_t count, size_t* realCount) {
         if (bytesWritten > 0)
             FS::VFS_ClearSetID(m_vnode, m_cred);
         m_vnode->Unlock();
-        m_offset = offset + bytesWritten;
+        if (setOffset)
+            m_offset = offset + bytesWritten;
         *realCount = bytesWritten;
         break;
     }
@@ -529,6 +539,17 @@ uint32_t FileDescriptor::PollReady(uint32_t events) {
 
 int FileDescriptor::GetFlags() {
     return __atomic_load_n(&m_flags, __ATOMIC_ACQUIRE);
+}
+
+int FileDescriptor::GetFlagsAndAccess() {
+    int flags = GetFlags();
+    if (m_canRead && m_canWrite)
+        flags |= O_RDWR;
+    else if (m_canWrite)
+        flags |= O_WRONLY;
+    else if (m_canRead)
+        flags |= O_RDONLY;
+    return flags;
 }
 
 int FileDescriptor::SetFlags(int flags) {

@@ -66,7 +66,10 @@ public:
     bool isOpen() const;
 
     int Read(void* buf, size_t count, size_t* realCount);
+    int Read(void* buf, size_t count, int64_t offset, size_t* realCount, bool setOffset);
+
     int Write(const void* buf, size_t count, size_t* realCount);
+    int Write(const void* buf, size_t count, int64_t offset, size_t* realCount, bool setOffset);
 
     int Seek(int64_t offset, FDOffsetStart whence, int64_t* realOffset);
 
@@ -78,6 +81,7 @@ public:
     uint32_t PollReady(uint32_t events);
 
     int GetFlags();
+    int GetFlagsAndAccess();
     int SetFlags(int flags);
 
     FDType GetType() const;

@@ -271,6 +271,76 @@ ssize_t sys_write(int fd, const void* buf, size_t count) {
     return result;
 }
 
+ssize_t sys_pread(int fd, void* buf, size_t count, off_t offset) {
+    if (count == 0)
+        return 0;
+
+    Thread* current = Thread::GetCurrentThread();
+    Process* proc = current->GetParent();
+    FileDescriptorManager* manager = proc->GetFDManager();
+    if (manager == nullptr)
+        return -ENOSYS;
+
+    VMM::VMM* vmm = proc->GetVMM();
+    if (!vmm->ValidateWrite(buf, count))
+        return -EFAULT;
+
+    FileDescriptor* desc = manager->Get(fd);
+    if (desc == nullptr || !desc->isOpen()) {
+        if (desc != nullptr)
+            desc->Unref();
+        return -EBADF;
+    }
+
+    uint8_t* kBuf = new uint8_t[count];
+
+    size_t realCount = 0;
+    int rc = desc->Read(kBuf, count, offset, &realCount, false);
+    ssize_t result = rc < 0 ? rc : realCount;
+
+    desc->Unref();
+
+    UserWrite(buf, kBuf, realCount, proc);
+    
+    delete[] kBuf;
+    return result;
+}
+
+ssize_t sys_pwrite(int fd, const void* buf, size_t count, off_t offset) {
+    if (count == 0)
+        return 0;
+
+    Thread* current = Thread::GetCurrentThread();
+    Process* proc = current->GetParent();
+    FileDescriptorManager* manager = proc->GetFDManager();
+    if (manager == nullptr)
+        return -ENOSYS;
+
+    FileDescriptor* desc = manager->Get(fd);
+    if (desc == nullptr || !desc->isOpen()) {
+        if (desc != nullptr)
+            desc->Unref();
+        return -EBADF;
+    }
+
+    uint8_t* kBuf = new uint8_t[count];
+
+    if (!UserRead(buf, kBuf, count, proc)) {
+        desc->Unref();
+        delete[] kBuf;
+        return -EFAULT;
+    }
+
+    size_t realCount = 0;
+    int rc = desc->Write(kBuf, count, offset, &realCount, false);
+    ssize_t result = rc < 0 ? rc : realCount;
+
+    desc->Unref();
+    
+    delete[] kBuf;
+    return result;
+}
+
 off_t sys_seek(int fd, off_t offset, int whence) {
     if (whence < SEEK_SET || whence > SEEK_END)
         return -EINVAL;

@@ -138,6 +138,9 @@ int sys_close(int fd);
 ssize_t sys_read(int fd, void* buf, size_t count);
 ssize_t sys_write(int fd, const void* buf, size_t count);
 
+ssize_t sys_pread(int fd, void* buf, size_t count, off_t offset);
+ssize_t sys_pwrite(int fd, const void* buf, size_t count, off_t offset);
+
 off_t sys_seek(int fd, off_t offset, int whence);
 
 int sys_isatty(int fd);
