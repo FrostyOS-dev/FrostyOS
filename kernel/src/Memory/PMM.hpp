@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef _PMM_HPP
 #define _PMM_HPP
 
+#include <Function.hpp>
 #include <stdint.h>
 #include <spinlock.h>
 
@@ -39,6 +40,8 @@ public:
     void ReclaimPages(void* pages, uint64_t pageCount);
 
     uint64_t GetFreePageCount();
+
+    void ForEachFreeRun(FunctionRef<bool (uint64_t phys, uint64_t pages)> cb);
 
 private:
     void Lock();

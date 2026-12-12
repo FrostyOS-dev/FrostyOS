@@ -15,6 +15,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include "FrameTable.hpp"
 #include "Heap.hpp"
 #include "PageIndex.hpp"
 #include "PageMapper.hpp"
@@ -78,10 +79,6 @@ namespace VMM {
         return true;
     }
 
-    static inline FrameDesc& FD(uint64_t phys) {
-        return g_frameTable[phys >> PAGE_SIZE_SHIFT];
-    }
-
     static inline Anon* SlotToAnon(uint64_t slot) {
         return reinterpret_cast<Anon*>(slot);
     }
@@ -101,10 +98,8 @@ namespace VMM {
     static void AnonUnref(Anon* a) {
         if (__atomic_sub_fetch(&a->refCount, 1, __ATOMIC_ACQ_REL) != 0)
             return;
-        if (a->physAddr != 0) {
-            __atomic_store_n(&FD(a->physAddr).refCount, 0, __ATOMIC_RELEASE);
+        if (a->physAddr != 0)
             g_PMM->FreePage((void*)a->physAddr);
-        }
         g_VMMHeap.CacheFree(g_anonCache, a);
     }
 
@@ -140,7 +135,7 @@ namespace VMM {
         a->physAddr = (uint64_t)frame;
         a->refCount = 1;
         a->reserved = 0;
-        __atomic_store_n(&FD(a->physAddr).refCount, 1, __ATOMIC_RELEASE);
+        FrameTable::Claim((uint64_t)frame, FrameState::Anon, (uint64_t)a, 0, 1);
         return a;
     }
 

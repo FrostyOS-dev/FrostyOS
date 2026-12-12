@@ -15,6 +15,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include "FrameTable.hpp"
 #include "PMM.hpp"
 #include "PagingUtil.hpp"
 
@@ -89,10 +90,14 @@ void* PMM::AllocatePage() {
     m_usedPageCount++;
 
     Unlock();
-    return (void*)from_HHDM(node);
+    void* page = (void*)from_HHDM(node);
+    FrameTable::OnAllocate((uint64_t)page, 1);
+    return page;
 }
 
 void PMM::FreePage(void* page) {
+    FrameTable::OnFree((uint64_t)page, 1);
+
     Lock();
     FreeListNode* node = (FreeListNode*)to_HHDM(page);
     
@@ -217,7 +222,10 @@ void* PMM::AllocatePages(uint64_t pageCount) {
             m_usedPageCount += pageCount;
 
             Unlock();
-            return (void*)from_HHDM(current);
+
+            void* pages = (void*)from_HHDM(current);
+            FrameTable::OnAllocate((uint64_t)pages, pageCount);
+            return pages;
         }
         previous = current;
         current = current->Next;
@@ -229,12 +237,16 @@ void* PMM::AllocatePages(uint64_t pageCount) {
 }
 
 void PMM::FreePages(void* pages, uint64_t pageCount) {
+    FrameTable::OnFree((uint64_t)pages, pageCount);
+
     Lock();
     FreePagesLocked(pages, pageCount);
     Unlock();
 }
 
 void PMM::ReclaimPages(void* pages, uint64_t pageCount) {
+    FrameTable::OnReclaim((uint64_t)pages, pageCount);
+
     Lock();
     m_totalPageCount += pageCount;
     m_usedPageCount += pageCount;
@@ -248,6 +260,15 @@ uint64_t PMM::GetFreePageCount() {
     uint64_t count = m_FreePageCount;
     Unlock();
     return count;
+}
+
+void PMM::ForEachFreeRun(FunctionRef<bool (uint64_t, uint64_t)> cb) {
+    Lock();
+    for (FreeListNode* node = m_FreeListStart; node != nullptr; node = node->Next) {
+        if (!cb((uint64_t)from_HHDM(node), node->PageCount))
+            break;
+    }
+    Unlock();
 }
 
 void PMM::Lock() {
@@ -351,4 +372,6 @@ void PMM::Verify() {
     assert(pageCount == m_FreePageCount);
     assert(m_FreeListEnd == previous);
     assert(m_totalPageCount == m_FreePageCount + m_usedPageCount);
+    if (FrameTable::Ready())
+        assert(FrameTable::CountState(FrameState::Free) == m_FreePageCount);
 }

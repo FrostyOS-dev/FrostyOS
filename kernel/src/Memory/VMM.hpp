@@ -59,11 +59,6 @@ namespace VMM {
         DEFAULT = WRITE_BACK
     };
 
-    struct FrameDesc {
-        uint32_t refCount;
-        uint32_t flags;
-    };
-
     struct Anon {
         uint32_t refCount;
         uint32_t reserved;
@@ -196,8 +191,6 @@ namespace VMM {
 
     // to be implemented in arch-specific code
     extern VMM* g_KVMM;
-    extern FrameDesc* g_frameTable; // indexed by page number
-
 };
 
 #endif /* _VMM_HPP */
