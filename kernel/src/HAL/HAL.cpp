@@ -40,6 +40,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <arch/x86_64/interrupts/APIC/IOAPIC.hpp>
 #endif
 
+#include <tty/CTTYDevice.hpp>
 #include <tty/TTY.hpp>
 
 void HAL_EarlyInit(uint64_t HHDMOffset, MemoryMapEntry** memoryMap, uint64_t memoryMapEntryCount, PagingMode pagingMode, uint64_t kernelVirtual, uint64_t kernelPhysical, void* RSDP) {
@@ -84,6 +85,8 @@ void HAL_InitialiseDevices(FBConsole** newConsole) {
     }
 
     g_DeviceManager->AddDevice(g_KTTY);
+
+    CTTYDevice::Create();
 
     g_DeviceManager->InitDevices();
 

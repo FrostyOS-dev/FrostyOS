@@ -185,6 +185,7 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/SystemCalls/Time.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/Input/KBDInputSource.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/Input/KBDTranslator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/CTTYDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/FBConsole.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/GraphicalTTY.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/SerialTTY.cpp
