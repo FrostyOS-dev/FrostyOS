@@ -422,15 +422,15 @@ namespace VMM {
         entry->objectOffset = offset;
         entry->flags.protection = allocFlags.protection;
         entry->flags.maxProtection = allocFlags.maxProtection;
-        entry->flags.cacheType = allocFlags.cacheType;
         entry->flags.user = allocFlags.user;
         entry->flags.needsCopy = false;
         entry->flags.isPrivate = allocFlags.isPrivate;
         entry->flags.zero = false;
         entry->mapper = m_pageMapper;
-
+        
         // Step 5: Allocate physical addresses if requested
         obj->lock.Lock();
+        entry->flags.cacheType = allocFlags.cacheType == CacheType::DEFAULT ? obj->defaultCache : allocFlags.cacheType;
         if (allocFlags.allocPhys) {
             for (uint64_t i = 0; i < count; i++) {
                 if (page + i >= obj->size)

@@ -78,6 +78,7 @@ namespace VMM {
         PageIndex pages; // Anon: an Anon*, Backed: physical address of the resident frame
         DefaultPager* pager;
         void* pagerData;
+        CacheType defaultCache = CacheType::DEFAULT;
         Mutex lock;
         IntrusiveList attached;
     };
