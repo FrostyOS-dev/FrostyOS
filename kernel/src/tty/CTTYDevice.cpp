@@ -41,7 +41,7 @@ CTTYDevice* CTTYDevice::Create() {
 int CTTYDevice::Init(DeviceManager::DeviceInfo* info) {
     m_info = info;
 
-    DeviceManager::CreateParams params;
+    DeviceManager::CreateParams params{};
     params.info = m_info;
     params.name = "tty";
     params.type = FS::VType::CHR;
