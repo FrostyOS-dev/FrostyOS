@@ -55,6 +55,9 @@ namespace Video {
         DisplayVNode* CreateVNode(FS::VFS* vfs);
         DisplayVNode* GetVNode();
 
+        const FOSV_DisplayInfo& GetInfo() const;
+        const FOSV_VideoMode* GetMode(uint32_t i) const;
+
     protected:
         FOSV_DisplayInfo m_info;
         FOSV_VideoMode* m_modes;

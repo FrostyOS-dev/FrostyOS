@@ -21,6 +21,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "../DeviceManager.hpp"
 
+#include "FBDev/FBDevice.hpp"
+
 #include "FBVideo/FBDisplay.hpp"
 #include "FBVideo/FBVideoDevice.hpp"
 
@@ -71,6 +73,8 @@ namespace Video {
         display->SetID(id);
         m_nextDisplayID++;
         m_displays.unlock();
+
+        FBDev_Register(display);
 
         char name[32];
         snprintf(name, 32, "display%lu", id);

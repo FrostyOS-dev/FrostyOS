@@ -81,5 +81,14 @@ namespace Video {
     DisplayVNode* Display::GetVNode() {
         return m_vnode;
     }
-    
+
+    const FOSV_DisplayInfo& Display::GetInfo() const {
+        return m_info;
+    }
+
+    const FOSV_VideoMode* Display::GetMode(uint32_t i) const {
+        if (i >= m_info.modeCount)
+            return nullptr;
+        return &m_modes[i];
+    }
 }

@@ -144,6 +144,7 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Input/InputClient.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Input/InputDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Input/InputEvent.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBDev/FBDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBVideo/FBDisplay.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBVideo/FBPager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBVideo/FBVideoDevice.cpp
@@ -304,4 +305,4 @@ if (FROSTYOS_BUILD_TARGET STREQUAL "kernel")
     add_custom_target(install_kernel DEPENDS ${FROSTYOS_BOOT}/FrostyOS/kernel.elf)
 endif()
 
-# install(DIRECTORY headers/frostyos/ DESTINATION data/include)
+install(DIRECTORY headers/linux/ DESTINATION data/include/linux)
