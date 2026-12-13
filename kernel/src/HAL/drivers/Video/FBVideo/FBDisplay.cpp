@@ -151,6 +151,7 @@ namespace Video {
             m_memObj->size = DIV_ROUNDUP(bufferSize, PAGE_SIZE);
             m_memObj->refCount = 1;
             m_memObj->kind = VMM::ObjectKind::Backed;
+            m_memObj->defaultCache = VMM::CacheType::WRITE_COMBINING;
         }
         m_lock.Unlock();
 
@@ -172,7 +173,7 @@ namespace Video {
             FOSV_GetDisplayModeArg kArg;
             if (!UserRead(arg, &kArg, sizeof(FOSV_GetDisplayModeArg), proc))
                 return EFAULT;
-            if (kArg.mode > m_info.modeCount)
+            if (kArg.mode >= m_info.modeCount)
                 return EINVAL;
 
             memcpy(&kArg.mode, &m_modes[kArg.mode], sizeof(FOSV_VideoMode));
