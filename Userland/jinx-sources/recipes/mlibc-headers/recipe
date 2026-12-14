@@ -1,10 +1,10 @@
 name=mlibc-headers
 from_source=mlibc
-revision=1
+revision=2
 imagedeps="ninja-build meson build-essential rsync"
 
 configure() {
-    meson setup --cross-file="${base_dir}/deps/frostyos.cross-file" --prefix=/data -Dheaders_only=true "${source_dir}"
+    meson setup --cross-file="${base_dir}/frostyos.cross-file" --prefix=/data -Dheaders_only=true "${source_dir}"
 }
 
 build() {

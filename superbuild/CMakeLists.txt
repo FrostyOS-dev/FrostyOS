@@ -73,7 +73,7 @@ add_stage(toolchain
 # Stage 2: mlibc
 add_stage(mlibc
     DEPENDS toolchain
-    WATCH ${JS}/deps/mlibc ${JS}/deps/frostyos.cross-file ${JS}/recipes/mlibc ${JS}/recipes/mlibc-headers ${KHDR}
+    WATCH ${JS}/deps/mlibc ${JS}/frostyos.cross-file ${JS}/recipes/mlibc ${JS}/recipes/mlibc-headers ${KHDR}
     RUN "${JINX} build mlibc-headers && ${JINX} install -f ${SYSROOT} mlibc-headers && ${JINX} build mlibc && ${JINX} install -f ${SYSROOT} mlibc && ${SCRIPTS}/mlibc_compile_commands.sh")
 
 # Stage 3: ported software
