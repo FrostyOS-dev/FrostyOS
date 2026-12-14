@@ -40,6 +40,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #error ELF format is only supported on x86_64
 #endif
 
+static constexpr VMM::AllocFlags ELF_PARTIAL_PAGE_FLAGS = {VMM::Protection::READ_WRITE, VMM::CacheType::DEFAULT, true, true, true, true, false, false};
+
 int ReadExact(FS::VNode* vnode, void* buf, size_t size, size_t offset, Credential cred) {
     size_t bytesRead = 0;
     int rc = vnode->Read(buf, size, 0, offset, &bytesRead, cred);
@@ -152,7 +154,7 @@ int LoadELFFile(const char* path, void* base, Process* proc, const Credential& c
             // Need to map in 4 sections: unaligned start, aligned middle, unaligned end, difference between p_memsz and p_filesz
             if (firstPageOffset > 0) {
                 size_t firstPageCount = MIN(PAGE_SIZE - firstPageOffset, phdr.p_filesz);
-                if (nullptr == vmm->AllocateAnonPages(1, ALIGN_DOWN_ADDRESS(pages, PAGE_SIZE), VMM::DEFAULT_KALLOC_PHYS_FLAGS)) {
+                if (nullptr == vmm->AllocateAnonPages(1, ALIGN_DOWN_ADDRESS(pages, PAGE_SIZE), ELF_PARTIAL_PAGE_FLAGS)) {
                     vnode->Unlock();
                     FS::VFS_Close(vnode, cred);
                     return -ENOMEM;
@@ -209,7 +211,7 @@ int LoadELFFile(const char* path, void* base, Process* proc, const Credential& c
 
             uint64_t lastPageCount = phdr.p_filesz % PAGE_SIZE;
             if (lastPageCount > 0) {
-                if (nullptr == vmm->AllocateAnonPages(1, (void*)phdr.p_vaddr, VMM::DEFAULT_KALLOC_PHYS_FLAGS)) {
+                if (nullptr == vmm->AllocateAnonPages(1, (void*)phdr.p_vaddr, ELF_PARTIAL_PAGE_FLAGS)) {
                     vnode->Unlock();
                     FS::VFS_Close(vnode, cred);
                     return -ENOMEM;
