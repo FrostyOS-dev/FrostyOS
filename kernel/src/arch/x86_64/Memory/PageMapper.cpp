@@ -189,6 +189,27 @@ void x86_64_PageMapper::ReclaimTables(uint64_t virt, size_t count) {
     }
 }
 
+bool x86_64_PageMapper::UnmapPageIfMaps(uint64_t virt, uint64_t phys) {
+    spinlock_acquire_int(&m_lock);
+    bool rc = x86_64_UnmapPageIfMaps(m_pageTable, virt, phys);
+    spinlock_release_int(&m_lock);
+    return rc;
+}
+
+bool x86_64_PageMapper::TestClearAccessed(uint64_t virt, uint64_t phys) {
+    spinlock_acquire_int(&m_lock);
+    bool rc = x86_64_TestClearAccessed(m_pageTable, virt, phys);
+    spinlock_release_int(&m_lock);
+    return rc;
+}
+
+bool x86_64_PageMapper::CleanDirty(uint64_t virt, uint64_t phys) {
+    spinlock_acquire_int(&m_lock);
+    bool rc = x86_64_CleanDirty(m_pageTable, virt, phys);
+    spinlock_release_int(&m_lock);
+    return rc;
+}
+
 uint64_t x86_64_PageMapper::GetPhysicalAddr(uint64_t virt) {
     spinlock_acquire_int(&m_lock);
     uint64_t phys = x86_64_GetPhysicalAddress(m_pageTable, virt);

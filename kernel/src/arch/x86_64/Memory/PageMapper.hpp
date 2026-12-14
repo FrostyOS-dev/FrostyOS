@@ -42,6 +42,10 @@ public:
     void UnmapRange(uint64_t virt, size_t count) override;
     void ReclaimTables(uint64_t virt, size_t count) override;
 
+    bool UnmapPageIfMaps(uint64_t virt, uint64_t phys) override;
+    bool TestClearAccessed(uint64_t virt, uint64_t phys) override;
+    bool CleanDirty(uint64_t virt, uint64_t phys) override;
+
     uint64_t GetPhysicalAddr(uint64_t virt) override;
 
     void InvalidatePages(uint64_t virt, size_t count, bool shootdown) override;

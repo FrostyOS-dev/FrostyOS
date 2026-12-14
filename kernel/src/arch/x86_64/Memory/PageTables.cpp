@@ -19,11 +19,63 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "PagingUtil.hpp"
 
 #include <assert.h>
+#include <stdint.h>
 #include <string.h>
 #include <util.h>
 
+#include <Memory/FrameTable.hpp>
 #include <Memory/PagingUtil.hpp>
 #include <Memory/PMM.hpp>
+
+namespace {
+    constexpr uint64_t PTE_PRESENT  = UINT64_C(1) << 0;
+    constexpr uint64_t PTE_ACCESSED = UINT64_C(1) << 5;
+    constexpr uint64_t PTE_DIRTY    = UINT64_C(1) << 6;
+    constexpr uint64_t PTE_ADDR     = 0x000F'FFFF'FFFF'F000;
+
+    inline FrameDesc* CountedFrame(uint64_t phys) {
+        FrameDesc* d = FrameTable::Lookup(phys);
+        if (d == nullptr)
+            return nullptr;
+        FrameState s = FrameTable::GetState(*d);
+        return (s == FrameState::Anon || s == FrameState::Backed) ? d : nullptr;
+    }
+
+    inline void FoldBits(FrameDesc* d, uint64_t pte) {
+        if (d == nullptr)
+            return;
+        if ((pte & PTE_ACCESSED) != 0)
+            FrameTable::SetFlag(*d, FrameBits::FLAG_REFERENCED);
+        if ((pte & PTE_DIRTY) != 0 && FrameTable::GetState(*d) == FrameState::Backed)
+            FrameTable::SetFlag(*d, FrameBits::FLAG_DIRTY);
+    }
+
+    inline void NoteMapped(uint64_t phys) {
+        FrameDesc* d = CountedFrame(phys);
+        if (d != nullptr)
+            FrameTable::MapInc(*d);
+    }
+
+    inline void NoteCleared(uint64_t oldPte) {
+        FrameDesc* d = CountedFrame(oldPte & PTE_ADDR);
+        if (d == nullptr)
+            return;
+        FoldBits(d, oldPte);
+        FrameTable::MapDec(*d);
+    }
+
+    uint64_t* FindLeaf(void* pageTable, uint64_t va) {
+        uint64_t levels = x86_64_Is5LevelPagingSupported() ? 5 : 4;
+        for (uint64_t i = levels; i >= 2; i--) {
+            uint64_t pageTableEntry = (uint64_t)pageTable + ((va >> (12 + (i - 1) * 9)) & 0x1FF) * 8;
+            void* next = x86_64_GetNextPageTable((void*)pageTableEntry, i);
+            if (next == nullptr)
+                return nullptr;
+            pageTable = to_HHDM(next);
+        }
+        return (uint64_t*)pageTable + ((va >> 12) & 0x1FF);
+    }
+}
 
 void* x86_64_GetNextPageTable(void* pageTableEntry, uint64_t index) {
     if (index > 5 || index <= 1) {
@@ -107,7 +159,15 @@ void x86_64_MapPage(void* pageTable, uint64_t virtualAddress, uint64_t physicalA
             // if we have a 4KiB page, we can map it and exit
             if (i == 1) {
                 uint64_t* entry = (uint64_t*)pageTableEntry;
-                *entry = (physicalAddress & 0x000F'FFFF'FFFF'F000) | (((uint64_t)flags & 0x0800'0000) << (52 - 16)) | ((uint64_t)flags & 0x0000'0FFF) | 1;
+                uint64_t newPte = (physicalAddress & PTE_ADDR) | (((uint64_t)flags & 0x0800'0000) << (52 - 16)) | ((uint64_t)flags & 0x0000'0FFF) | PTE_PRESENT;
+                uint64_t old = __atomic_exchange_n(entry, newPte, __ATOMIC_ACQ_REL);
+                if ((old & PTE_PRESENT) == 0)
+                    NoteMapped(physicalAddress & PTE_ADDR);
+                else if ((old & PTE_ADDR) != (physicalAddress & PTE_ADDR)) {
+                    NoteCleared(old);
+                    NoteMapped(physicalAddress & PTE_ADDR);
+                } else
+                    FoldBits(CountedFrame(old & PTE_ADDR), old);
                 return;
             }
 
@@ -139,11 +199,14 @@ bool x86_64_RemapPage(void* pageTable, uint64_t virtualAddress, uint32_t flags) 
         uint64_t pageTableEntry = (uint64_t)pageTable + ((virtualAddress >> (12 + (i - 1) * 9)) & 0x1FF) * 8;
         if (i == 1) {
             uint64_t* entry = (uint64_t*)pageTableEntry;
-            if ((*entry & 1) == 0)
-                return false; // never create a mapping from a non-present PTE
-            uint64_t raw_entry = *entry & 0x000F'FFFF'FFFF'F000;
-            raw_entry |= (((uint64_t)flags & 0x0800'0000) << (52 - 16)) | ((uint64_t)flags & 0x0000'0FFF) | 1;
-            *entry = raw_entry;
+            uint64_t bits = (((uint64_t)flags & 0x0800'0000) << (52 - 16)) | ((uint64_t)flags & 0x0000'0FFF) | PTE_PRESENT;
+            uint64_t old = __atomic_load_n(entry, __ATOMIC_ACQUIRE);
+            uint64_t updated;
+            do {
+                if ((old & PTE_PRESENT) == 0)
+                    return false; // never create a mapping from a non-present PTE
+                updated = (old & (PTE_ADDR | PTE_ACCESSED | PTE_DIRTY)) | bits;
+            } while (!__atomic_compare_exchange_n(entry, &old, updated, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE));
             return true;
         }
         void* newPageTable = x86_64_GetNextPageTable((void*)pageTableEntry, i);
@@ -171,8 +234,9 @@ void x86_64_UnmapPage(void* pageTable, uint64_t virtualAddress) {
             return;
         uint64_t pageTableEntry = (uint64_t)pageTable + ((virtualAddress >> (12 + (i - 1) * 9)) & 0x1FF) * 8;
         if (i == 1) {
-            uint64_t* entry = (uint64_t*)pageTableEntry;
-            *entry = 0;
+            uint64_t old = __atomic_exchange_n((uint64_t*)pageTableEntry, 0, __ATOMIC_ACQ_REL);
+            if ((old & PTE_PRESENT) != 0)
+                NoteCleared(old);
             break;
         }
         entryStack[i - 2] = pageTableEntry;
@@ -183,7 +247,7 @@ void x86_64_UnmapPage(void* pageTable, uint64_t virtualAddress) {
     }
 
     // loop through the stack and delete any empty page tables
-    for (uint64_t i = 0; i < count; i++) {
+    for (uint64_t i = 0; i < count - 1; i++) {
         uint64_t* entry = (uint64_t*)entryStack[i];
         if (entry == nullptr)
             return;
@@ -216,8 +280,11 @@ uint64_t x86_64_UnmapRange(void* pageTable, uint64_t virtualAddress, uint64_t en
 
     uint64_t* pt = (uint64_t*)pageTable;
     uint64_t stop = MIN(end, NextBoundary(virtualAddress, 512 * PAGE_SIZE));
-    for (; virtualAddress < stop; virtualAddress += PAGE_SIZE)
-        pt[(virtualAddress >> 12) & 0x1FF] = 0;
+    for (; virtualAddress < stop; virtualAddress += PAGE_SIZE) {
+        uint64_t old = __atomic_exchange_n(&pt[(virtualAddress >> 12) & 0x1FF], 0, __ATOMIC_ACQ_REL);
+        if ((old & PTE_PRESENT) != 0)
+            NoteCleared(old);
+    }
     return stop;
 }
 
@@ -247,6 +314,44 @@ void x86_64_ReclaimTables(void* pageTable, uint64_t virtualAddress) {
         g_PMM->FreePage(from_HHDM(table));
         *entry = 0;
     }
+}
+
+bool x86_64_UnmapPageIfMaps(void* pageTable, uint64_t virtualAddress, uint64_t physicalAddress) {
+    uint64_t* entry = FindLeaf(pageTable, virtualAddress);
+    if (entry == nullptr)
+        return false;
+    uint64_t old = __atomic_load_n(entry, __ATOMIC_ACQUIRE);
+    do {
+        if ((old & PTE_PRESENT) == 0 || (old & PTE_ADDR) != (physicalAddress & PTE_ADDR))
+            return false;
+    } while (!__atomic_compare_exchange_n(entry, &old, 0, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE));
+    NoteCleared(old);
+    return true;
+}
+
+bool x86_64_TestClearAccessed(void* pageTable, uint64_t virtualAddress, uint64_t physicalAddress) {
+    uint64_t* entry = FindLeaf(pageTable, virtualAddress);
+    if (entry == nullptr)
+        return false;
+    uint64_t old = __atomic_load_n(entry, __ATOMIC_ACQUIRE);
+    do {
+        if ((old & PTE_PRESENT) == 0 || (old & PTE_ADDR) != (physicalAddress & PTE_ADDR) || (old & PTE_ACCESSED) == 0)
+            return false;
+    } while (!__atomic_compare_exchange_n(entry, &old, old & ~PTE_ACCESSED, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE));
+    return true;
+}
+
+bool x86_64_CleanDirty(void* pageTable, uint64_t virtualAddress, uint64_t physicalAddress) {
+    uint64_t* entry = FindLeaf(pageTable, virtualAddress);
+    if (entry == nullptr)
+        return false;
+    uint64_t old = __atomic_load_n(entry, __ATOMIC_ACQUIRE);
+    do {
+        if ((old & PTE_PRESENT) == 0 || (old & PTE_ADDR) != (physicalAddress & PTE_ADDR) || (old & PTE_DIRTY) == 0)
+            return false;
+    } while (!__atomic_compare_exchange_n(entry, &old, old & ~PTE_DIRTY, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE));
+    FoldBits(CountedFrame(old & PTE_ADDR), old & PTE_DIRTY);
+    return true;
 }
 
 void x86_64_Map2MiBPage(void* pageTable, uint64_t virtualAddress, uint64_t physicalAddress, uint32_t flags) {

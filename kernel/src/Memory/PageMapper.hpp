@@ -36,6 +36,10 @@ public:
     virtual void UnmapRange(uint64_t virt, size_t count) = 0;
     virtual void ReclaimTables(uint64_t virt, size_t count) = 0;
 
+    virtual bool UnmapPageIfMaps(uint64_t virt, uint64_t phys) = 0;
+    virtual bool TestClearAccessed(uint64_t virt, uint64_t phys) = 0;
+    virtual bool CleanDirty(uint64_t virt, uint64_t phys) = 0;
+
     virtual uint64_t GetPhysicalAddr(uint64_t virt) = 0;
 
     virtual void InvalidatePages(uint64_t virt, size_t count, bool shootdown = false) = 0;

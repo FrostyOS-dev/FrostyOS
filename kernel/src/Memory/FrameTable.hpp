@@ -162,7 +162,7 @@ namespace FrameTable {
         return *d;
     }
 
-    FrameState Transition(FrameDesc& d, FrameState state, uint32_t refCount = 0);
+    FrameState Transition(FrameDesc& d, FrameState state, uint32_t refCount = 0, uint64_t* oldWord = nullptr);
 
     void Claim(uint64_t phys, FrameState state, uint64_t owner, uint64_t aux, uint32_t refCount);
 

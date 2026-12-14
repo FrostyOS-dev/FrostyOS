@@ -16,11 +16,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "FrameTable.hpp"
-#include "Memory/VMM.hpp"
 #include "ObjectPages.hpp"
 #include "PageMapper.hpp"
 #include "Pager.hpp"
 #include "PMM.hpp"
+#include "VMM.hpp"
+#include "VMRegionAllocator.hpp"
 #include "VMSelfTest.hpp"
 
 #include <errno.h>
@@ -218,6 +219,135 @@ namespace VMM {
             ST_EXPECT(!(FrameTable::StateOf(w) == FrameState::AnonKernel && __atomic_load_n(&d->owner, __ATOMIC_RELAXED) == 0 && FrameTable::RefOf(w) == 1));
             return 0;
         }
+
+        uint64_t ScratchVA(uint64_t pages) {
+            return reinterpret_cast<uint64_t>(g_KVMM->GetAllocator()->AllocatePages(pages));
+        }
+
+        void FreeScratch(uint64_t va, uint64_t pages) {
+            PageMapper* m = g_KVMM->GetPageMapper();
+            m->UnmapRange(va, pages);
+            m->InvalidatePages(va, pages, true);
+            m->ReclaimTables(va, pages);
+            g_KVMM->GetAllocator()->FreePages(reinterpret_cast<void*>(va), pages);
+        }
+
+        int SelfTestMapCount() {
+            MemoryObject* obj = NewTestObject(2);
+            ST_EXPECT(obj != nullptr);
+            PagePin a, b;
+            ST_EXPECT(PinPage(obj, 0, PIN_CREATE, &a) == 0);
+            ST_EXPECT(PinPage(obj, PAGE_SIZE, PIN_CREATE, &b) == 0);
+            FrameDesc* da = FrameTable::Lookup(a.phys);
+            FrameDesc* db = FrameTable::Lookup(b.phys);
+            ST_EXPECT(da != nullptr && db != nullptr);
+            ST_EXPECT(FrameTable::GetMapCount(*da) == 0 && FrameTable::GetMapCount(*db) == 0);
+
+            PageMapper* m = g_KVMM->GetPageMapper();
+            uint64_t va = ScratchVA(2);
+            ST_EXPECT(va != 0);
+
+            ST_EXPECT(m->MapPage(va, a.phys, Protection::READ_WRITE, false, CacheType::DEFAULT));
+            ST_EXPECT(m->MapPage(va + PAGE_SIZE, a.phys, Protection::READ_WRITE, false, CacheType::DEFAULT));
+            ST_EXPECT(FrameTable::GetMapCount(*da) == 2);
+            ST_EXPECT(m->MapPage(va, a.phys, Protection::READ_WRITE, false, CacheType::DEFAULT)); // same frame again
+            ST_EXPECT(FrameTable::GetMapCount(*da) == 2);
+            ST_EXPECT(m->MapPage(va + PAGE_SIZE, b.phys, Protection::READ_WRITE, false, CacheType::DEFAULT)); // replace
+            ST_EXPECT(FrameTable::GetMapCount(*da) == 1 && FrameTable::GetMapCount(*db) == 1);
+            m->InvalidatePages(va, 2, true);
+
+            FrameTable::ClearFlag(*da, FrameBits::FLAG_DIRTY | FrameBits::FLAG_REFERENCED);
+            *reinterpret_cast<volatile uint8_t*>(va) = 0x5A; // the CPU sets A and D on the PTE
+
+            ST_EXPECT(!m->UnmapPageIfMaps(va, b.phys)); // a different frame is mapped there
+            ST_EXPECT(FrameTable::GetMapCount(*da) == 1);
+            ST_EXPECT(m->UnmapPageIfMaps(va, a.phys));
+            m->InvalidatePages(va, 1, true);
+            ST_EXPECT(FrameTable::GetMapCount(*da) == 0);
+            ST_EXPECT(FrameTable::HasFlag(*da, FrameBits::FLAG_DIRTY) && FrameTable::HasFlag(*da, FrameBits::FLAG_REFERENCED));
+            ST_EXPECT(!m->UnmapPageIfMaps(va, a.phys)); // already gone
+
+            ST_EXPECT(m->UnmapPage(va + PAGE_SIZE));
+            ST_EXPECT(FrameTable::GetMapCount(*db) == 0);
+            FreeScratch(va, 2);
+
+            ST_EXPECT(*static_cast<volatile uint8_t*>(PinAddress(a)) == 0x5A); // the write went to frame a
+            UnpinPage(&a);
+            UnpinPage(&b);
+            ReleaseMemoryObject(obj);
+            return 0;
+        }
+
+        int SelfTestRemapKeepsDirty() {
+            MemoryObject* obj = NewTestObject(1);
+            ST_EXPECT(obj != nullptr);
+            PagePin p;
+            ST_EXPECT(PinPage(obj, 0, PIN_CREATE, &p) == 0);
+            FrameDesc* d = FrameTable::Lookup(p.phys);
+            ST_EXPECT(d != nullptr);
+            FrameTable::ClearFlag(*d, FrameBits::FLAG_DIRTY | FrameBits::FLAG_REFERENCED);
+
+            PageMapper* m = g_KVMM->GetPageMapper();
+            uint64_t va = ScratchVA(1);
+            ST_EXPECT(va != 0);
+            ST_EXPECT(m->MapPage(va, p.phys, Protection::READ_WRITE, false, CacheType::DEFAULT));
+            m->InvalidatePages(va, 1, true);
+            *reinterpret_cast<volatile uint8_t*>(va) = 0x11;
+
+            ST_EXPECT(m->RemapPage(va, Protection::READ, false, CacheType::DEFAULT));
+            m->InvalidatePages(va, 1, true);
+            ST_EXPECT(!FrameTable::HasFlag(*d, FrameBits::FLAG_DIRTY)); // still only recorded in the PTE
+            ST_EXPECT(FrameTable::GetMapCount(*d) == 1);
+
+            ST_EXPECT(m->UnmapPage(va));
+            m->InvalidatePages(va, 1, true);
+            ST_EXPECT(FrameTable::HasFlag(*d, FrameBits::FLAG_DIRTY)); // survived the protection change
+            ST_EXPECT(FrameTable::GetMapCount(*d) == 0);
+
+            FreeScratch(va, 1);
+            UnpinPage(&p);
+            ReleaseMemoryObject(obj);
+            return 0;
+        }
+
+        int SelfTestAccessed() {
+            MemoryObject* obj = NewTestObject(1);
+            ST_EXPECT(obj != nullptr);
+            PagePin p;
+            ST_EXPECT(PinPage(obj, 0, PIN_CREATE, &p) == 0);
+            FrameDesc* d = FrameTable::Lookup(p.phys);
+            ST_EXPECT(d != nullptr);
+            FrameTable::ClearFlag(*d, FrameBits::FLAG_DIRTY | FrameBits::FLAG_REFERENCED);
+
+            PageMapper* m = g_KVMM->GetPageMapper();
+            uint64_t va = ScratchVA(1);
+            ST_EXPECT(va != 0);
+            ST_EXPECT(m->MapPage(va, p.phys, Protection::READ_WRITE, false, CacheType::DEFAULT));
+            m->InvalidatePages(va, 1, true);
+
+            volatile uint8_t v = *reinterpret_cast<volatile uint8_t*>(va); // sets A
+            (void)v;
+            ST_EXPECT(m->TestClearAccessed(va, p.phys));
+            ST_EXPECT(!m->TestClearAccessed(va, p.phys));             // cleared, not touched since
+            ST_EXPECT(!m->TestClearAccessed(va, p.phys + PAGE_SIZE)); // a frame that is not mapped there
+            ST_EXPECT(!m->CleanDirty(va, p.phys));                    // only read so far
+
+            m->InvalidatePages(va, 1, true); // without this the CPU may keep its cached A=1 entry and not set A again
+            *reinterpret_cast<volatile uint8_t*>(va) = 0x22;         // sets A and D
+            ST_EXPECT(m->TestClearAccessed(va, p.phys));
+            ST_EXPECT(m->CleanDirty(va, p.phys));
+            ST_EXPECT(FrameTable::HasFlag(*d, FrameBits::FLAG_DIRTY)); // moved to the frame
+            ST_EXPECT(!m->CleanDirty(va, p.phys));
+            ST_EXPECT(FrameTable::GetMapCount(*d) == 1);             // nothing was unmapped
+
+            ST_EXPECT(m->UnmapPage(va));
+            m->InvalidatePages(va, 1, true);
+            ST_EXPECT(FrameTable::GetMapCount(*d) == 0);
+            FreeScratch(va, 1);
+            UnpinPage(&p);
+            ReleaseMemoryObject(obj);
+            return 0;
+        }
     }
 
     int RunSelfTest(uint32_t id) {
@@ -230,6 +360,12 @@ namespace VMM {
             return SelfTestPinRelease();
         case VMT_SELFTEST_ANON_PIN:
             return SelfTestAnonPin();
+        case VMT_SELFTEST_MAPCOUNT:
+            return SelfTestMapCount();
+        case VMT_SELFTEST_REMAP_DIRTY:
+            return SelfTestRemapKeepsDirty();
+        case VMT_SELFTEST_ACCESSED:
+            return SelfTestAccessed();
         default:
             return -1;
         }

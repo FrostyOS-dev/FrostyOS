@@ -156,11 +156,14 @@ namespace FrameTable {
         return MapOf(old) - 1;
     }
 
-    FrameState Transition(FrameDesc& d, FrameState state, uint32_t refCount) {
+    FrameState Transition(FrameDesc& d, FrameState state, uint32_t refCount, uint64_t* oldWord) {
         d.owner = 0;
         d.aux = 0;
         uint64_t word = static_cast<uint64_t>(state) | (static_cast<uint64_t>(refCount) << FrameBits::REF_SHIFT);
-        return StateOf(__atomic_exchange_n(&d.word, word, __ATOMIC_ACQ_REL));
+        uint64_t old = __atomic_exchange_n(&d.word, word, __ATOMIC_ACQ_REL);
+        if (oldWord != nullptr)
+            *oldWord = old;
+        return StateOf(old);
     }
 
     void Claim(uint64_t phys, FrameState state, uint64_t owner, uint64_t aux, uint32_t refCount) {
@@ -192,11 +195,14 @@ namespace FrameTable {
             FrameDesc* d = Lookup(phys + i * PAGE_SIZE);
             if (d == nullptr)
                 PANIC("FrameTable: freeing a frame that is not managed by the frame table");
-            FrameState old = Transition(*d, FrameState::Free);
-            if (old == FrameState::Free)
+            uint64_t old = 0;
+            FrameState s = Transition(*d, FrameState::Free, 0, &old);
+            if (s == FrameState::Free)
                 PANIC("FrameTable: double free");
-            if (old == FrameState::Reserved)
+            if (s == FrameState::Reserved)
                 PANIC("FrameTable: freeing a reserved frame");
+            if (MapOf(old) != 0)
+                PANIC("FrameTable: freeing a frame that is still mapped");
         }
     }
 
