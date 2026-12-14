@@ -36,7 +36,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Scheduling/ThreadList.hpp>
 
 
-FutexWaitQueue::FutexWaitQueue() : refCount(1), m_waitingThreads(), m_lock(SPINLOCK_DEFAULT_VALUE) {
+FutexWaitQueue::FutexWaitQueue() : refCount(0), m_waitingThreads(), m_lock(SPINLOCK_DEFAULT_VALUE) {
 }
 
 FutexWaitQueue::~FutexWaitQueue() {
@@ -167,7 +167,7 @@ int sys_futex(int operation, uint32_t* futexPtr, uint32_t value, timespec* tm) {
     if (vmm == nullptr || vmm->GetPageMapper() == nullptr)
         return -ENOSYS;
 
-    if (!vmm->ValidateRead(futexPtr, sizeof(uint32_t)))
+    if (!vmm->PrepareAccess(futexPtr, sizeof(uint32_t), false))
         return -EFAULT;
 
     timespec ktm = {0, 0};
