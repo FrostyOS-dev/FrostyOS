@@ -32,18 +32,22 @@ enum VMT_Ioctls {
 };
 
 enum VMT_SELFTESTS {
-    VMT_SELFTEST_FRAMETABLE = 1
+    VMT_SELFTEST_FRAMETABLE   = 1,
+    VMT_SELFTEST_PIN_TRUNCATE = 2,
+    VMT_SELFTEST_PIN_RELEASE  = 3,
+    VMT_SELFTEST_ANON_PIN     = 4
 };
 
 enum VMT_FrameStates {
-    VMT_FS_UNMANAGED = 0,
-    VMT_FS_FREE      = 1,
-    VMT_FS_KERNEL    = 2,
-    VMT_FS_ANON      = 3,
-    VMT_FS_BACKED    = 4,
-    VMT_FS_PAGETABLE = 5,
-    VMT_FS_RESERVED  = 6,
-    VMT_FS_COUNT     = 8
+    VMT_FS_UNMANAGED   = 0,
+    VMT_FS_FREE        = 1,
+    VMT_FS_KERNEL      = 2,
+    VMT_FS_ANON        = 3,
+    VMT_FS_BACKED      = 4,
+    VMT_FS_PAGETABLE   = 5,
+    VMT_FS_RESERVED    = 6,
+    VMT_FS_ANON_KERNEL = 7,
+    VMT_FS_COUNT       = 8
 };
 
 typedef struct VMTCounters {

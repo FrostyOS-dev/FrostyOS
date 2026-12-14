@@ -28,6 +28,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <DataStructures/AVLTree.hpp>
 
+#include <Memory/ObjectPages.hpp>
 #include <Memory/PageMapper.hpp>
 #include <Memory/PagingUtil.hpp>
 #include <Memory/VMM.hpp>
@@ -124,11 +125,17 @@ namespace FS {
             uint64_t pos = offset + done;
             uint64_t pageOff = pos % PAGE_SIZE;
             size_t chunk = MIN((uint64_t)(size - done), (uint64_t)PAGE_SIZE - pageOff);
-            void* page = GetPageAddr(pos >> PAGE_SIZE_SHIFT, false);
-            if (page != nullptr)
-                memcpy((uint8_t*)out + done, (uint8_t*)page + pageOff, chunk);
-            else
+            VMM::PagePin pin;
+            int rc = m_memObj != nullptr ? VMM::PinPage(m_memObj, pos, 0, &pin) : -ENOENT;
+            if (rc == 0) {
+                memcpy((uint8_t*)out + done, (uint8_t*)VMM::PinAddress(pin) + pageOff, chunk);
+                VMM::UnpinPage(&pin);
+            } else if (rc == -ENOENT || rc == -EFAULT)
                 memset((uint8_t*)out + done, 0, chunk); // hole
+            else {
+                *bytesRead = done;
+                return done > 0 ? ESUCCESS : rc;
+            }
             done += chunk;
         }
         *bytesRead = done;
@@ -153,20 +160,20 @@ namespace FS {
             uint64_t pos = offset + done;
             uint64_t pageOff = pos % PAGE_SIZE;
             size_t chunk = MIN((uint64_t)(size - done), (uint64_t)PAGE_SIZE - pageOff);
-            void* page = GetPageAddr(pos >> PAGE_SIZE_SHIFT, true);
-            if (page == nullptr) {
-                rc = -ENOMEM;
+            VMM::PagePin pin;
+            rc = VMM::PinPage(m_memObj, pos, VMM::PIN_CREATE | VMM::PIN_WRITE, &pin);
+            if (rc != 0)
                 break;
-            }
-            memcpy((uint8_t*)page + pageOff, (const uint8_t*)in + done, chunk);
+            memcpy((uint8_t*)VMM::PinAddress(pin) + pageOff, (const uint8_t*)in + done, chunk);
+            VMM::UnpinPage(&pin, true);
             done += chunk;
         }
 
         if (offset + done > m_attr.size)
             m_attr.size = offset + done;
-        SyncObjSize(0);
+        VMM::TruncateMemoryObject(m_memObj, DIV_ROUNDUP(m_attr.size, PAGE_SIZE));
         *bytesWritten = done;
-        return rc;
+        return done > 0 ? ESUCCESS : rc;
     }
 
     int TempFSVNode::Lookup(const char* name, size_t nameLen, VNode** out, const Credential& cred) {
@@ -435,23 +442,6 @@ namespace FS {
 
     VMM::Protection TempFSVNode::GetDefaultProt() const {
         return m_defaultProt;
-    }
-    
-    void* TempFSVNode::GetPageAddr(uint64_t pageIndex, bool create) {
-        if (m_memObj == nullptr && (!create || !EnsureMemObj()))
-            return nullptr;
-
-        TempFSPager* pager = static_cast<TempFS*>(m_vfs)->GetPager();
-        uint64_t phys = 0;
-        m_memObj->lock.Lock();
-        if (create) {
-            if (!pager->GetPage(m_memObj, pageIndex << PAGE_SIZE_SHIFT, &phys, true))
-                phys = 0;
-        } else
-            phys = m_memObj->pages.Get(pageIndex << PAGE_SIZE_SHIFT);
-        m_memObj->lock.Unlock();
-
-        return phys != 0 ? (void*)to_HHDM(phys) : nullptr;
     }
 
     void TempFSVNode::SyncObjSize(uint64_t minPages) {

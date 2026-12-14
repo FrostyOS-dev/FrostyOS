@@ -161,6 +161,7 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/Time.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/FrameTable.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/Heap.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/ObjectPages.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/PageIndex.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/Pager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/PagingUtil.cpp

@@ -27,6 +27,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <DataStructures/AVLTree.hpp>
 
+#include <Memory/ObjectPages.hpp>
 #include <Memory/Pager.hpp>
 #include <Memory/PagingUtil.hpp>
 #include <Memory/PMM.hpp>
@@ -59,7 +60,7 @@ namespace FS {
             void* frame = AllocatePage();
             if (frame == nullptr)
                 return false;
-            if (obj->pages.Insert(offset, (uint64_t)frame) != VMM::PageIndex::Result::Ok) {
+            if (VMM::ObjInsertFrame(obj, offset, (uint64_t)frame) != VMM::PageIndex::Result::Ok) {
                 FreePage(frame);
                 return false;
             }

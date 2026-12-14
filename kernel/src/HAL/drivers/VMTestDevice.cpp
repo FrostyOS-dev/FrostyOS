@@ -39,6 +39,7 @@ static_assert(FRAME_STATE_COUNT <= VMT_FS_COUNT);
 static_assert(static_cast<int>(FrameState::Free) == VMT_FS_FREE);
 static_assert(static_cast<int>(FrameState::Backed) == VMT_FS_BACKED);
 static_assert(static_cast<int>(FrameState::Reserved) == VMT_FS_RESERVED);
+static_assert(static_cast<int>(FrameState::AnonKernel) == VMT_FS_ANON_KERNEL);
 
 void VMTestDevice::Create() {
     if (g_DeviceManager == nullptr)

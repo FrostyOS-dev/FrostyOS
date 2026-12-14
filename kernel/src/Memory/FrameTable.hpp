@@ -31,10 +31,11 @@ enum class FrameState : uint8_t {
     Anon,
     Backed,
     PageTable,
-    Reserved
+    Reserved,
+    AnonKernel
 };
 
-constexpr unsigned int FRAME_STATE_COUNT = 7;
+constexpr unsigned int FRAME_STATE_COUNT = 8;
 
 #ifdef __x86_64__
 constexpr uint64_t FRAME_PAGE_SHIFT = 12;

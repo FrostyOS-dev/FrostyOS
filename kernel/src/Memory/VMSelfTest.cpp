@@ -16,9 +16,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "FrameTable.hpp"
+#include "Memory/VMM.hpp"
+#include "ObjectPages.hpp"
+#include "PageMapper.hpp"
+#include "Pager.hpp"
 #include "PMM.hpp"
 #include "VMSelfTest.hpp"
 
+#include <errno.h>
 #include <stdint.h>
 #include <util.h>
 
@@ -93,12 +98,138 @@ namespace VMM {
 
             return 0;
         }
+
+        MemoryObject* NewTestObject(uint64_t pages) {
+            MemoryObject* obj = CreateMemObj();
+            if (obj == nullptr)
+                return nullptr;
+            obj->pager = g_defaultPager;
+            obj->pagerData = nullptr;
+            obj->size = pages;
+            obj->refCount = 1;
+            obj->kind = ObjectKind::Backed;
+            return obj;
+        }
+
+        bool OwnedBy(uint64_t phys, MemoryObject* obj, uint64_t offset, uint32_t refs) {
+            FrameDesc* d = FrameTable::Lookup(phys);
+            if (d == nullptr)
+                return false;
+            uint64_t w = FrameTable::LoadWord(*d);
+            return FrameTable::StateOf(w) == FrameState::Backed && d->owner == reinterpret_cast<uint64_t>(obj) && d->aux == offset && FrameTable::RefOf(w) == refs;
+        }
+
+        uint64_t ObjRefs(MemoryObject* obj) {
+            return __atomic_load_n(&obj->refCount, __ATOMIC_ACQUIRE);
+        }
+
+        int SelfTestPinTruncate() {
+            MemoryObject* obj = NewTestObject(4);
+            ST_EXPECT(obj != nullptr);
+
+            PagePin pins[4];
+            ST_EXPECT(PinPage(obj, 0, 0, &pins[0]) == -ENOENT);                       // hole, no create
+            ST_EXPECT(PinPage(obj, 4 * PAGE_SIZE, PIN_CREATE, &pins[0]) == -EFAULT);  // past the size
+            ST_EXPECT(ObjRefs(obj) == 1);
+
+            for (uint64_t i = 0; i < 4; i++) {
+                ST_EXPECT(PinPage(obj, i * PAGE_SIZE, PIN_CREATE, &pins[i]) == 0);
+                ST_EXPECT(pins[i].counted);
+                ST_EXPECT(OwnedBy(pins[i].phys, obj, i * PAGE_SIZE, 2)); // the index + this pin
+            }
+            ST_EXPECT(ObjRefs(obj) == 5);
+
+            PagePin again;
+            ST_EXPECT(PinPage(obj, 2 * PAGE_SIZE + 100, 0, &again) == 0); // an unaligned offset pins its page
+            ST_EXPECT(again.phys == pins[2].phys);
+            ST_EXPECT(OwnedBy(pins[2].phys, obj, 2 * PAGE_SIZE, 3));
+            UnpinPage(&again);
+
+            uint64_t kept = pins[1].phys;
+            UnpinPage(&pins[0]);
+            UnpinPage(&pins[2]);
+            UnpinPage(&pins[3]);
+
+            TruncateMemoryObject(obj, 0);
+            obj->lock.Lock();
+            bool empty = obj->pages.IsEmpty();
+            obj->lock.Unlock();
+            ST_EXPECT(empty);
+
+            FrameDesc* d = FrameTable::Lookup(kept);
+            ST_EXPECT(d != nullptr);
+            uint64_t w = FrameTable::LoadWord(*d);
+            ST_EXPECT(FrameTable::StateOf(w) == FrameState::Backed && d->owner == 0 && d->aux == 0 && FrameTable::RefOf(w) == 1);
+            memset(PinAddress(pins[1]), 0xA5, PAGE_SIZE); // the orphan is still ours to use
+
+            UnpinPage(&pins[1]);
+            ST_EXPECT(__atomic_load_n(&d->owner, __ATOMIC_RELAXED) != reinterpret_cast<uint64_t>(obj)); // freed (or already reused)
+            ST_EXPECT(ObjRefs(obj) == 1);
+            ReleaseMemoryObject(obj);
+            return 0;
+        }
+
+        int SelfTestPinRelease() {
+            MemoryObject* obj = NewTestObject(4);
+            ST_EXPECT(obj != nullptr);
+
+            PagePin first, last;
+            ST_EXPECT(PinPage(obj, 0, PIN_CREATE, &first) == 0);
+            ST_EXPECT(PinPage(obj, 3 * PAGE_SIZE, PIN_CREATE, &last) == 0);
+            uint64_t p0 = first.phys;
+            uint64_t p3 = last.phys;
+
+            ReleaseMemoryObject(obj); // the creator's reference: the pins keep it alive
+            ST_EXPECT(ObjRefs(obj) == 2);
+            ST_EXPECT(OwnedBy(p0, obj, 0, 2));
+            ST_EXPECT(OwnedBy(p3, obj, 3 * PAGE_SIZE, 2));
+
+            UnpinPage(&first);
+            ST_EXPECT(ObjRefs(obj) == 1);
+            ST_EXPECT(OwnedBy(p0, obj, 0, 1));
+
+            UnpinPage(&last); // the object is destroyed here: do not touch obj after this
+            FrameDesc* d0 = FrameTable::Lookup(p0);
+            FrameDesc* d3 = FrameTable::Lookup(p3);
+            ST_EXPECT(d0 != nullptr && d3 != nullptr);
+            ST_EXPECT(__atomic_load_n(&d0->owner, __ATOMIC_RELAXED) != reinterpret_cast<uint64_t>(obj));
+            ST_EXPECT(__atomic_load_n(&d3->owner, __ATOMIC_RELAXED) != reinterpret_cast<uint64_t>(obj));
+            return 0;
+        }
+
+        int SelfTestAnonPin() {
+            void* v = g_KVMM->AllocateAnonPages(1, DEFAULT_KALLOC_PHYS_FLAGS);
+            ST_EXPECT(v != nullptr);
+            uint64_t phys = g_KVMM->GetPageMapper()->GetPhysicalAddr(reinterpret_cast<uint64_t>(v));
+            FrameDesc* d = FrameTable::Lookup(phys);
+            ST_EXPECT(d != nullptr);
+            uint64_t w = FrameTable::LoadWord(*d);
+            ST_EXPECT(FrameTable::StateOf(w) == FrameState::AnonKernel && d->owner != 0 && FrameTable::RefOf(w) == 1);
+
+            FrameGet(phys); // legal: the mapping holds the frame
+            ST_EXPECT(FrameTable::GetRefCount(*d) == 2);
+
+            ST_EXPECT(g_KVMM->FreePages(v)); // unmaps, drops the Anon
+            w = FrameTable::LoadWord(*d);
+            ST_EXPECT(FrameTable::StateOf(w) == FrameState::AnonKernel && d->owner == 0 && FrameTable::RefOf(w) == 1);
+
+            FramePut(phys);
+            w = FrameTable::LoadWord(*d);
+            ST_EXPECT(!(FrameTable::StateOf(w) == FrameState::AnonKernel && __atomic_load_n(&d->owner, __ATOMIC_RELAXED) == 0 && FrameTable::RefOf(w) == 1));
+            return 0;
+        }
     }
 
     int RunSelfTest(uint32_t id) {
         switch (id) {
         case VMT_SELFTEST_FRAMETABLE:
             return SelfTestFrameTable();
+        case VMT_SELFTEST_PIN_TRUNCATE:
+            return SelfTestPinTruncate();
+        case VMT_SELFTEST_PIN_RELEASE:
+            return SelfTestPinRelease();
+        case VMT_SELFTEST_ANON_PIN:
+            return SelfTestAnonPin();
         default:
             return -1;
         }

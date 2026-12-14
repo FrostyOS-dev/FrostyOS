@@ -41,7 +41,7 @@ namespace FrameTable {
         }
 
         const char* const g_stateNames[FRAME_STATE_COUNT] = {
-            "unmanaged", "free", "kernel", "anon", "backed", "pagetable", "reserved"
+            "unmanaged", "free", "kernel", "anon", "backed", "pagetable", "reserved", "kernel-anon"
         };
     }
 

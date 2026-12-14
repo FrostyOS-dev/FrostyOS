@@ -15,6 +15,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include "ObjectPages.hpp"
 #include "Pager.hpp"
 #include "PagingUtil.hpp"
 #include "PMM.hpp"
@@ -48,7 +49,7 @@ namespace VMM {
             if (frame == nullptr)
                 return false;
             memset(to_HHDM(frame), 0, PAGE_SIZE);
-            if (obj->pages.Insert(offset, (uint64_t)frame) != PageIndex::Result::Ok) {
+            if (ObjInsertFrame(obj, offset, (uint64_t)frame) != PageIndex::Result::Ok) {
                 FreePage(frame);
                 return false;
             }

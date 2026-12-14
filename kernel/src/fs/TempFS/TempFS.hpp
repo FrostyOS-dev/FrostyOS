@@ -80,7 +80,6 @@ namespace FS {
         VMM::Protection GetDefaultProt() const;
 
     private:
-        void* GetPageAddr(uint64_t pageIndex, bool create);
         void SyncObjSize(uint64_t minPages);
 
         bool EnsureMemObj();

@@ -16,7 +16,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "FBDisplay.hpp"
-#include "Memory/PageIndex.hpp"
 #include "FBPager.hpp"
 
 #include <stdint.h>
@@ -24,6 +23,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <Graphics/Framebuffer.hpp>
 
+#include <Memory/ObjectPages.hpp>
+#include <Memory/PageIndex.hpp>
 #include <Memory/Pager.hpp>
 #include <Memory/PagingUtil.hpp>
 #include <Memory/VMM.hpp>
@@ -58,7 +59,7 @@ namespace Video {
         uint64_t phys = obj->pages.Get(offset);
         if (phys == 0) {
             phys = from_HHDM((uint64_t)fb->baseAddr + offset);
-            if (obj->pages.Insert(offset, phys) != VMM::PageIndex::Result::Ok)
+            if (VMM::ObjInsertFrame(obj, offset, phys) != VMM::PageIndex::Result::Ok)
                 return false;
         }
         *outPhys = phys;
