@@ -218,8 +218,17 @@ namespace FrameTable {
             FrameDesc* chunk = g_frameChunks[c];
             if (chunk == nullptr)
                 continue;
-            for (uint64_t i = 0; i < FRAME_CHUNK_FRAMES; i++)
-                out->counts[static_cast<uint32_t>(StateOf(LoadWord(chunk[i])))]++;
+            for (uint64_t i = 0; i < FRAME_CHUNK_FRAMES; i++) {
+                uint64_t w = LoadWord(chunk[i]);
+                FrameState s = StateOf(w);
+                out->counts[static_cast<uint32_t>(s)]++;
+                if (MapOf(w) != 0)
+                    out->mapped++;
+                if ((w & FrameBits::FLAG_DIRTY) != 0)
+                    out->dirty++;
+                if (s == FrameState::Backed && __atomic_load_n(&chunk[i].owner, __ATOMIC_RELAXED) == 0)
+                    out->orphans++;
+            }
         }
         for (uint32_t s = 1; s < FRAME_STATE_COUNT; s++)
             out->managed += out->counts[s];

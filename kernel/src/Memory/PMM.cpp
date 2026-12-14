@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "FrameTable.hpp"
 #include "PMM.hpp"
 #include "PagingUtil.hpp"
+#include "VMCounters.hpp"
 
 #include <assert.h>
 #include <spinlock.h>
@@ -64,6 +65,8 @@ void PMM::Init(MemoryMapEntry** memoryMap, uint64_t memoryMapEntryCount) {
     }
 
     m_usedPageCount = 0;
+
+    VMM::ResetCounters(m_FreePageCount);
 }
 
 void* PMM::AllocatePage() {
@@ -88,6 +91,7 @@ void* PMM::AllocatePage() {
 
     m_FreePageCount--;
     m_usedPageCount++;
+    VMM::NoteFreeCount(m_FreePageCount);
 
     Unlock();
     void* page = (void*)from_HHDM(node);
@@ -220,6 +224,7 @@ void* PMM::AllocatePages(uint64_t pageCount) {
 
             m_FreePageCount -= pageCount;
             m_usedPageCount += pageCount;
+            VMM::NoteFreeCount(m_FreePageCount);
 
             Unlock();
 
@@ -258,6 +263,13 @@ void PMM::ReclaimPages(void* pages, uint64_t pageCount) {
 uint64_t PMM::GetFreePageCount() {
     Lock();
     uint64_t count = m_FreePageCount;
+    Unlock();
+    return count;
+}
+
+uint64_t PMM::GetTotalPageCount() {
+    Lock();
+    uint64_t count = m_totalPageCount;
     Unlock();
     return count;
 }

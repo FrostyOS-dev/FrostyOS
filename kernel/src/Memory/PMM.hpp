@@ -40,6 +40,7 @@ public:
     void ReclaimPages(void* pages, uint64_t pageCount);
 
     uint64_t GetFreePageCount();
+    uint64_t GetTotalPageCount();
 
     void ForEachFreeRun(FunctionRef<bool (uint64_t phys, uint64_t pages)> cb);
 

@@ -155,6 +155,7 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/HPET.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/PCI.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/SerialDevice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/VMTestDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/HAL.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/Power.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/Time.cpp
@@ -164,8 +165,10 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/Pager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/PagingUtil.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/PMM.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/VMCounters.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/VMM.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/VMRegionAllocator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/VMSelfTest.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Net/Socket.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Net/UnixSocket.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/sanitisers/sanitisers.cpp
@@ -245,6 +248,7 @@ target_link_options(kernel
 )
 
 target_compile_definitions(kernel PRIVATE _FROSTYOS_BUILD_TARGET=kernel)
+target_compile_definitions(kernel PRIVATE VM_TEST=1)
 
 target_compile_definitions(kernel PRIVATE UACPI_FORMATTED_LOGGING=1)
 target_compile_definitions(kernel PRIVATE UACPI_NATIVE_ALLOC_ZEROED=1)

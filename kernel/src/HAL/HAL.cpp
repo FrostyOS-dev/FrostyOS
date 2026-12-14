@@ -34,6 +34,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "drivers/DeviceManager.hpp"
 #include "drivers/PCI.hpp"
 
+#ifdef VM_TEST
+#include "drivers/VMTestDevice.hpp"
+#endif
+
 #ifdef __x86_64__
 #include <arch/x86_64/interrupts/IRQ.hpp>
 
@@ -87,6 +91,10 @@ void HAL_InitialiseDevices(FBConsole** newConsole) {
     g_DeviceManager->AddDevice(g_KTTY);
 
     CTTYDevice::Create();
+
+#ifdef VM_TEST
+    VMTestDevice::Create();
+#endif
 
     g_DeviceManager->InitDevices();
 

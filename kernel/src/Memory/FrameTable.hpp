@@ -67,7 +67,7 @@ namespace FrameBits {
     constexpr uint64_t FLAG_NOSAVE     = UINT64_C(1) << 10;
     constexpr uint64_t FLAG_RUN_HEAD   = UINT64_C(1) << 11;
     constexpr uint64_t FLAG_RUN_TAIL   = UINT64_C(1) << 12;
-    constexpr uint64_t FLAG_MASK       = 0x1FF8;
+    constexpr uint64_t FLAGS_MASK       = 0x1FF8;
 
     // refCount: bits 13-38
     constexpr uint32_t REF_SHIFT = 13;
@@ -87,6 +87,9 @@ namespace FrameBits {
 struct FrameStats {
     uint64_t counts[FRAME_STATE_COUNT];
     uint64_t managed;
+    uint64_t mapped;
+    uint64_t orphans;
+    uint64_t dirty;
     uint64_t chunks;
     uint64_t tableBytes;
 };
