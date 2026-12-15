@@ -66,6 +66,8 @@ public:
         const char* name;
         FS::VType type;
         mode_t mode = DEFAULT_DEV_ITEM_MODE;
+        uid_t uid = -1; // -1: keep manager's credential
+        gid_t gid = -1;
         bool setDevice = true;
         FS::DevTempFSVNode* vnode = nullptr;
         FS::DevTempFSVNode** outVNode = nullptr;
@@ -89,6 +91,9 @@ public:
     // If vnode is non-null, it is used as the vnode for the new item, but is treated as uninitialised.
     int CreateSubItem(const char* path, const CreateParams& params);
     int CreateSubItemWithDevice(const char* path, Device* dev, const CreateParams& params);
+
+    int RemoveItem(const char* path, FS::DevTempFSVNode* dir = nullptr); // path is relative to dir, or the devfs root. Must not be used on a node a DeviceInfo still points to
+    int RemoveSubItem(const char* path, DeviceInfo* info); // path is relative within info's root directory
 
     void SetDevFS(FS::DevTempFS* fs);
     FS::DevTempFS* GetDevFS();

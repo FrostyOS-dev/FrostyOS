@@ -55,6 +55,9 @@ public:
 
     virtual EventWaitQueue* GetPollQueue(uint32_t events) { return nullptr; }
     virtual uint32_t PollReady(uint32_t events) { return events & (POLLIN | POLLRDNORM | POLLOUT | POLLWRNORM); }
+
+    virtual void Retain() {}
+    virtual void Release() {}
 };
 
 #endif /* _HAL_DEVICE_HPP */

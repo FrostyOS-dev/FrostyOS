@@ -110,6 +110,24 @@ int DeviceManager::AddSubDevice(DeviceInfo* parent, Device* dev, DeviceInfo** ou
     return 0;
 }
 
+static int ApplyOwnership(FS::VNode* vnode, const DeviceManager::CreateParams& params) {
+    if (vnode == nullptr || (params.uid == -1 && params.gid == -1))
+        return ESUCCESS;
+
+    vnode->Lock();
+    FS::VAttr attr;
+    int rc = vnode->GetAttr(&attr);
+    if (rc >= 0) {
+        if (params.uid != -1)
+            attr.uid = params.uid;
+        if (params.gid != -1)
+            attr.gid = params.gid;
+        rc = vnode->SetAttr(attr);
+    }
+    vnode->Unlock();
+    return rc;
+}
+
 int DeviceManager::CreateRootItem(const CreateParams& params) {
     if (params.info == nullptr || params.name == nullptr)
         return -EINVAL;
@@ -130,6 +148,12 @@ int DeviceManager::CreateRootItem(const CreateParams& params) {
     int rc = FS::VFS_Create(".", params.name, params.type, params.mode, cwd, m_cred, params.vnode, &vnode);
     if (rc < 0)
         return rc;
+
+    rc = ApplyOwnership(vnode, params);
+    if (rc < 0) {
+        RemoveItem(params.name);
+        return rc;
+    }
 
     info->hasVNode = true;
     info->rootVNode = static_cast<FS::DevTempFSVNode*>(vnode);
@@ -186,6 +210,12 @@ int DeviceManager::CreateSubItemWithDevice(const char* path, Device* dev, const 
     FS::VNode* newVNode = nullptr;
     int rc = FS::VFS_Create(path, params.name, params.type, params.mode, info->rootVNode, m_cred, params.vnode, &newVNode);
     if (rc >= 0) {
+        rc = ApplyOwnership(newVNode, params);
+        if (rc < 0) {
+            RemoveItem(params.name, params.vnode);
+            return rc;
+        }
+
         if (params.setDevice)
             static_cast<FS::DevTempFSVNode*>(newVNode)->SetDevice(dev);
 
@@ -193,6 +223,28 @@ int DeviceManager::CreateSubItemWithDevice(const char* path, Device* dev, const 
             *params.outVNode = static_cast<FS::DevTempFSVNode*>(newVNode);
     }
     return rc;
+}
+
+int DeviceManager::RemoveItem(const char* path, FS::DevTempFSVNode* dir) {
+    if (path == nullptr)
+        return -EINVAL;
+
+    FS::VNode* base = dir;
+    if (base == nullptr) {
+        if (m_fs == nullptr)
+            return -ENODEV;
+        base = m_fs->GetRoot();
+    }
+
+    return FS::VFS_KernelRemove(base, path, m_cred);
+}
+
+int DeviceManager::RemoveSubItem(const char* path, DeviceInfo* info) {
+    if (path == nullptr || info == nullptr)
+        return -EINVAL;
+    if (!info->hasVNode || !info->VNodeType || info->rootVNode == nullptr)
+        return -ENOTDIR;
+    return RemoveItem(path, info->rootVNode);
 }
 
 void DeviceManager::SetDevFS(FS::DevTempFS* fs) {
