@@ -432,7 +432,7 @@ namespace LinkedList {
         }
 
         // Enumerate with possibility of deleting current node. func return 0 to continue, 1 to quit, 2 to delete current node, 3 to delete current node and exit
-        void EnumerateDelete(IteratorDecision (*func)(T* obj, void* data, uint64_t index), void* data = nullptr, uint64_t start = 0) {
+        void EnumerateDelete(FunctionRef<IteratorDecision (T* obj, uint64_t index)> func, uint64_t start = 0) {
             if (m_start == nullptr)
                 return;
             Node* temp = m_start;
@@ -442,7 +442,7 @@ namespace LinkedList {
             uint64_t index = start;
             while (temp != nullptr) {
                 Node* next = temp->next;
-                switch (func(reinterpret_cast<T*>(temp->data), data, index)) {
+                switch (func(reinterpret_cast<T*>(temp->data), index)) {
                 case IteratorDecision::BREAK:
                     return;
                 case IteratorDecision::DELETE: {
