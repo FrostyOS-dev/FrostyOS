@@ -86,11 +86,17 @@ namespace FS {
 
     
     DevTempFSVNode::DevTempFSVNode(VFS* vfs, Device* dev) : VNode(vfs), m_name(nullptr), m_nameLen(0), m_linkDest(nullptr), m_linkLen(0), m_dev(dev), m_children() {
-
+        if (m_dev != nullptr)
+            m_dev->Retain();
     }
 
     DevTempFSVNode::~DevTempFSVNode() {
-
+        if (m_dev != nullptr)
+            m_dev->Release();
+        delete[] m_name;
+        delete[] m_linkDest;
+        if (m_parent != nullptr)
+            UnrefVNode(m_parent);
     }
 
     int DevTempFSVNode::Open(int flags, const Credential& cred) {
@@ -236,6 +242,39 @@ namespace FS {
         return -EPERM; // unsupported
     }
 
+    int DevTempFSVNode::RemoveChild(VNode* child) {
+        if (child == nullptr || child->GetParent() != this)
+            return -EINVAL;
+
+        DevTempFSVNode* target = static_cast<DevTempFSVNode*>(child);
+        bool found = false;
+
+        m_children.lock();
+        m_children.EnumerateDelete([&](DevTempFSVNode* node, uint64_t) -> LinkedList::IteratorDecision {
+            if (node == target) {
+                found = true;
+                return LinkedList::IteratorDecision::DELETE_BREAK;
+            }
+            return LinkedList::IteratorDecision::CONTINUE;
+        });
+        m_children.unlock();
+
+        if (!found)
+            return -ENOENT;
+
+        timespec now = HAL_GetUnixEpochTime();
+        m_attr.mtime = now;
+        m_attr.ctime = now;
+
+        target->Lock();
+        target->m_attr.nlinks = 0;
+        target->m_attr.ctime = now;
+        target->Unlock();
+
+        UnrefVNode(target); // drop the FS reference
+        return ESUCCESS;
+    }
+
     int DevTempFSVNode::Symlink(const char* path, size_t pathLen, const Credential& cred) {
         m_linkDest = new char[pathLen + 1];
         strncpy(m_linkDest, path, pathLen);
@@ -346,7 +385,14 @@ namespace FS {
     }
 
     void DevTempFSVNode::SetDevice(Device* dev) {
+        if (m_dev == dev)
+            return;
+        if (dev != nullptr)
+            dev->Retain();
+        Device* old = m_dev;
         m_dev = dev;
+        if (old != nullptr)
+            old->Release();
     }
 
     Device* DevTempFSVNode::GetDevice() {

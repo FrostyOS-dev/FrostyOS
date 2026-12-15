@@ -160,6 +160,10 @@ namespace FS {
         return CheckPermission(snapshot, mode, cred) ? ESUCCESS : -EACCES;
     }
 
+    int VNode::RemoveChild(VNode* child) {
+        return -ENOTSUP;
+    }
+
     int VNode::Isatty() {
         return -ENOTTY;
     }
@@ -1037,6 +1041,112 @@ namespace FS {
         g_nsLock.Unlock();
         if (rc < 0)
             return rc;
+
+        UnrefVNode(removed);
+        return ESUCCESS;
+    }
+
+    int VFS_KernelRemove(VNode* base, const char* path, const Credential& cred) {
+        if (base == nullptr || path == nullptr)
+            return -EINVAL;
+
+        size_t len = strlen(path);
+        if (len == 0)
+            return -ENOENT;
+        if (len > PATH_MAX)
+            return -ENAMETOOLONG;
+        if (path[0] == '/')
+            return -EINVAL; // must be relative to base
+
+        char buf[PATH_MAX + 1];
+        memcpy(buf, path, len + 1);
+
+        while (len > 0 && buf[len - 1] == '/')
+            buf[--len] = '\0';
+        if (len == 0)
+            return -EINVAL;
+
+
+        for (size_t i = 0; i < len;) {
+            while (i < len && buf[i] == '/')
+                i++;
+            size_t start = i;
+            while (i < len && buf[i] != '/')
+                i++;
+            size_t n = i - start;
+            if ((n == 1 && buf[start] == '.') || (n == 2 && buf[start] == '.' && buf[start + i] == '.'))
+                return -EINVAL;
+        }
+
+        const char* dirPath = ".";
+        char* name = buf;
+        for (size_t i = len; i > 0; i--) {
+            if (buf[i - 1] == '/') {
+                buf[i - 1] = '\0';
+                name = &buf[i];
+                dirPath = buf;
+                break;
+            }
+        }
+
+        size_t nameLen = strlen(name);
+        if (nameLen > NAME_MAX)
+            return -ENAMETOOLONG;
+
+        VNode* removed = nullptr;
+        {
+            NSLockGuard ns;
+
+            VNode* parent = nullptr;
+            VFS* vfs = nullptr;
+            int rc = LookupPathLocked(dirPath, &parent, &vfs, base, cred, false);
+            if (rc < 0)
+                return rc;
+            if (parent->GetType() != VType::DIR)
+                return -ENOTDIR;
+
+            parent->Lock();
+
+            if (parent->IsUnlinked()) {
+                parent->Unlock();
+                return -ENOENT;
+            }
+
+            VNode* child = nullptr;
+            rc = parent->Lookup(name, nameLen, &child, cred);
+            if (rc < 0) {
+                parent->Unlock();
+                return rc;
+            }
+
+            if (child->GetMountedVFS() != nullptr) {
+                parent->Unlock();
+                return -EBUSY;
+            }
+
+            child->Lock();
+            if (child->GetType() == VType::DIR && child->HasChildren()) {
+                child->Unlock();
+                parent->Unlock();
+                return -ENOTEMPTY;
+            }
+            RefVNode(child);
+            child->SetUnlinked(true);
+            child->Unlock();
+
+            rc = parent->RemoveChild(child);
+            if (rc < 0) {
+                child->Lock();
+                child->SetUnlinked(false);
+                child->Unlock();
+                parent->Unlock();
+                UnrefVNode(child);
+                return rc;
+            }
+
+            parent->Unlock();
+            removed = child;
+        }
 
         UnrefVNode(removed);
         return ESUCCESS;

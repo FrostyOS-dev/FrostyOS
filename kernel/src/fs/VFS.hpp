@@ -168,6 +168,7 @@ namespace FS {
         virtual int Access(int mode, const Credential& cred, bool lock = true); // callers must not have the vnode lock held
         virtual int Link() = 0;
         virtual int Unlink(VNode* child, const Credential& cred) = 0;
+        virtual int RemoveChild(VNode* child); // Kernel-only removal of a direct child
         virtual int Symlink(const char* path, size_t pathLen, const Credential& cred) = 0;
         virtual int ReadLink(char* buffer, size_t size, const Credential& cred) = 0;
         virtual int Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) = 0;
@@ -250,6 +251,7 @@ namespace FS {
     void VFS_ClearSetID(VNode* vnode, const Credential& cred); // caller must hold vnode's lock
 
     int VFS_Unlink(const char* path, const char* name, VNode* cwd, const Credential& cred, bool removeDir, bool trailingSlash);
+    int VFS_KernelRemove(VNode* base, const char* path, const Credential& cred); // kernel only
 
     int VFS_Truncate(VNode* vnode, uint64_t size, const Credential& cred, bool clearSID = true); // clearSID: allow clearing of the set-id and set-gid bits
 
