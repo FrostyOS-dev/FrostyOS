@@ -40,14 +40,25 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <SystemCalls/Signal.hpp>
 #include <SystemCalls/SystemCall.hpp>
 
-#define TTY_WRITE_CHUNK_SIZE 64
 #define IOCTL_TTY_GET_NAME 0x464F5354474E
+
+#define TTY_POLL_IN (POLLIN | POLLRDNORM)
+#define TTY_POLL_OUT (POLLOUT | POLLWRNORM)
+#define TTY_POLL_HUNG (POLLIN | POLLRDNORM | POLLOUT | POLLWRNORM | POLLERR | POLLHUP)
 
 TTY* g_CurrentTTY = nullptr;
 TTY* g_KTTY = nullptr;
 
 static inline bool IsSpecialChar(char c, char special) {
     return special != '\0' && c == special;
+}
+
+static inline bool OpenedForReading(int flags) {
+    return (flags & O_ACCMODE) != O_WRONLY;
+}
+
+static inline uintptr_t IoctlValue(void* arg) {
+    return reinterpret_cast<uintptr_t>(arg);
 }
 
 TTY::TTY() : m_debugMirroring(DEBUG_MIRRORING_DEFAULT_ENABLED), m_termios(), m_internalBufferOffset(0), m_session(-1), m_foregroundPGID(-1), m_inputLock(SPINLOCK_DEFAULT_VALUE), m_outputLock(SPINLOCK_DEFAULT_VALUE), m_outputIntState(-1), m_replyLen(0), m_info(nullptr), m_appCursor(false), m_type(TTYType::Invalid) {
@@ -79,51 +90,23 @@ int TTY::Init(DeviceManager::DeviceInfo* info) {
     return info->manager->CreateRootItem(params);
 }
 
-int TTY::Open(int flags, const Credential& cred) {
-    Thread* t = Thread::GetCurrentThread();
-    Process* proc = t != nullptr ? t->GetParent() : nullptr;
-    JobControl::OnTTYOpen(this, proc, flags);
+int TTY::Open(int, const Credential&) {
     return ESUCCESS;
 }
 
-int TTY::Close(int flags, const Credential& cred) {
+int TTY::Close(int, const Credential&) {
     return ESUCCESS;
 }
 
-int TTY::Read(void* out, size_t size, int flags, uint64_t, size_t* bytesRead, const Credential& cred) {
-    if (int rc = CheckBackgroundAccess(Thread::GetCurrentThread()->GetParent(), TTYAccess::Read); rc < 0)
-        return rc;
-    return Read((char*)out, size, bytesRead, (flags & O_NONBLOCK) > 0);
+int TTY::Read(void* out, size_t size, int flags, uint64_t, size_t* bytesRead, const Credential&) {
+    return ReadEntry(nullptr, out, size, flags, bytesRead);
 }
 
-int TTY::Write(const void* in, size_t size, int flags, uint64_t, size_t* bytesWritten, const Credential& cred) {
-    int rc = CheckBackgroundAccess(Thread::GetCurrentThread()->GetParent(), TTYAccess::Write);
-    if (rc < 0)
-        return rc;
-
-    const char* p = static_cast<const char*>(in);
-    size_t written = 0;
-    while (written < size) { // chunk in TTY_WRITE_CHUNK_SIZE blocks to prevent the lock being held for large writes
-        size_t chunk = MIN(static_cast<size_t>(TTY_WRITE_CHUNK_SIZE), size - written);
-        size_t n = 0;
-        char reply[TTY_REPLY_BUFFER_SIZE];
-        Lock(TTYStream::OUT);
-        rc = Write(p + written, chunk, true, &n);
-        size_t replyLen = TakeReplies(reply, sizeof(reply));
-        Unlock(TTYStream::OUT);
-        if (replyLen > 0)
-            InputBytes(reply, replyLen);
-        written += n;
-        if (rc < 0 || n == 0)
-            break;
-        PAUSE();
-    }
-    if (bytesWritten != nullptr)
-        *bytesWritten = written;
-    return rc < 0 && written == 0 ? rc : 0;
+int TTY::Write(const void* in, size_t size, int flags, uint64_t, size_t* bytesWritten, const Credential&) {
+    return WriteEntry(nullptr, in, size, flags, bytesWritten);
 }
 
-int TTY::Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) {
+int TTY::Mmap(uint64_t, size_t, VMM::MemoryObject**, const Credential&) {
     return -ENOTSUP;
 }
 
@@ -132,136 +115,8 @@ int TTY::Munmap() {
 }
 
 int TTY::Ioctl(size_t op, void* arg, int* result, Process* proc, const Credential&) {
-    switch (op) {
-    case TIOCGWINSZ: {
-        winsize_t size = {0, 0, 0, 0};
-        int rc = GetSize(&size);
-        if (rc < 0)
-            return -rc;
-        if (!UserWrite(arg, &size, sizeof(winsize_t), proc))
-            return EFAULT;
-        *result = 0;
-        return 0;
-    }
-    case TIOCSWINSZ: {
-        winsize_t size;
-        if (!UserRead(arg, &size, sizeof(winsize_t), proc))
-            return EFAULT;
-        winsize_t before = {}, after = {};
-        GetSize(&before);
-        int rc = SetSize(&size);
-        if (rc < 0)
-            return -rc;
-        GetSize(&after);
-        if (memcmp(&before, &after, sizeof(winsize_t)) != 0) {
-            int64_t fg = GetForegroundPGID();
-            if (fg > 0)
-                Scheduler::SignalProcessGroup(fg, SIGWINCH);
-        }
-        *result = 0;
-        return 0;
-    }
-    case TCGETS:
-        if (!UserWrite(arg, &m_termios, sizeof(termios_t), proc))
-            return EFAULT;
-        *result = 0;
-        return 0;
-    case TCSETSW: // output is synchronous, so TCSETSW is the same as TCSETS
-    case TCSETSF:
-    case TCSETS: {
-        if (int rc = CheckBackgroundAccess(Thread::GetCurrentThread()->GetParent(), TTYAccess::Change); rc < 0)
-            return -rc;
-        termios_t termios;
-        if (!UserRead(arg, &termios, sizeof(termios_t), proc))
-            return EFAULT;
-        ApplyTermios(termios, op == TCSETSF);
-        int rc = OnTermiosChanged(termios);
-        *result = 0;
-        return rc < 0 ? -rc : rc;
-    }
-    case TCFLSH: {
-        if (int rc = CheckBackgroundAccess(Thread::GetCurrentThread()->GetParent(), TTYAccess::Change); rc < 0)
-            return -rc;
-        int sel;
-        if (!UserRead(arg, &sel, sizeof(int), proc))
-            return EFAULT;
-        if (sel < 0 || sel > 2)
-            return EINVAL;
-        if (sel != 1)
-            FlushInput();
-        *result = 0;
-        return 0;
-    }
-    case TCSBRK:
-        if (int rc = CheckBackgroundAccess(Thread::GetCurrentThread()->GetParent(), TTYAccess::Change); rc < 0)
-            return -rc;
-        *result = 0;
-        return 0;
-    case TIOCSCTTY: {
-        int rc = JobControl::SetCTTY(this, proc, reinterpret_cast<uintptr_t>(arg) == 1);
-        if (rc < 0)
-            return -rc;
-        *result = 0;
-        return 0;
-    }
-    case TIOCNOTTY: {
-        int rc = JobControl::DropCTTY(this, proc);
-        if (rc < 0)
-            return -rc;
-        *result = 0;
-        return 0;
-    }
-    case TIOCGPGRP: {
-        int64_t pg;
-        int rc = JobControl::GetForegroundPGRP(this, proc, &pg);
-        if (rc < 0)
-            return -rc;
-        int v = static_cast<int>(pg);
-        if (!UserWrite(arg, &v, sizeof(int), proc))
-            return EFAULT;
-        *result = 0;
-        return 0;
-    }
-    case TIOCSPGRP: {
-        int pg;
-        if (!UserRead(arg, &pg, sizeof(int), proc))
-            return EFAULT;
-        int rc = JobControl::SetForegroundPGRP(this, proc, pg);
-        if (rc < 0)
-            return -rc;
-        *result = 0;
-        return 0;
-    }
-    case TIOCGSID: {
-        int64_t sid;
-        int rc = JobControl::GetSessionID(this, proc, &sid);
-        if (rc < 0)
-            return -rc;
-        int v = static_cast<int>(sid);
-        if (!UserWrite(arg, &v, sizeof(int), proc))
-            return EFAULT;
-        *result = 0;
-        return 0;
-    }
-    case FIONREAD: {
-        int count = m_readBuffer.size();
-        if (!UserWrite(arg, &count, sizeof(count), proc))
-            return EFAULT;
-        *result = 0;
-        return ESUCCESS;
-    }
-    case IOCTL_TTY_GET_NAME: {
-        const char* name = GetName();
-        if (name == nullptr)
-            return EIO;
-        if (!UserWrite(arg, name, strlen(name) + 1, proc))
-            return EFAULT;
-        *result = 0;
-        return ESUCCESS;
-    }
-    }
-
-    return ENOTTY;
+    int rc = IoctlCore(nullptr, op, arg, result, proc);
+    return rc < 0 ? -rc : rc;
 }
 
 int TTY::Isatty() {
@@ -269,110 +124,74 @@ int TTY::Isatty() {
 }
 
 EventWaitQueue* TTY::GetPollQueue(uint32_t events) {
-    if ((events & (POLLIN | POLLRDNORM)) > 0)
-        return &m_inputWaitQueue;
-    return nullptr;
+    return &m_waitQueue;
 }
 
 uint32_t TTY::PollReady(uint32_t events) {
-    uint32_t r = POLLOUT | POLLWRNORM;
-    if ((events & (POLLIN | POLLRDNORM)) > 0) {
-        if (!m_readBuffer.empty())
-            r |= POLLIN | POLLRDNORM;
+    return PollCore(nullptr, events);
+}
+
+int TTY::OpenFile(int flags, const Credential&, void** priv) {
+    *priv = nullptr;
+
+    TTYFile* f = new TTYFile;
+    if (f == nullptr)
+        return -ENOMEM;
+    f->tty = TTYRef(this);
+    f->hangupGen = __atomic_load_n(&m_hangupGen, __ATOMIC_ACQUIRE);
+    f->openFlags = flags;
+
+    int rc = OnOpen(f, flags);
+    if (rc < 0) {
+        delete f;
+        return rc;
     }
-    return r & events;
+
+    JobControl::OnTTYOpen(this, CurrentProcess(), flags);
+    *priv = f;
+    return ESUCCESS;
+}
+
+int TTY::CloseFile(void* priv, int flags, const Credential&) {
+    TTYFile* f = static_cast<TTYFile*>(priv);
+    if (f == nullptr)
+        return ESUCCESS;
+    OnClose(f);
+    delete f;
+    return ESUCCESS;
+}
+
+int TTY::ReadFile(void* priv, void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential&) {
+    return ReadEntry(static_cast<TTYFile*>(priv), out, size, flags, bytesRead);
+}
+
+int TTY::WriteFile(void* priv, const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten, const Credential&) {
+    return WriteEntry(static_cast<TTYFile*>(priv), in, size, flags, bytesWritten);
+}
+
+int TTY::IoctlFile(void* priv, size_t op, void* arg, int* result, Process* proc, const Credential&) {
+    int rc = IoctlCore(static_cast<TTYFile*>(priv), op, arg, result, proc);
+    return rc < 0 ? -rc : rc;
+}
+
+EventWaitQueue* TTY::GetPollQueueFile(void*, uint32_t) {
+    return &m_waitQueue;
+}
+
+uint32_t TTY::PollReadyFile(void* priv, uint32_t events) {
+    return PollCore(static_cast<TTYFile*>(priv), events);
 }
 
 int TTY::Read(char* buf, size_t size, size_t* realCount, bool nonBlock) {
-    if (realCount != nullptr)
-        *realCount = 0;
-    if (size == 0)
-        return 0;
-
-    if (nonBlock) {
-        if (!m_readLock.TryLock())
-            return -EAGAIN;
-    } else
-        m_readLock.Lock();
-
-    size_t n = 0;
-    int rc = 0;
-    while (true) {
-        // re-read termios every pass as it might change whilst sleeping
-        const bool canon = (m_termios.c_lflag & ICANON) > 0;
-        const size_t vmin = canon ? 1 : MIN(static_cast<size_t>(m_termios.c_cc[VMIN]), size);
-        const unsigned int vtime = canon ? 0 : m_termios.c_cc[VTIME];
-
-        bool lineDone = false;
-        uint16_t e;
-        while (n < size && !lineDone && m_readBuffer.pop(e)) {
-            if ((e & TTY_ENTRY_EOF) > 0) {
-                if (canon)
-                    lineDone = true;
-                continue;
-            }
-            buf[n++] = static_cast<char>(e & 0xFF);
-            if (canon && (e & TTY_ENTRY_EOL) > 0)
-                lineDone = true;
-        }
-
-        if (canon) {
-            if (lineDone || n == size)
-                break;
-        } else {
-            if (vmin == 0 && vtime == 0)
-                break;
-            if (n > 0 && n >= vmin)
-                break;
-        }
-
-        if (nonBlock) {
-            if (n == 0)
-                rc = -EAGAIN;
-            break;
-        }
-
-        uint64_t timeoutMS = UINT64_MAX;
-        if (!canon && vtime > 0 && (vmin == 0 || n > 0))
-            timeoutMS = vtime * 100;
-
-        EventWaitNode waitNode;
-        waitNode.queue = &m_inputWaitQueue;
-        waitNode.requestedEvents = POLLIN;
-        EventWaitNode* nodes[] = { &waitNode };
-
-        int wr = Event::WaitOnEvents(nodes, 1, timeoutMS); // TODO: check for lost wake-ups
-        if (wr == -ETIMEDOUT)
-            break;
-
-        if (wr < 0) {
-            if (n == 0)
-                rc = wr;
-            break;
-        }
-    }
-
-    m_readLock.Unlock();
-    if (realCount != nullptr)
-        *realCount = n;
-    return rc;
+    return ReadCore(nullptr, buf, size, realCount, nonBlock);
 }
 
 int TTY::Write(const char* buf, size_t size, bool flush, size_t* realCount) {
-    size_t count = 0;
-    for (size_t i = 0; i < size; i++) {
-        if (buf[i] == '\n' && (m_termios.c_oflag & ONLCR) > 0 && (m_termios.c_oflag & OPOST) > 0) {
-            char c = '\r';
-            PutChars(&c, 1);
-        }
-
-        PutChars(&buf[i], 1);
-        count++;
-    }
+    size_t n = ProcessOutputLocked(buf, size, SIZE_MAX);
     if (flush)
         FlushHW();
     if (realCount != nullptr)
-        *realCount = count;
+        *realCount = n;
     return 0;
 }
 
@@ -381,56 +200,186 @@ int TTY::WriteDebug(const char* buf, size_t size) {
     return 0;
 }
 
-void TTY::InputBytes(const char* data, size_t n) {
+size_t TTY::ReceiveInput(const char* data, size_t n) {
     int st = Processor::DisableInterrupts();
     spinlock_acquire(&m_inputLock);
-    for (size_t i = 0; i < n; i++)
-        HandleInputLocked(data[i]);
+
+    size_t accepted = 0;
+    while (accepted < n && HandleInputLocked(data[accepted]))
+        accepted++;
+
+    if (!m_throttled && m_readBuffer.capacity() - m_readBuffer.size() < TTY_THROTTLE_THRESHOLD) {
+        m_throttled = true;
+        Throttle();
+    }
+
     spinlock_release(&m_inputLock);
     Processor::EnableInterrupts(st);
+    return accepted;
 }
 
-void TTY::HandleInputLocked(char c) {
-    if (c == '\r' && (m_termios.c_iflag & IGNCR) > 0)
+void TTY::InputBytes(const char* data, size_t n) {
+    ReceiveInput(data, n);
+}
+
+size_t TTY::InputRoom() const {
+    size_t freeSlots = m_readBuffer.capacity() - m_readBuffer.size();
+    if ((m_termios.c_lflag & ICANON) != 0)
+        return freeSlots >= TTY_INTERNAL_BUFFER_SIZE ? freeSlots - TTY_INTERNAL_BUFFER_SIZE + 1 : 0;
+    return freeSlots;
+}
+
+void TTY::OutputSpaceAvailable() {
+    Lock(TTYStream::OUT);
+    FlushEchoesLocked();
+    Unlock(TTYStream::OUT);
+    m_waitQueue.Trigger(TTY_POLL_OUT);
+}
+
+void TTY::Hangup() {
+    __atomic_fetch_add(&m_hangupGen, 1, __ATOMIC_ACQ_REL);
+    JobControl::HangupSession(this);
+    FlushInput();
+
+    Lock(TTYStream::OUT);
+    m_stopped = false;
+    m_tcoStopped = false;
+    m_echoLen = 0;
+    m_column = 0;
+    m_colEsc = 0;
+    DiscardOutput();
+    Unlock(TTYStream::OUT);
+
+    m_waitQueue.Trigger(TTY_POLL_IN | TTY_POLL_OUT | POLLHUP);
+    OnHangup();
+}
+
+int TTY::Resize(const winsize_t& size) {
+    winsize_t before = {}, after = {};
+    GetSize(&before);
+    int rc = SetSize(&size);
+    if (rc < 0)
+        return rc;
+    GetSize(&after);
+    if (memcmp(&before, &after, sizeof(winsize_t)) != 0) {
+        int fg = GetForegroundPGID();
+        if (fg > 0)
+            Scheduler::SignalProcessGroup(fg, SIGWINCH);
+    }
+    return 0;
+}
+
+int TTY::SetFlow(int action) {
+    switch (action) {
+    case TCOOFF:
+        Lock(TTYStream::OUT);
+        if (!m_tcoStopped) {
+            m_tcoStopped = true;
+            StopLocked();
+        }
+        Unlock(TTYStream::OUT);
+        return 0;
+    case TCOON:
+        Lock(TTYStream::OUT);
+        if (m_tcoStopped) {
+            m_tcoStopped = false;
+            StartLocked();
+        }
+        Unlock(TTYStream::OUT);
+        return 0;
+    case TCIOFF:
+        SendXChar(m_termios.c_cc[VSTOP]);
+        return 0;
+    case TCION:
+        SendXChar(m_termios.c_cc[VSTART]);
+        return 0;
+    default:
+        return -EINVAL;
+    }
+}
+
+void TTY::SendXChar(char c) {
+    if (c == '\0')
         return;
+    Lock(TTYStream::OUT);
+    HWSendXChar(c);
+    Unlock(TTYStream::OUT);
+}
 
-    if (c == '\r' && (m_termios.c_iflag & ICRNL) > 0)
-        c = '\n';
-    else if (c == '\n' && (m_termios.c_iflag & INLCR) > 0)
-        c = '\r';
+bool TTY::IsHungUp(const TTYFile* file) const {
+    return file != nullptr && file->hangupGen != __atomic_load_n(&m_hangupGen, __ATOMIC_ACQUIRE);
+}
 
-    if ((m_termios.c_lflag & ISIG) > 0) {
-        int signal = -1;
-        if (IsSpecialChar(c, m_termios.c_cc[VINTR]))
-            signal = SIGINT;
-        else if (IsSpecialChar(c, m_termios.c_cc[VQUIT]))
-            signal = SIGQUIT;
-        else if (IsSpecialChar(c, m_termios.c_cc[VSUSP]))
-            signal = SIGTSTP;
+bool TTY::HandleInputLocked(char c) {
+    const tcflag_t iflag = m_termios.c_iflag;
+    const tcflag_t lflag = m_termios.c_lflag;
 
-        if (signal >= 0) {
-            EchoChar(c);
-            if ((m_termios.c_lflag & NOFLSH) == 0)
-                FlushInputLocked();
-            int64_t fg = GetForegroundPGID();
-            if (fg > 0)
-                Scheduler::SignalProcessGroup(fg, signal); // sender == nullptr: kernel
-            return;
+    if ((iflag & IXON) != 0) {
+        if (IsSpecialChar(c, m_termios.c_cc[VSTART])) {
+            Lock(TTYStream::OUT);
+            StartLocked();
+            Unlock(TTYStream::OUT);
+            return true;
+        }
+        if (IsSpecialChar(c, m_termios.c_cc[VSTOP])) {
+            Lock(TTYStream::OUT);
+            StopLocked();
+            Unlock(TTYStream::OUT);
+            return true;
         }
     }
 
-    if ((m_termios.c_lflag & ICANON) > 0) {
+    if ((lflag & ISIG) != 0) {
+        int sig = -1;
+        if (IsSpecialChar(c, m_termios.c_cc[VINTR]))
+            sig = SIGINT;
+        else if (IsSpecialChar(c, m_termios.c_cc[VQUIT]))
+            sig = SIGQUIT;
+        else if (IsSpecialChar(c, m_termios.c_cc[VSUSP]))
+            sig = SIGTSTP;
+        if (sig >= 0) {
+            HandleSignalCharLocked(c, sig);
+            return true;
+        }
+    }
+
+    bool drop = false;
+    if (c == '\r') {
+        if ((iflag & IGNCR) != 0)
+            drop = true;
+        else if ((iflag & ICRNL) != 0)
+            c = '\n';
+    } else if (c == '\n' && (iflag & INLCR) != 0)
+        c = '\r';
+
+    const bool canon = (lflag & ICANON) != 0;
+    const bool edit = canon && (IsSpecialChar(c, m_termios.c_cc[VERASE]) || IsSpecialChar(c, m_termios.c_cc[VKILL]));
+
+    if (!drop && !edit && !HasInputRoomLocked(canon))
+        return false;
+
+    if ((iflag & (IXON | IXANY)) == (IXON | IXANY)) {
+        Lock(TTYStream::OUT);
+        StartLocked();
+        Unlock(TTYStream::OUT);
+    }
+
+    if (drop)
+        return true;
+
+    if (canon) {
         if (IsSpecialChar(c, m_termios.c_cc[VERASE])) { // backspace
             EraseBufferedChar();
-            return;
-        } else if (IsSpecialChar(c, m_termios.c_cc[VKILL])) {
+            return true;
+        }
+        if (IsSpecialChar(c, m_termios.c_cc[VKILL])) {
             while (EraseBufferedChar()) {} // visually erase pending line
-            return;
+            return true;
         }
         
-        bool flush = false;
-        if (IsSpecialChar(c, m_termios.c_cc[VEOF])) // EOF
-            flush = true;
+        bool commit = false;
+        if (IsSpecialChar(c, m_termios.c_cc[VEOF]))
+            commit = true;
         else {
             uint8_t width = EchoChar(c);
             m_internalBuffer[m_internalBufferOffset] = c;
@@ -438,16 +387,17 @@ void TTY::HandleInputLocked(char c) {
             m_internalBufferOffset++;
 
             if (c == '\n' || IsSpecialChar(c, m_termios.c_cc[VEOL]) || IsSpecialChar(c, m_termios.c_cc[VEOL2]) || m_internalBufferOffset == TTY_INTERNAL_BUFFER_SIZE)
-                flush = true;
+                commit = true;
         }
 
-        if (flush)
+        if (commit)
             CommitLineLocked();
     } else {
         EchoChar(c);
         m_readBuffer.push(static_cast<uint8_t>(c));
-        m_inputWaitQueue.Trigger(POLLIN | POLLRDNORM);
+        m_waitQueue.Trigger(TTY_POLL_IN);
     }
+    return true;
 }
 
 void TTY::FlushOutput() {
@@ -542,63 +492,43 @@ void TTY::ResetTerminalState() {
     SetApplicationCursorKeys(false);
 }
 
+void TTY::HWSendXChar(char c) {
+    PutChars(&c, 1);
+    FlushHW();
+}
+
 uint8_t TTY::EchoChar(char c) {
     if ((m_termios.c_lflag & ECHO) == 0)
         return 0;
 
     unsigned char u = static_cast<unsigned char>(c);
-
-    if (c == '\n') {
-        Lock(TTYStream::OUT);
-        if ((m_termios.c_oflag & ONLCR) > 0 && (m_termios.c_oflag & OPOST) > 0)
-            PutChars("\r\n", 2);
-        else
-            PutChars("\n", 1);
-        FlushHW();
-        Unlock(TTYStream::OUT);
-        return 0;
-    }
-
-    if (c == '\t') {
-        Lock(TTYStream::OUT);
-        uint8_t n = 8 - (GetColumn() % 8);
-        for (uint8_t i = 0; i < n; i++)
-            PutChars(" ", 1);
-        FlushHW();
-        Unlock(TTYStream::OUT);
-        return n;
-    }
-
-    if (u < 32 || u == 0x7F) {
-        if (c == '\r' || c == '\b') {
-            Lock(TTYStream::OUT);
-            PutChars(&c, 1);
-            FlushHW();
-            Unlock(TTYStream::OUT);
-            return 0;
-        }
-
-        if ((m_termios.c_lflag & ECHOCTL) > 0) {
-            char t[2] = {'^', (u == 0x7F) ? '?' : static_cast<char>(u + 0x40)};
-            Lock(TTYStream::OUT);
-            PutChars(t, 2);
-            FlushHW();
-            Unlock(TTYStream::OUT);
-            return 2;
-        }
-
-        Lock(TTYStream::OUT);
-        PutChars(&c, 1); // raw control byte, no visible width
-        FlushHW();
-        Unlock(TTYStream::OUT);
-        return 0;
-    }
+    char buf[8];
+    size_t len = 0;
+    uint8_t width = 0;
 
     Lock(TTYStream::OUT);
-    PutChars(&c, 1);
-    FlushHW();
+    if (c == '\n') {
+        if ((m_termios.c_oflag & (OPOST | ONLCR)) == (OPOST | ONLCR))
+            buf[len++] = '\r';
+        buf[len++] = '\n';
+    } else if (c == '\t') {
+        width = 8 - (GetColumn() % 8);
+        for (uint8_t i = 0; i < width; i++)
+            buf[len++] = ' ';
+    } else if (u < 32 || u == 0x7F) {
+        if (c != '\r' && c != '\b' && (m_termios.c_lflag & ECHOCTL) != 0) {
+            buf[len++] = '^';
+            buf[len++] = (u == 0x7F) ? '?' : static_cast<char>(u + 0x40);
+            width = 2;
+        } else
+            buf[len++] = c;
+    } else {
+        buf[len++] = c;
+        width = 1;
+    }
+    EchoBytesLocked(buf, len);
     Unlock(TTYStream::OUT);
-    return 1;
+    return width;
 }
 
 bool TTY::EraseBufferedChar() {
@@ -610,7 +540,7 @@ bool TTY::EraseBufferedChar() {
     m_internalBuffer[m_internalBufferOffset] = '\0';
     m_internalWidths[m_internalBufferOffset] = 0;
 
-    if ((m_termios.c_lflag & ECHO) > 0) {
+    if ((m_termios.c_lflag & ECHO) != 0) {
         Lock(TTYStream::OUT);
         for (uint8_t i = 0; i < width; i++) {
             if (AtWrapPoint())
@@ -618,7 +548,6 @@ bool TTY::EraseBufferedChar() {
             else
                 PutChars("\b \b", 3);
         }
-        FlushHW();
         Unlock(TTYStream::OUT);
     }
     return true;
@@ -627,9 +556,10 @@ bool TTY::EraseBufferedChar() {
 void TTY::ApplyTermios(const termios_t& t, bool flushInput) {
     int st = Processor::DisableInterrupts();
     spinlock_acquire(&m_inputLock);
-    bool wasCanon = (m_termios.c_lflag & ICANON) > 0;
+    bool wasCanon = (m_termios.c_lflag & ICANON) != 0;
+    bool ixonOff = (m_termios.c_iflag & IXON) != 0 && (t.c_iflag & IXON) == 0;
     m_termios = t;
-    bool isCanon = (m_termios.c_lflag & ICANON) > 0;
+    bool isCanon = (m_termios.c_lflag & ICANON) != 0;
     if (flushInput)
         FlushInputLocked();
     else if (wasCanon && !isCanon)
@@ -638,8 +568,14 @@ void TTY::ApplyTermios(const termios_t& t, bool flushInput) {
         RetagPendingAsLineLocked();
     spinlock_release(&m_inputLock);
     Processor::EnableInterrupts(st);
+
+    if (ixonOff) {
+        Lock(TTYStream::OUT);
+        StartLocked();
+        Unlock(TTYStream::OUT);
+    }
     if (wasCanon != isCanon)
-        m_inputWaitQueue.Trigger(POLLIN | POLLRDNORM);
+        m_waitQueue.Trigger(TTY_POLL_IN);
 }
 
 void TTY::FlushInput() {
@@ -656,6 +592,11 @@ void TTY::FlushInputLocked() {
     m_internalBufferOffset = 0;
     uint16_t c;
     while (m_readBuffer.pop(c)) {}
+    if (m_throttled) {
+        m_throttled = false;
+        Unthrottle();
+    }
+    OnInputSpace();
 }
 
 void TTY::CommitLineLocked() {
@@ -674,7 +615,7 @@ void TTY::CommitLineLocked() {
     memset(m_internalBuffer, 0, len);
     memset(m_internalWidths, 0, len);
     m_internalBufferOffset = 0;
-    m_inputWaitQueue.Trigger(POLLIN | POLLRDNORM);
+    m_waitQueue.Trigger(TTY_POLL_IN);
 }
 
 void TTY::CommitPartialLineLocked() {
@@ -702,7 +643,7 @@ void TTY::RetagPendingAsLineLocked() {
 termios_t TTY::DefaultTermios() {
     termios_t termios;
     memset(&termios, 0, sizeof(termios_t));
-    termios.c_iflag = ICRNL;
+    termios.c_iflag = ICRNL | IXON;
     termios.c_oflag = ONLCR | OPOST;
     termios.c_lflag = ECHO | ICANON | ISIG | ECHOCTL;
     termios.c_cflag = CS8 | B38400;
@@ -732,3 +673,502 @@ size_t TTY::TakeReplies(char* out, size_t max) {
     m_replyLen -= n;
     return n;
 }
+
+Process* TTY::CurrentProcess() {
+    Thread* t = Thread::GetCurrentThread();
+    return t == nullptr ? nullptr : t->GetParent();
+}
+
+int TTY::ReadEntry(TTYFile* f, void* out, size_t size, int flags, size_t* bytesRead) {
+    if (bytesRead != nullptr)
+        *bytesRead = 0;
+    if (IsHungUp(f))
+        return 0;
+    if (int rc = CheckBackgroundAccess(CurrentProcess(), TTYAccess::Read); rc < 0)
+        return rc;
+    return ReadCore(f, static_cast<char*>(out), size, bytesRead, (flags & O_NONBLOCK) != 0);
+}
+
+int TTY::WriteEntry(TTYFile* f, const void* in, size_t size, int flags, size_t* bytesWritten) {
+    if (bytesWritten != nullptr)
+        *bytesWritten = 0;
+    if (IsHungUp(f))
+        return -EIO;
+    if (int rc = CheckBackgroundAccess(CurrentProcess(), TTYAccess::Write); rc < 0)
+        return rc;
+    return WriteCore(f, static_cast<const char*>(in), size, (flags & O_NONBLOCK) != 0, bytesWritten);
+}
+
+int TTY::ReadCore(TTYFile* f, char* buf, size_t size, size_t* realCount, bool nonBlock) {
+    if (realCount != nullptr)
+        *realCount = 0;
+    if (size == 0)
+        return 0;
+
+    if (nonBlock) {
+        if (!m_readLock.TryLock())
+            return -EAGAIN;
+    } else
+        m_readLock.Lock();
+
+    size_t n = 0;
+    int rc = 0;
+    while (true) {
+        if (IsHungUp(f))
+            break;
+
+        const bool canon = (m_termios.c_lflag & ICANON) != 0;
+        const size_t vmin = canon ? 1 : MIN(static_cast<size_t>(m_termios.c_cc[VMIN]), size);
+        const unsigned int vtime = canon ? 0 : m_termios.c_cc[VTIME];
+
+        bool lineDone = false;
+        size_t popped = 0;
+        uint16_t e;
+        while (n < size && !lineDone && m_readBuffer.pop(e)) {
+            popped++;
+            if ((e & TTY_ENTRY_EOF) != 0) {
+                if (canon)
+                    lineDone = true;
+                continue;
+            }
+            buf[n++] = static_cast<char>(e & 0xFF);
+            if (canon && (e & TTY_ENTRY_EOL) != 0)
+                lineDone = true;
+        }
+        if (popped > 0)
+            InputConsumed();
+
+        if (canon) {
+            if (lineDone || n == size)
+                break;
+        } else {
+            if (vmin == 0 && vtime == 0)
+                break;
+            if (n > 0 && n >= vmin)
+                break;
+        }
+
+        if (nonBlock) {
+            if (n == 0)
+                rc = -EAGAIN;
+            break;
+        }
+
+        uint64_t timeoutMS = UINT64_MAX;
+        if (!canon && vtime > 0 && (vtime == 0 || n > 0))
+            timeoutMS = vtime * 100;
+
+        int wr = WaitOnce(TTY_POLL_IN | POLLHUP, timeoutMS, [&]() {
+            return !m_readBuffer.empty() || IsHungUp(f);
+        });
+        if (wr == -ETIMEDOUT)
+            break;
+        if (wr < 0) {
+            if (n == 0)
+                rc = wr;
+            break;
+        }
+    }
+
+    m_readLock.Unlock();
+    if (realCount != nullptr)
+        *realCount = n;
+    return rc;
+}
+
+int TTY::WriteCore(TTYFile* f, const char* p, size_t size, bool nonBlock, size_t* realCount) {
+    if (realCount != nullptr)
+        *realCount = 0;
+    if (size == 0)
+        return 0;
+
+    if (nonBlock) {
+        if (!m_writeLock.TryLock())
+            return -EAGAIN;
+    } else
+        m_writeLock.Lock();
+
+    size_t written = 0;
+    int rc = 0;
+    while (written < size) {
+        if (IsHungUp(f)) {
+            rc = -EIO;
+            break;
+        }
+
+        size_t chunk = MIN(static_cast<size_t>(TTY_WRITE_CHUNK_SIZE), size - written);
+        size_t n = 0;
+        char reply[TTY_REPLY_BUFFER_SIZE];
+
+        Lock(TTYStream::OUT);
+        FlushEchoesLocked();
+        if (m_echoLen == 0) {
+            size_t room = EffectiveRoomLocked();
+            if (room >= TTY_MIN_WRITE_ROOM)
+                n = ProcessOutputLocked(p + written, chunk, room);
+        }
+        if (n > 0)
+            FlushHW();
+        size_t replyLen = TakeReplies(reply, sizeof(reply));
+        Unlock(TTYStream::OUT);
+
+        if (replyLen > 0)
+            InputBytes(reply, replyLen);
+
+        written += n;
+        if (n > 0)
+            continue;
+
+        if (nonBlock) {
+            rc = -EAGAIN;
+            break;
+        }
+        int wr = WaitOnce(TTY_POLL_OUT | POLLHUP, UINT64_MAX, [&]() {
+            return CanWriteNow() || IsHungUp(f);
+        });
+        if (wr < 0) {
+            rc = wr;
+            break;
+        }
+    }
+
+    m_writeLock.Unlock();
+    if (realCount != nullptr)
+        *realCount = written;
+    return written > 0 ? 0 : rc;
+}
+
+int TTY::IoctlCore(TTYFile* f, size_t op, void* arg, int* result, Process* proc) {
+    *result = 0;
+
+    if (IsHungUp(f))
+        return op == TIOCSPGRP ? -ENOTTY : -EIO;
+
+    int rc = DriverIoctl(f, op, arg, result, proc);
+    if (rc != TTY_IOCTL_UNHANDLED)
+        return rc;
+
+    switch (op) {
+    case TIOCGWINSZ: {
+        winsize_t size = {0, 0, 0, 0};
+        rc = GetSize(&size);
+        if (rc < 0)
+            return rc;
+        if (!UserWrite(arg, &size, sizeof(winsize_t), proc))
+            return -EFAULT;
+        return 0;
+    }
+    case TIOCSWINSZ: {
+        winsize_t size;
+        if (!UserRead(arg, &size, sizeof(winsize_t), proc))
+            return -EFAULT;
+        return Resize(size);
+    }
+    case TCGETS:
+        if (!UserWrite(arg, &m_termios, sizeof(termios_t), proc))
+            return -EFAULT;
+        return 0;
+    case TCSETS:
+    case TCSETSW:
+    case TCSETSF: {
+        if (rc = CheckBackgroundAccess(proc, TTYAccess::Change); rc < 0)
+            return rc;
+        termios_t termios;
+        if (!UserRead(arg, &termios, sizeof(termios), proc))
+            return -EFAULT;
+        if (op != TCSETS) {
+            if (rc = Drain(f); rc < 0)
+                return rc;
+        }
+        ApplyTermios(termios, op == TCSETSF);
+        rc = OnTermiosChanged(termios);
+        return rc < 0 ? rc : 0;
+    }
+    case TCFLSH: {
+        if (rc = CheckBackgroundAccess(proc, TTYAccess::Change); rc < 0)
+            return rc;
+        switch (static_cast<int>(IoctlValue(arg))) {
+        case TCIFLUSH:
+            FlushInput();
+            return 0;
+        case TCOFLUSH:
+            FlushOutputQueue();
+            return 0;
+        case TCIOFLUSH:
+            FlushInput();
+            FlushOutputQueue();
+            return 0;
+        default:
+            return -EINVAL;
+        }
+    }
+    case TCSBRK:
+        if (rc = CheckBackgroundAccess(proc, TTYAccess::Change); rc < 0)
+            return rc;
+        if (rc = Drain(f); rc < 0)
+            return rc;
+        if (IoctlValue(arg) == 0)
+            SendBreak();
+        return 0;
+    case TCXONC:
+        if (rc = CheckBackgroundAccess(proc, TTYAccess::Change); rc < 0)
+            return rc;
+        return SetFlow(static_cast<int>(IoctlValue(arg)));
+    case TIOCOUTQ: {
+        int count = static_cast<int>(OutputQueued());
+        if (!UserWrite(arg, &count, sizeof(int), proc))
+            return -EFAULT;
+        return 0;
+    }
+    case TIOCSCTTY:
+        if (f != nullptr && !OpenedForReading(f->openFlags) && (proc == nullptr || proc->GetCred().euid != 0))
+            return -EPERM;
+        return JobControl::SetCTTY(this, proc, IoctlValue(arg) == 1);
+    case TIOCNOTTY:
+        return JobControl::DropCTTY(this, proc);
+    case TIOCGPGRP: {
+        int64_t pg;
+        if (rc = JobControl::GetForegroundPGRP(this, proc, &pg); rc < 0)
+            return rc;
+        int v = static_cast<int>(pg);
+        if (!UserWrite(arg, &v, sizeof(int), proc))
+            return -EFAULT;
+        return 0;
+    }
+    case TIOCSPGRP: {
+        int pg;
+        if (!UserRead(arg, &pg, sizeof(int), proc))
+            return -EFAULT;
+        return JobControl::SetForegroundPGRP(this, proc, pg);
+    }
+    case TIOCGSID: {
+        int64_t sid;
+        if (rc = JobControl::GetSessionID(this, proc, &sid); rc < 0)
+            return rc;
+        int v = static_cast<int>(sid);
+        if (!UserWrite(arg, &v, sizeof(int), proc))
+            return -EFAULT;
+        return 0;
+    }
+    case FIONREAD: {
+        int count = static_cast<int>(m_readBuffer.size());
+        if (!UserWrite(arg, &count, sizeof(count), proc))
+            return -EFAULT;
+        return 0;
+    }
+    case IOCTL_TTY_GET_NAME: {
+        const char* name = GetName();
+        if (name == nullptr)
+            return -EIO;
+        if (!UserWrite(arg, name, strlen(name) + 1, proc))
+            return -EFAULT;
+        return 0;
+    }
+    }
+
+    return -ENOTTY;
+}
+
+uint32_t TTY::PollCore(TTYFile* f, uint32_t events) {
+    const uint32_t mask = events | POLLERR | POLLHUP;
+    if (IsHungUp(f))
+        return TTY_POLL_HUNG & mask;
+
+    uint32_t r = 0;
+    if (!m_readBuffer.empty())
+        r |= TTY_POLL_IN;
+    if ((events & TTY_POLL_OUT) != 0 && CanWriteNow())
+        r |= TTY_POLL_OUT;
+    return r & mask;
+}
+
+int TTY::Drain(TTYFile* f) {
+    while (true) {
+        int wr = WaitOnce(TTY_POLL_OUT | POLLHUP, UINT64_MAX, [&]() {
+            return OutputDrained() || IsHungUp(f);
+        });
+        if (wr != 0)
+            return wr < 0 ? wr : 0;
+    }
+}
+
+bool TTY::CanWriteNow() {
+    Lock(TTYStream::OUT);
+    FlushEchoesLocked();
+    bool ok = m_echoLen == 0 && EffectiveRoomLocked() >= TTY_MIN_WRITE_ROOM;
+    Unlock(TTYStream::OUT);
+    return ok;
+}
+
+void TTY::InputConsumed() {
+    int st = Processor::DisableInterrupts();
+    spinlock_acquire(&m_inputLock);
+    if (m_throttled && m_readBuffer.size() < TTY_UNTHROTTLE_THRESHOLD) {
+        m_throttled = false;
+        Unthrottle();
+    }
+    OnInputSpace();
+    spinlock_release(&m_inputLock);
+    Processor::EnableInterrupts(st);
+}
+
+bool TTY::HasInputRoomLocked(bool canon) const {
+    size_t freeSlots = m_readBuffer.capacity() - m_readBuffer.size();
+    return canon ? freeSlots >= TTY_INTERNAL_BUFFER_SIZE : freeSlots > 0;
+}
+
+void TTY::HandleSignalCharLocked(char c, int sig) {
+    int64_t fg = GetForegroundPGID();
+    if (fg > 0)
+        Scheduler::SignalProcessGroup(fg, sig);
+
+    const bool flush = (m_termios.c_lflag & NOFLSH) == 0;
+    const bool ixon = (m_termios.c_iflag & IXON) != 0;
+    if (flush)
+        FlushInputLocked();
+    if (flush | ixon) {
+        Lock(TTYStream::OUT);
+        if (flush) {
+            DiscardOutput();
+            m_echoLen = 0;
+        }
+        if (ixon)
+            StartLocked();
+        Unlock(TTYStream::OUT);
+        if (flush)
+            m_waitQueue.Trigger(TTY_POLL_OUT);
+    }
+    EchoChar(c);
+}
+
+void TTY::FlushOutputQueue() {
+    Lock(TTYStream::OUT);
+    DiscardOutput();
+    Unlock(TTYStream::OUT);
+    m_waitQueue.Trigger(TTY_POLL_OUT);
+}
+
+size_t TTY::ProcessOutputLocked(const char* s, size_t n, size_t room) {
+    const tcflag_t oflag = m_termios.c_oflag;
+    const bool opost = (oflag & OPOST) != 0;
+    const bool onlcr = opost && (oflag & ONLCR) != 0;
+    const bool ocrnl = opost && (oflag * OCRNL) != 0;
+
+    char out[TTY_WRITE_CHUNK_SIZE];
+    size_t o = 0;
+    size_t i = 0;
+    while (i < n) {
+        char c = s[i];
+        bool mapped = ocrnl && c == '\r';
+        if (mapped)
+            c = '\n';
+        size_t need = (!mapped && c == '\n' && onlcr) ? 2 : 1;
+        if (need > room)
+            break;
+        if (o + need > sizeof(out)) {
+            EmitLocked(out, o);
+            o = 0;
+        }
+        if (need == 2)
+            out[o++] = '\r';
+        out[o++] = c;
+        room -= need;
+        i++;
+    }
+    if (o > 0)
+        EmitLocked(out, o);
+    return i;
+}
+
+void TTY::EmitLocked(const char* s, size_t n) {
+    TrackColumnLocked(s, n);
+    PutChars(s, n);
+}
+
+void TTY::TrackColumnLocked(const char* s, size_t n) {
+    for (size_t i = 0; i < n; i++) {
+        unsigned char u = static_cast<unsigned char>(s[i]);
+        if (m_colEsc == 1) {
+            m_colEsc = (u == '[') ? 2 : 0;
+            continue;
+        }
+        if (m_colEsc == 2) {
+            if (u >= 0x40 && u <= 0x7E)
+                m_colEsc = 0;
+            continue;
+        }
+        switch (u) {
+        case 0x1B:
+            m_colEsc = 1;
+            break;
+        case '\r':
+            m_column = 0;
+            break;
+        case '\b':
+            if (m_column > 0)
+                m_column--;
+            break;
+        case '\t':
+            m_column = (m_column | 7) + 1;
+            break;
+        default:
+            if (u >= 0x20 && u != 0x7F && (u & 0xC0) != 0x80) // skip controls and UTF-8 continuation bytes
+                m_column++;
+            break;
+        }
+    }
+}
+
+void TTY::EchoBytesLocked(const char* s, size_t n) {
+    TrackColumnLocked(s, n);
+    if (m_echoLen == 0 && EffectiveRoomLocked() >= n) {
+        PutChars(s, n);
+        FlushHW();
+        return;
+    }
+
+    if (n >= TTY_ECHO_BUFFER_SIZE) {
+        s += n - TTY_ECHO_BUFFER_SIZE;
+        n = TTY_ECHO_BUFFER_SIZE;
+        m_echoLen = 0;
+    } else if (m_echoLen + n > TTY_ECHO_BUFFER_SIZE) {
+        size_t drop = m_echoLen + n - TTY_ECHO_BUFFER_SIZE;
+        memmove(m_echoBuf, m_echoBuf + drop, m_echoLen - drop);
+        m_echoLen -= drop;
+    }
+    memcpy(m_echoBuf + m_echoLen, s, n);
+    m_echoLen += n;
+}
+
+void TTY::FlushEchoesLocked() {
+    if (m_echoLen == 0)
+        return;
+    size_t k = MIN(EffectiveRoomLocked(), m_echoLen);
+    if (k == 0)
+        return;
+    PutChars(m_echoBuf, k);
+    memmove(m_echoBuf, m_echoBuf + k, m_echoLen - k);
+    m_echoLen -= k;
+    FlushHW();
+}
+
+size_t TTY::EffectiveRoomLocked() {
+    return m_stopped ? 0 : HWOutputRoom();
+}
+
+void TTY::StopLocked() {
+    if (m_stopped)
+        return;
+    m_stopped = true;
+    OnFlowChange(true);
+}
+
+void TTY::StartLocked() {
+    if (!m_stopped || m_tcoStopped)
+        return;
+    m_stopped = false;
+    OnFlowChange(false);
+    FlushEchoesLocked();
+    m_waitQueue.Trigger(TTY_POLL_OUT);
+}
+

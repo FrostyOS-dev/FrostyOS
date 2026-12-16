@@ -64,3 +64,13 @@ int SerialTTY::SetSize(const winsize_t* s) {
     __atomic_store_n(&m_winSizePacked, v, __ATOMIC_RELEASE);
     return 0;
 }
+
+void SerialTTY::Throttle() {
+    if ((m_termios.c_iflag & IXOFF) != 0)
+        SendXChar(m_termios.c_cc[VSTOP]);
+}
+
+void SerialTTY::Unthrottle() {
+    if ((m_termios.c_iflag & IXOFF) != 0)
+        SendXChar(m_termios.c_cc[VSTART]);
+}

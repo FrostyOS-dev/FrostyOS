@@ -28,6 +28,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <Scheduling/Thread.hpp>
 
+namespace {
+    struct CTTYFile {
+        TTYRef tty;
+        void* inner = nullptr;
+    };
+}
+
 CTTYDevice* CTTYDevice::Create() {
     if (g_DeviceManager == nullptr)
         return nullptr;
@@ -68,47 +75,64 @@ int CTTYDevice::Isatty() {
 
 int CTTYDevice::OpenFile(int flags, const Credential& cred, void** priv) {
     *priv = nullptr;
+
     TTYRef tty = JobControl::GetCTTY(CurrentProcess());
     if (!tty)
         return -ENXIO;
-    *priv = tty.Leak();
+
+    CTTYFile* cf = new CTTYFile;
+    if (cf == nullptr)
+        return -ENOMEM;
+
+    int rc = tty->OpenFile(flags | O_NOCTTY, cred, &cf->inner);
+    if (rc < 0) {
+        delete cf;
+        return rc;
+    }
+
+    cf->tty = static_cast<TTYRef&&>(tty);
+    *priv = cf;
     return ESUCCESS;
 }
 
 int CTTYDevice::CloseFile(void* priv, int flags, const Credential& cred) {
-    TTYRef drop = TTYRef::Adopt(static_cast<TTY*>(priv));
-    return ESUCCESS;
+    CTTYFile* cf = static_cast<CTTYFile*>(priv);
+    if (cf == nullptr)
+        return ESUCCESS;
+    int rc = cf->tty->CloseFile(cf->inner, flags, cred);
+    delete cf;
+    return rc;
 }
 
 int CTTYDevice::ReadFile(void* priv, void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential& cred) {
-    TTY* tty = static_cast<TTY*>(priv);
-    if (tty == nullptr)
+    CTTYFile* cf = static_cast<CTTYFile*>(priv);
+    if (cf == nullptr)
         return -ENXIO;
-    return tty->Read(out, size, flags, offset, bytesRead, cred);
+    return cf->tty->ReadFile(cf->inner, out, size, flags, offset, bytesRead, cred);
 }
 
 int CTTYDevice::WriteFile(void* priv, const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten, const Credential& cred) {
-    TTY* tty = static_cast<TTY*>(priv);
-    if (tty == nullptr)
+    CTTYFile* cf = static_cast<CTTYFile*>(priv);
+    if (cf == nullptr)
         return -ENXIO;
-    return tty->Write(in, size, flags, offset, bytesWritten, cred);
+    return cf->tty->WriteFile(cf->inner, in, size, flags, offset, bytesWritten, cred);
 }
 
 int CTTYDevice::IoctlFile(void* priv, size_t op, void* arg, int* result, Process* proc, const Credential& cred) {
-    TTY* tty = static_cast<TTY*>(priv);
-    if (tty == nullptr)
+    CTTYFile* cf = static_cast<CTTYFile*>(priv);
+    if (cf == nullptr)
         return -ENXIO;
-    return tty->Ioctl(op, arg, result, proc, cred);
+    return cf->tty->IoctlFile(cf->inner, op, arg, result, proc, cred);
 }
 
 EventWaitQueue* CTTYDevice::GetPollQueueFile(void* priv, uint32_t events) {
-    TTY* tty = static_cast<TTY*>(priv);
-    return tty != nullptr ? tty->GetPollQueue(events) : nullptr;
+    CTTYFile* cf = static_cast<CTTYFile*>(priv);
+    return cf != nullptr ? cf->tty->GetPollQueueFile(cf->inner, events) : nullptr;
 }
 
 uint32_t CTTYDevice::PollReadyFile(void* priv, uint32_t events) {
-    TTY* tty = static_cast<TTY*>(priv);
-    return tty != nullptr ? tty->PollReady(events) : POLLERR;
+    CTTYFile* cf = static_cast<CTTYFile*>(priv);
+    return cf != nullptr ? cf->tty->PollReadyFile(cf->inner, events) : (POLLERR | POLLHUP);
 }
 
 Process* CTTYDevice::CurrentProcess() {

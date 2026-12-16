@@ -40,6 +40,9 @@ typedef unsigned int tcflag_t;
 #define TOSTOP  0000400
 #define ECHOCTL 0001000
 #define PARODD  0001000
+#define IXON    0002000
+#define IXANY   0004000
+#define IXOFF   0010000
 #define CBAUD   0010017
 
 #define B0       0000000
@@ -97,6 +100,15 @@ typedef unsigned int tcflag_t;
 #define VLNEXT   15
 #define VEOL2    16
 #define NCCS     32
+
+#define TCOOFF 0
+#define TCOON  1
+#define TCIOFF 2
+#define TCION  3
+
+#define TCIFLUSH  0
+#define TCOFLUSH  1
+#define TCIOFLUSH 2
 
 struct winsize_t {
     uint16_t ws_row;

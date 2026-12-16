@@ -37,6 +37,9 @@ protected:
     int GetSize(winsize_t*) override;
     int SetSize(const winsize_t*) override;
 
+    void Throttle() override;
+    void Unthrottle() override;
+
 private:
     SerialDevice* m_dev;
     uint64_t m_winSizePacked = 0;
