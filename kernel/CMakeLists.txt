@@ -193,6 +193,7 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/CTTYDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/FBConsole.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/GraphicalTTY.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/JobControl.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/SerialTTY.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/Termios.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/TTY.cpp

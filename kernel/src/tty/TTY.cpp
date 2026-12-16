@@ -15,6 +15,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include "JobControl.hpp"
 #include "Termios.hpp"
 #include "TTY.hpp"
 
@@ -79,12 +80,9 @@ int TTY::Init(DeviceManager::DeviceInfo* info) {
 }
 
 int TTY::Open(int flags, const Credential& cred) {
-    if ((flags & O_NOCTTY) == 0) {
-        Thread* t = Thread::GetCurrentThread();
-        Process* proc = t != nullptr ? t->GetParent() : nullptr;
-        if (proc != nullptr && proc->GetPID() == proc->GetSID() && proc->GetControllingTTY() == nullptr)
-            TryAttachSession(proc);
-    }
+    Thread* t = Thread::GetCurrentThread();
+    Process* proc = t != nullptr ? t->GetParent() : nullptr;
+    JobControl::OnTTYOpen(this, proc, flags);
     return ESUCCESS;
 }
 
@@ -187,9 +185,8 @@ int TTY::Ioctl(size_t op, void* arg, int* result, Process* proc, const Credentia
         int sel;
         if (!UserRead(arg, &sel, sizeof(int), proc))
             return EFAULT;
-        if (sel < 0 || sel > 2) {
+        if (sel < 0 || sel > 2)
             return EINVAL;
-        }
         if (sel != 1)
             FlushInput();
         *result = 0;
@@ -201,64 +198,47 @@ int TTY::Ioctl(size_t op, void* arg, int* result, Process* proc, const Credentia
         *result = 0;
         return 0;
     case TIOCSCTTY: {
-        if (proc->GetPID() != proc->GetSID()) 
-            return EPERM;
-        if (proc->GetControllingTTY() != nullptr)
-            return EPERM;
-        if (!TryAttachSession(proc))
-            return EPERM;
+        int rc = JobControl::SetCTTY(this, proc, reinterpret_cast<uintptr_t>(arg) == 1);
+        if (rc < 0)
+            return -rc;
         *result = 0;
         return 0;
     }
     case TIOCNOTTY: {
-        if (proc->GetPID() != proc->GetSID()) {
-            proc->SetControllingTTY(nullptr);
-            *result = 0;
-            return 0;
-        }
-        if (GetSession() == proc->GetSID()) {
-            int64_t fg = GetForegroundPGID();
-            if (fg > 0) {
-                Scheduler::SignalProcessGroup(fg, SIGHUP);
-                Scheduler::SignalProcessGroup(fg, SIGCONT);
-            }
-            DetachSession();
-        }
-        Scheduler::SetSessionTTY(proc->GetSID(), nullptr);
+        int rc = JobControl::DropCTTY(this, proc);
+        if (rc < 0)
+            return -rc;
         *result = 0;
         return 0;
     }
     case TIOCGPGRP: {
-        if (GetSession() == -1 || proc->GetSID() != GetSession())
-            return ENOTTY;
-        int pg = static_cast<int>(GetForegroundPGID());
-        if (!UserWrite(arg, &pg, sizeof(int), proc))
+        int64_t pg;
+        int rc = JobControl::GetForegroundPGRP(this, proc, &pg);
+        if (rc < 0)
+            return -rc;
+        int v = static_cast<int>(pg);
+        if (!UserWrite(arg, &v, sizeof(int), proc))
             return EFAULT;
         *result = 0;
         return 0;
     }
     case TIOCSPGRP: {
-        if (GetSession() == -1 || proc->GetSID() != GetSession())
-            return ENOTTY;
         int pg;
         if (!UserRead(arg, &pg, sizeof(int), proc))
             return EFAULT;
-        if (pg <= 0)
-            return EINVAL;
-        if (!Scheduler::ProcessGroupExists(pg, proc->GetSID()))
-            return EPERM;
-
-        if (int rc = CheckBackgroundAccess(proc, TTYAccess::Change); rc < 0)
+        int rc = JobControl::SetForegroundPGRP(this, proc, pg);
+        if (rc < 0)
             return -rc;
-        __atomic_store_n(&m_foregroundPGID, pg, __ATOMIC_RELEASE);
         *result = 0;
         return 0;
     }
     case TIOCGSID: {
-        int s = static_cast<int>(GetSession());
-        if (s == -1 || proc->GetSID() != s)
-            return ENOTTY;
-        if (!UserWrite(arg, &s, sizeof(int), proc))
+        int64_t sid;
+        int rc = JobControl::GetSessionID(this, proc, &sid);
+        if (rc < 0)
+            return -rc;
+        int v = static_cast<int>(sid);
+        if (!UserWrite(arg, &v, sizeof(int), proc))
             return EFAULT;
         *result = 0;
         return 0;
@@ -541,47 +521,8 @@ int64_t TTY::GetForegroundPGID() const {
     return __atomic_load_n(&m_foregroundPGID, __ATOMIC_ACQUIRE);
 }
 
-bool TTY::AttachSession(Process* leader) {
-    __atomic_store_n(&m_foregroundPGID, leader->GetPGID(), __ATOMIC_RELEASE);
-    __atomic_store_n(&m_session, leader->GetSID(), __ATOMIC_RELEASE);
-    Scheduler::SetSessionTTY(leader->GetSID(), this);
-    return true;
-}
-
-bool TTY::TryAttachSession(Process* leader) {
-    int64_t sid = static_cast<int64_t>(leader->GetSID());
-    int64_t expected = -1;
-    if (!__atomic_compare_exchange_n(&m_session, &expected, sid, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
-        return expected == sid;
-    __atomic_store_n(&m_foregroundPGID, static_cast<int64_t>(leader->GetPGID()), __ATOMIC_RELEASE);
-    Scheduler::SetSessionTTY(leader->GetSID(), this);
-    return true;
-}
-
-void TTY::DetachSession() {
-    ResetTerminalState();
-    __atomic_store_n(&m_session, -1, __ATOMIC_RELEASE);
-    __atomic_store_n(&m_foregroundPGID, -1, __ATOMIC_RELEASE);
-}
-
 int TTY::CheckBackgroundAccess(Process* proc, TTYAccess kind) {
-    if (proc == nullptr || GetSession() == -1 || proc->GetSID() != GetSession())
-        return 0;
-    if (proc->GetPGID() == GetForegroundPGID())
-        return 0;
-    if (kind == TTYAccess::Write && (m_termios.c_lflag & TOSTOP) == 0)
-        return 0;
-
-    int sig = (kind == TTYAccess::Read) ? SIGTTIN : SIGTTOU;
-    Thread* t = Thread::GetCurrentThread();
-    bool ignored = proc->GetSignalAction(sig)->address == SIG_IGN;
-    bool blocked = SIGNAL_GET(&t->GetBlockedSignals(), sig) != 0;
-    if (ignored || blocked)
-        return (kind == TTYAccess::Read) ? -EIO : 0;
-    if (Scheduler::IsProcessGroupOrphaned(proc->GetPGID(), proc->GetSID()))
-        return -EIO; // orphaned: don't signal
-    Scheduler::SignalProcessGroup(proc->GetPGID(), sig);
-    return -EINTR;
+    return JobControl::CheckBackgroundAccess(this, proc, kind);
 }
 
 bool TTY::ApplicationCursorKeys() const {

@@ -16,15 +16,17 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "CTTYDevice.hpp"
+#include "JobControl.hpp"
 #include "TTY.hpp"
 
 #include <errno.h>
 #include <stddef.h>
-#include <stdio.h>
 
 #include <fs/VFS.hpp>
 
 #include <HAL/drivers/DeviceManager.hpp>
+
+#include <Scheduling/Thread.hpp>
 
 CTTYDevice* CTTYDevice::Create() {
     if (g_DeviceManager == nullptr)
@@ -48,60 +50,68 @@ int CTTYDevice::Init(DeviceManager::DeviceInfo* info) {
     return g_DeviceManager->CreateRootItem(params);
 }
 
-#define CTTY_CALL_WRAPPER(name, ...) { TTY* tty = GetCTTY(); if (tty == nullptr) return -ENXIO; return tty->name(__VA_ARGS__); }
-
 int CTTYDevice::Open(int flags, const Credential& cred) {
-    CTTY_CALL_WRAPPER(Open, flags, cred);
+    return JobControl::GetCTTY(CurrentProcess()) ? ESUCCESS : -ENXIO;
 }
 
 int CTTYDevice::Close(int flags, const Credential& cred) {
-    return 0;
-}
-
-int CTTYDevice::Read(void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential& cred) {
-    CTTY_CALL_WRAPPER(Read, out, size, flags, offset, bytesRead, cred);
-}
-
-int CTTYDevice::Write(const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten, const Credential& cred) {
-    CTTY_CALL_WRAPPER(Write, in, size, flags, offset, bytesWritten, cred);
+    return ESUCCESS;
 }
 
 int CTTYDevice::Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) {
     return -ENODEV;
 }
 
-int CTTYDevice::Munmap() {
-    return -ENOTSUP;
+int CTTYDevice::Isatty() {
+    return 0;
 }
 
-int CTTYDevice::Ioctl(size_t op, void* arg, int* result, Process* proc, const Credential& cred) {
-    TTY* tty = GetCTTY();
+int CTTYDevice::OpenFile(int flags, const Credential& cred, void** priv) {
+    *priv = nullptr;
+    TTYRef tty = JobControl::GetCTTY(CurrentProcess());
+    if (!tty)
+        return -ENXIO;
+    *priv = tty.Leak();
+    return ESUCCESS;
+}
+
+int CTTYDevice::CloseFile(void* priv, int flags, const Credential& cred) {
+    TTYRef drop = TTYRef::Adopt(static_cast<TTY*>(priv));
+    return ESUCCESS;
+}
+
+int CTTYDevice::ReadFile(void* priv, void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential& cred) {
+    TTY* tty = static_cast<TTY*>(priv);
     if (tty == nullptr)
-        return ENXIO;
+        return -ENXIO;
+    return tty->Read(out, size, flags, offset, bytesRead, cred);
+}
+
+int CTTYDevice::WriteFile(void* priv, const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten, const Credential& cred) {
+    TTY* tty = static_cast<TTY*>(priv);
+    if (tty == nullptr)
+        return -ENXIO;
+    return tty->Write(in, size, flags, offset, bytesWritten, cred);
+}
+
+int CTTYDevice::IoctlFile(void* priv, size_t op, void* arg, int* result, Process* proc, const Credential& cred) {
+    TTY* tty = static_cast<TTY*>(priv);
+    if (tty == nullptr)
+        return -ENXIO;
     return tty->Ioctl(op, arg, result, proc, cred);
 }
 
-int CTTYDevice::Isatty() {
-    CTTY_CALL_WRAPPER(Isatty);
+EventWaitQueue* CTTYDevice::GetPollQueueFile(void* priv, uint32_t events) {
+    TTY* tty = static_cast<TTY*>(priv);
+    return tty != nullptr ? tty->GetPollQueue(events) : nullptr;
 }
 
-EventWaitQueue* CTTYDevice::GetPollQueue(uint32_t events) {
-    TTY* tty = GetCTTY();
-    if (tty == nullptr)
-        return nullptr;
-    return tty->GetPollQueue(events);
+uint32_t CTTYDevice::PollReadyFile(void* priv, uint32_t events) {
+    TTY* tty = static_cast<TTY*>(priv);
+    return tty != nullptr ? tty->PollReady(events) : POLLERR;
 }
 
-uint32_t CTTYDevice::PollReady(uint32_t events) {
-    TTY* tty = GetCTTY();
-    if (tty == nullptr)
-        return POLLERR;
-    return tty->PollReady(events);
-}
-
-TTY* CTTYDevice::GetCTTY() {
-    Process* proc = Thread::GetCurrentThread()->GetParent();
-    if (proc == nullptr)
-        return nullptr;
-    return proc->GetControllingTTY();
+Process* CTTYDevice::CurrentProcess() {
+    Thread* t = Thread::GetCurrentThread();
+    return t != nullptr ? t->GetParent() : nullptr;
 }

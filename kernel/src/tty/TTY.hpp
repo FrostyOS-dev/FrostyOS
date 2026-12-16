@@ -23,6 +23,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stdint.h>
 
 #include <DataStructures/Buffer.hpp>
+#include <DataStructures/Ref.hpp>
 
 #include <HAL/drivers/Device.hpp>
 #include <HAL/drivers/DeviceManager.hpp>
@@ -62,6 +63,7 @@ enum class TTYAccess {
 };
 
 class Process;
+class JobControl;
 
 typedef int (*termiosCallback)(void* data, termios_t* termios);
 
@@ -112,9 +114,6 @@ public:
 
     int64_t GetSession() const;
     int64_t GetForegroundPGID() const;
-    bool AttachSession(Process* leader);
-    bool TryAttachSession(Process* leader);
-    void DetachSession();
     int CheckBackgroundAccess(Process* proc, TTYAccess kind);
 
     bool ApplicationCursorKeys() const;
@@ -179,8 +178,11 @@ protected:
     bool m_appCursor = false;
 
 private:
+    friend class JobControl;
     TTYType m_type;
 };
+
+typedef Ref<TTY> TTYRef;
 
 extern TTY* g_CurrentTTY;
 extern TTY* g_KTTY;

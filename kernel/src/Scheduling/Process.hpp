@@ -64,6 +64,7 @@ namespace FS {
 }
 
 class TTY;
+class JobControl;
 
 class Process {
 public:
@@ -131,8 +132,6 @@ public:
     void SetPGID(int64_t pgid);
     int64_t GetSID() const;
     void SetSID(int64_t sid);
-    TTY* GetControllingTTY() const;
-    void SetControllingTTY(TTY* tty);
     bool HasExeced() const;
     void SetHasExeced(bool v);
 
@@ -159,6 +158,8 @@ public:
     bool IsExiting() const;
 
 private:
+    friend class JobControl;
+
     void DiscardPendingSignals(const int* sigs, size_t count); // caller holds m_signalLock
 
     AVLTree::Node m_node;
@@ -193,6 +194,7 @@ private:
     int64_t m_PGID;
     int64_t m_SID;
     TTY* m_ctty;
+    int64_t m_ttyOldPGRP;
     bool m_hasExeced;
 
     mode_t m_umask;

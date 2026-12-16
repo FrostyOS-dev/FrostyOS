@@ -41,14 +41,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <SystemCalls/File.hpp>
 #include <SystemCalls/Signal.hpp>
 
+#include <tty/JobControl.hpp>
 #include <tty/TTY.hpp>
 
 
-Process::Process(ProcessMode mode, VMM::VMM* vmm, uint8_t nice) : m_Mode(mode), m_VMM(vmm), m_Nice(nice), m_PID(-1), m_PPID(-1), m_nextTID(0), m_MainThread(nullptr), m_Threads(), m_cred({0, 0, 0, 0, 0, 0}), m_FDManager(nullptr), m_cwd(nullptr), m_state(ProcessState::ACTIVE), m_exitStatus(0), m_sigActions{}, m_pendingSignals{}, m_signalLock(SPINLOCK_DEFAULT_VALUE), m_stopSignal(0), m_waitEvents(0), m_continueNotify(0), m_exiting(false), m_PGID(-1), m_SID(-1), m_ctty(nullptr), m_hasExeced(false), m_umask(0022) {
+Process::Process(ProcessMode mode, VMM::VMM* vmm, uint8_t nice) : m_Mode(mode), m_VMM(vmm), m_Nice(nice), m_PID(-1), m_PPID(-1), m_nextTID(0), m_MainThread(nullptr), m_Threads(), m_cred({0, 0, 0, 0, 0, 0}), m_FDManager(nullptr), m_cwd(nullptr), m_state(ProcessState::ACTIVE), m_exitStatus(0), m_sigActions{}, m_pendingSignals{}, m_signalLock(SPINLOCK_DEFAULT_VALUE), m_stopSignal(0), m_waitEvents(0), m_continueNotify(0), m_exiting(false), m_PGID(-1), m_SID(-1), m_ctty(nullptr), m_ttyOldPGRP(-1), m_hasExeced(false), m_umask(0022) {
 
 }
 
 Process::~Process() {
+    JobControl::OnProcessDestroy(this);
     if (m_cwd != nullptr)
         FS::UnrefVNode(m_cwd);
 }
@@ -281,7 +283,7 @@ bool Process::Fork(Process* other, uint64_t newMainReturn, CPU_Registers* regs) 
     m_MainThread->SetTID(0);
     if (!m_MainThread->Fork(other->m_MainThread, newMainReturn, regs))
         return false;
-    Scheduler::AddProcess(this);
+    Scheduler::AddProcess(this, other);
     int state = Processor::DisableInterrupts();
     if (!Scheduler::AddExistingThread(m_MainThread)) {
         Processor::EnableInterrupts(state);
@@ -340,14 +342,6 @@ int64_t Process::GetSID() const {
 
 void Process::SetSID(int64_t sid) {
     __atomic_store_n(&m_SID, sid, __ATOMIC_RELEASE);
-}
-
-TTY* Process::GetControllingTTY() const {
-    return m_ctty;
-}
-
-void Process::SetControllingTTY(TTY* tty) {
-    m_ctty = tty;
 }
 
 bool Process::HasExeced() const {

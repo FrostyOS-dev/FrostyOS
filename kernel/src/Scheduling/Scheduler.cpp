@@ -37,7 +37,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <HAL/Processor.hpp>
 #include <HAL/Time.hpp>
 
-#include <tty/TTY.hpp>
+#include <tty/JobControl.hpp>
 
 #ifdef __x86_64__
 #include <arch/x86_64/Memory/PagingInit.hpp>
@@ -167,7 +167,7 @@ namespace Scheduler {
         return g_processorCount;
     }
 
-    void AddProcess(Process* process) {
+    void AddProcess(Process* process, Process* inheritCTTYFrom) {
         if (process->GetPID() < 0) {
             process->SetPID(__atomic_fetch_add(&g_LastPID, 1, __ATOMIC_ACQ_REL));
             if (process->GetPGID() == -1) {
@@ -177,7 +177,17 @@ namespace Scheduler {
         }
 
         LockProcessList();
+        if (inheritCTTYFrom != nullptr)
+            JobControl::InheritLocked(process, inheritCTTYFrom);
         g_Processes.Insert(process, process->GetPID());
+        UnlockProcessList();
+    }
+
+    void ReplaceProcess(Process* old, Process* replacement) {
+        LockProcessList();
+        g_Processes.Remove(old);
+        JobControl::TransferLocked(old, replacement);
+        g_Processes.Insert(replacement, replacement->GetPID());
         UnlockProcessList();
     }
 
@@ -264,16 +274,6 @@ namespace Scheduler {
         });
         UnlockProcessList();
         return exists;
-    }
-
-    void SetSessionTTY(int64_t sid, TTY* tty) {
-        LockProcessList();
-        g_Processes.ForEach([&](int64_t, Process* p) -> bool {
-            if (p->GetSID() == sid)
-                p->SetControllingTTY(tty);
-            return true;
-        });
-        UnlockProcessList();
     }
 
     static inline bool IsDead(Process* p) {
@@ -881,18 +881,7 @@ namespace Scheduler {
                     proc->Delete();
 
                     if (shouldRemoveProc) {
-                        TTY* tty = proc->GetControllingTTY();
-                        if (tty != nullptr && proc->GetPID() == proc->GetSID()) {
-                            if (tty->GetSession() == proc->GetSID()) {
-                                int64_t fg = tty->GetForegroundPGID();
-                                if (fg > 0) {
-                                    SignalProcessGroup(fg, SIGHUP);
-                                    SignalProcessGroup(fg, SIGCONT);
-                                }
-                                tty->DetachSession();
-                            }
-                            SetSessionTTY(proc->GetSID(), nullptr);
-                        }
+                        JobControl::OnProcessExit(proc);
 
                         ReparentChildren(proc);
                         CheckOrphanTransitions(orphanCands, orphanCount);

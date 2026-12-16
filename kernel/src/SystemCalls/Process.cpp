@@ -35,6 +35,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Scheduling/Scheduler.hpp>
 #include <Scheduling/Thread.hpp>
 
+#include <tty/JobControl.hpp>
+
 #ifdef __x86_64__
 #include <arch/x86_64/Scheduling/TaskUtil.hpp>
 #endif
@@ -173,7 +175,6 @@ pid_t sys_fork(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, CPU_Registers* 
     proc->SetCWD(currentProc->GetCWDRef());
     proc->SetPGID(currentProc->GetPGID());
     proc->SetSID(currentProc->GetSID());
-    proc->SetControllingTTY(currentProc->GetControllingTTY());
 
     if (!proc->Create(false)) {
         FDManager->Delete();
@@ -347,7 +348,6 @@ int sys_exec(const char* path, char* const argv[], char* const env[]) {
     newProc->SetPPID(parentPID);
     newProc->SetPGID(currentProc->GetPGID());
     newProc->SetSID(currentProc->GetSID());
-    newProc->SetControllingTTY(currentProc->GetControllingTTY());
     newProc->SetHasExeced(true);
     for (int s = 1; s < NSIG; s++) { // SIG_IGN survives exec, handlers reset
         sigaction_t* old = currentProc->GetSignalAction(s);
@@ -368,16 +368,12 @@ int sys_exec(const char* path, char* const argv[], char* const env[]) {
         return -ENOMEM;
     }
 
-    Scheduler::LockProcessList();
-    Scheduler::g_Processes.Remove(currentProc);
-    Scheduler::UnlockProcessList();
+    Scheduler::ReplaceProcess(currentProc, newProc);
 
     if (!newProc->Start()) {
+        Scheduler::ReplaceProcess(newProc, currentProc);
         newProc->Delete();
         delete newProc;
-        Scheduler::LockProcessList();
-        Scheduler::g_Processes.Insert(currentProc, currentProc->GetPID());
-        Scheduler::UnlockProcessList();
         return -ENOTSUP; // very unlikely to happen
     }
 
@@ -535,7 +531,7 @@ pid_t sys_setsid() {
     int nc = Scheduler::SnapshotOrphanCandidates(proc, cands, 16);
     proc->SetSID(pid);
     proc->SetPGID(pid);
-    proc->SetControllingTTY(nullptr);
+    JobControl::OnSetSID(proc);
     Scheduler::CheckOrphanTransitions(cands, nc);
     return pid;
 }

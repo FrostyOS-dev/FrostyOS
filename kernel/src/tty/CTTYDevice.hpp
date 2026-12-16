@@ -36,18 +36,19 @@ public:
 
     int Open(int flags, const Credential& cred) override;
     int Close(int flags, const Credential& cred) override;
-    int Read(void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential& cred) override;
-    int Write(const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten, const Credential& cred) override;
     int Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) override;
-    int Munmap() override;
-    int Ioctl(size_t op, void* arg, int* result, Process* proc, const Credential& cred) override;
     int Isatty() override;
 
-    virtual EventWaitQueue* GetPollQueue(uint32_t events) override;
-    virtual uint32_t PollReady(uint32_t events) override;
+    int OpenFile(int flags, const Credential& cred, void** priv) override;
+    int CloseFile(void* priv, int flags, const Credential& cred) override;
+    int ReadFile(void* priv, void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential& cred) override;
+    int WriteFile(void* priv, const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten, const Credential& cred) override;
+    int IoctlFile(void* priv, size_t op, void* arg, int* result, Process* proc, const Credential& cred) override;
+    EventWaitQueue* GetPollQueueFile(void* priv, uint32_t events) override;
+    uint32_t PollReadyFile(void* priv, uint32_t events) override;
 
 private:
-    static TTY* GetCTTY();
+    static Process* CurrentProcess();
 
     DeviceManager::DeviceInfo* m_info;
 };

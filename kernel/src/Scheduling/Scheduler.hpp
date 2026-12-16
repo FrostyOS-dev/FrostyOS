@@ -81,7 +81,8 @@ namespace Scheduler {
     void RemoveProcessor(uint64_t id);
     uint64_t GetProcessorCount();
     
-    void AddProcess(Process* process);
+    void AddProcess(Process* process, Process* inheritCTTYFrom = nullptr);
+    void ReplaceProcess(Process* old, Process* replacement); // atomic swap, moves the ctty
     Process* GetProcess(int64_t pid);
     void RemoveProcess(int64_t pid);
 
@@ -90,7 +91,6 @@ namespace Scheduler {
     bool CanSignalProcess(Process* sender, Process* target, int signal); // sender == nullptr: kernel
     int SignalProcessGroup(int64_t pgid, int signal, Process* sender = nullptr);
     bool ProcessGroupExists(int64_t pgid, int64_t sid = -1);
-    void SetSessionTTY(int64_t sid, TTY* tty);
 
     bool IsProcessGroupOrphaned(int64_t pgid, int64_t sid);
     int SnapshotOrphanCandidates(Process* subject, OrphanCandidate* out, int max);
