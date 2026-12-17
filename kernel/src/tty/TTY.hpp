@@ -51,6 +51,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define TTY_ENTRY_EOL 0x100
 #define TTY_ENTRY_EOF 0x200
 
+#define IOCTL_TTY_GET_NAME 0x464F5354474E
+
 enum class TTYStream {
     IN,
     OUT,
@@ -107,6 +109,8 @@ public:
     EventWaitQueue* GetPollQueueFile(void* priv, uint32_t events) override;
     uint32_t PollReadyFile(void* priv, uint32_t events) override;
 
+    int IoctlNoFile(size_t op, void* arg, int* result, Process* proc);
+
     // Kernel API
     int Read(char* buf, size_t size, size_t* realCount = nullptr, bool nonBlock = false);
     int Write(const char* buf, size_t size, bool flush = false, size_t* realCount = nullptr);
@@ -162,7 +166,7 @@ protected:
     virtual void HWSendXChar(char c);
     virtual void SendBreak() {}                   // no lock held
     virtual void OnFlowChange(bool stopped) {}
-    virtual uint64_t GetColumn() { return 0; }
+    virtual uint64_t GetColumn() { return m_column; }
     virtual bool AtWrapPoint() { return false; }
     virtual void ResetOutputState() {}
 

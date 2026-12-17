@@ -40,8 +40,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <SystemCalls/Signal.hpp>
 #include <SystemCalls/SystemCall.hpp>
 
-#define IOCTL_TTY_GET_NAME 0x464F5354474E
-
 #define TTY_POLL_IN (POLLIN | POLLRDNORM)
 #define TTY_POLL_OUT (POLLOUT | POLLWRNORM)
 #define TTY_POLL_HUNG (POLLIN | POLLRDNORM | POLLOUT | POLLWRNORM | POLLERR | POLLHUP)
@@ -180,6 +178,10 @@ EventWaitQueue* TTY::GetPollQueueFile(void*, uint32_t) {
 
 uint32_t TTY::PollReadyFile(void* priv, uint32_t events) {
     return PollCore(static_cast<TTYFile*>(priv), events);
+}
+
+int TTY::IoctlNoFile(size_t op, void* arg, int* result, Process* proc) {
+    return IoctlCore(nullptr, op, arg, result, proc);
 }
 
 int TTY::Read(char* buf, size_t size, size_t* realCount, bool nonBlock) {
@@ -544,9 +546,9 @@ bool TTY::EraseBufferedChar() {
         Lock(TTYStream::OUT);
         for (uint8_t i = 0; i < width; i++) {
             if (AtWrapPoint())
-                PutChars("\x1b[X", 3);
+                EchoBytesLocked("\x1b[X", 3);
             else
-                PutChars("\b \b", 3);
+                EchoBytesLocked("\b \b", 3);
         }
         Unlock(TTYStream::OUT);
     }
@@ -755,7 +757,7 @@ int TTY::ReadCore(TTYFile* f, char* buf, size_t size, size_t* realCount, bool no
         }
 
         uint64_t timeoutMS = UINT64_MAX;
-        if (!canon && vtime > 0 && (vtime == 0 || n > 0))
+        if (!canon && vtime > 0 && (vmin == 0 || n > 0))
             timeoutMS = vtime * 100;
 
         int wr = WaitOnce(TTY_POLL_IN | POLLHUP, timeoutMS, [&]() {
@@ -1052,7 +1054,7 @@ size_t TTY::ProcessOutputLocked(const char* s, size_t n, size_t room) {
     const tcflag_t oflag = m_termios.c_oflag;
     const bool opost = (oflag & OPOST) != 0;
     const bool onlcr = opost && (oflag & ONLCR) != 0;
-    const bool ocrnl = opost && (oflag * OCRNL) != 0;
+    const bool ocrnl = opost && (oflag & OCRNL) != 0;
 
     char out[TTY_WRITE_CHUNK_SIZE];
     size_t o = 0;
