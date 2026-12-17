@@ -44,6 +44,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <arch/x86_64/interrupts/APIC/IOAPIC.hpp>
 #endif
 
+#include <tty/PTY/PTMXDevice.hpp>
+
 #include <tty/CTTYDevice.hpp>
 #include <tty/TTY.hpp>
 
@@ -91,6 +93,7 @@ void HAL_InitialiseDevices(FBConsole** newConsole) {
     g_DeviceManager->AddDevice(g_KTTY);
 
     CTTYDevice::Create();
+    PTY_Init();
 
 #ifdef VM_TEST
     VMTestDevice::Create();

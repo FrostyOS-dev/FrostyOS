@@ -63,6 +63,7 @@ enum class TTYStream {
 enum class TTYType {
     Graphical,
     Serial,
+    PTY,
     Invalid
 };
 
