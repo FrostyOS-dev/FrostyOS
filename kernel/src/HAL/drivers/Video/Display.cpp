@@ -62,7 +62,7 @@ namespace Video {
     }
 
     int Display::Ioctl(size_t op, void* arg, int* result, Process* proc) {
-        return -ENOTSUP;
+        return ENOTSUP;
     }
 
     uint64_t Display::GetID() const {

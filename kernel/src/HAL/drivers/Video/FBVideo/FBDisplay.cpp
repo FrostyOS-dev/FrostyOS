@@ -72,50 +72,17 @@ namespace Video {
     }
 
     int FBDisplay::Read(void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead) {
-        if (m_framebuffer == nullptr)
-            return -ENODEV;
-
-        if (out == nullptr)
-            return -EFAULT;
-
-        size_t bufferSize = m_framebuffer->pitch * m_framebuffer->height;
-
-        if (size == 0 || offset >= bufferSize)
-            return -EINVAL;
-
-        size = MIN(size, bufferSize - offset);
-
-        memcpy(out, m_framebuffer->baseAddr, size);
-
-        if (bytesRead != nullptr)
-            *bytesRead = size;
-
-        return ESUCCESS;
+        return -EINVAL;
     }
 
     int FBDisplay::Write(const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten) {
-        if (m_framebuffer == nullptr)
-            return -ENODEV;
-
-        if (in == nullptr)
-            return -EFAULT;
-
-        size_t bufferSize = m_framebuffer->pitch * m_framebuffer->height;
-
-        if (size == 0 || offset >= bufferSize)
-            return -EINVAL;
-
-        size = MIN(size, bufferSize - offset);
-
-        memcpy(m_framebuffer->baseAddr, in, size);
-
-        if (bytesWritten != nullptr)
-            *bytesWritten = size;
-
-        return ESUCCESS;
+        return -EINVAL;
     }
 
     int FBDisplay::Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj) {
+        if (m_framebuffer == nullptr || m_device == nullptr)
+            return -ENODEV;
+
         size_t bufferSize = m_framebuffer->pitch * m_framebuffer->height;
         if (offset + size > bufferSize || obj == nullptr || size == 0 || (offset & (PAGE_SIZE - 1)) > 0 || (size & (PAGE_SIZE - 1)) > 0)
             return -EINVAL;
@@ -158,7 +125,7 @@ namespace Video {
             if (kArg.mode >= m_info.modeCount)
                 return EINVAL;
 
-            memcpy(&kArg.mode, &m_modes[kArg.mode], sizeof(FOSV_VideoMode));
+            memcpy(&kArg.info, &m_modes[kArg.mode], sizeof(FOSV_VideoMode));
 
             if (!UserWrite(arg, &kArg, sizeof(FOSV_GetDisplayModeArg), proc))
                 return EFAULT;

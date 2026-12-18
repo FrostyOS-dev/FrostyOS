@@ -72,6 +72,7 @@ namespace Video {
         uint64_t id = m_nextDisplayID;
         display->SetID(id);
         m_nextDisplayID++;
+        m_displays.Insert(id, display);
         m_displays.unlock();
 
         FBDev_Register(display, devMGRLocked);
