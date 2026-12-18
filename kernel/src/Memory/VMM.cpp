@@ -483,7 +483,7 @@ namespace VMM {
                     m_vmRegionAllocator->FreePages(pages, count);
                     return nullptr;
                 }
-                m_pageMapper->MapPage(((uint64_t)pages + i * PAGE_SIZE), phys, WithoutWrite(allocFlags.protection), allocFlags.user, allocFlags.cacheType);
+                m_pageMapper->MapPage(((uint64_t)pages + i * PAGE_SIZE), phys, WithoutWrite(allocFlags.protection), allocFlags.user, entry->flags.cacheType);
             }
         }
 
@@ -633,7 +633,7 @@ namespace VMM {
             virt += count * PAGE_SIZE;
         }
 
-        m_pageMapper->InvalidatePages((uint64_t)virtAddr, totalCount, shootdown);
+        m_pageMapper->InvalidatePages((uint64_t)virtAddr, currentCount, shootdown);
         return true;
     }
 
