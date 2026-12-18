@@ -30,33 +30,31 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <Graphics/Framebuffer.hpp>
 
+#include <Memory/PagingUtil.hpp>
 #include <Memory/VMM.hpp>
 
 #include <SystemCalls/SystemCall.hpp>
 
 namespace Video {
-    FBDisplay::FBDisplay(uint64_t id) : Display(id), m_framebuffer(nullptr), m_device(nullptr), m_memObj(nullptr) {
-
-    }
-
-    FBDisplay::FBDisplay(uint64_t id, FrameBuffer* framebuffer) : Display(id), m_framebuffer(framebuffer), m_device(nullptr), m_memObj(nullptr) {
+    FBDisplay::FBDisplay(uint64_t id) : Display(id), m_view(), m_configured(false), m_kernelMapping(nullptr), m_device(nullptr), m_memObj(nullptr) {
 
     }
 
     FBDisplay::~FBDisplay() {
-
+        UnmapAperature();
     }
 
     int FBDisplay::Init() {
         m_info.cap = FOSV_DCAP_LINEAR_FB;
         m_info.modeCount = 1;
-        if (m_framebuffer != nullptr) {
-            m_info.currentMode.width = m_framebuffer->width;
-            m_info.currentMode.height = m_framebuffer->height;
-            m_info.currentMode.pitch = m_framebuffer->pitch;
+        if (m_configured) {
+            const FrameBuffer& fb = m_view.fb;
+            m_info.currentMode.width = fb.width;
+            m_info.currentMode.height = fb.height;
+            m_info.currentMode.pitch = fb.pitch;
             m_info.currentMode.refreshRate = VIDEO_DEFAULT_REFRESH_RATE;
-            m_info.currentMode.pixelClock = VIDEO_DEFAULT_REFRESH_RATE * m_framebuffer->width * m_framebuffer->height;
-            m_info.currentMode.pixelFormat = PixelFormatFromFB(m_framebuffer);
+            m_info.currentMode.pixelClock = VIDEO_DEFAULT_REFRESH_RATE * fb.width * fb.height;
+            m_info.currentMode.pixelFormat = PixelFormatFromFB(&m_view.fb);
             memcpy(&m_info.nativeMode, &m_info.currentMode, sizeof(FOSV_VideoMode));
             m_modes = &m_info.currentMode;
         }
@@ -80,29 +78,16 @@ namespace Video {
     }
 
     int FBDisplay::Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj) {
-        if (m_framebuffer == nullptr || m_device == nullptr)
-            return -ENODEV;
-
-        size_t bufferSize = m_framebuffer->pitch * m_framebuffer->height;
-        if (offset + size > bufferSize || obj == nullptr || size == 0 || (offset & (PAGE_SIZE - 1)) > 0 || (size & (PAGE_SIZE - 1)) > 0)
+        if (obj == nullptr || size == 0 || (offset & (PAGE_SIZE - 1)) > 0 || (size & (PAGE_SIZE - 1)) > 0)
             return -EINVAL;
 
-        m_lock.Lock();
-        if (m_memObj == nullptr) {
-            m_memObj = VMM::CreateMemObj();
-            if (m_memObj == nullptr) {
-                m_lock.Unlock();
-                return -ENOMEM;
-            }
+        if (m_memObj == nullptr)
+            return -ENODEV;
 
-            m_memObj->pager = m_device->GetPager();
-            m_memObj->pagerData = this;
-            m_memObj->size = DIV_ROUNDUP(bufferSize, PAGE_SIZE);
-            m_memObj->refCount = 1;
-            m_memObj->kind = VMM::ObjectKind::Backed;
-            m_memObj->defaultCache = VMM::CacheType::WRITE_COMBINING;
-        }
-        m_lock.Unlock();
+        const uint64_t first = offset >> PAGE_SIZE_SHIFT;
+        const uint64_t count = size >> PAGE_SIZE_SHIFT;
+        if (first + count < first || first + count > m_memObj->size)
+            return -EINVAL;
 
         *obj = m_memObj;
         return ESUCCESS;
@@ -139,12 +124,114 @@ namespace Video {
         }
     }
 
-    FrameBuffer* FBDisplay::GetFrameBuffer() {
-        return m_framebuffer;
+    int FBDisplay::Configure(const FrameBuffer& geometry, uint64_t physBase, uint64_t aperatureSize, uint64_t offset) {
+        if (m_memObj != nullptr)
+            return -EBUSY;
+
+        if (physBase == 0 || aperatureSize == 0)
+            return -EINVAL;
+
+        uint64_t misalign = physBase & (PAGE_SIZE - 1);
+        physBase -= misalign;
+        offset += misalign;
+        aperatureSize += misalign;
+
+        uint64_t visible = geometry.pitch * geometry.height;
+        if (offset > aperatureSize || visible > aperatureSize - offset)
+            return -EINVAL;
+
+        m_view.fb = geometry;
+        m_view.physBase = physBase;
+        m_view.aperatureSize = ALIGN_UP(aperatureSize, PAGE_SIZE);
+        m_view.offset = offset;
+        m_configured = true;
+        return ESUCCESS;
     }
 
-    void FBDisplay::SetFrameBuffer(FrameBuffer* framebuffer) {
-        m_framebuffer = framebuffer;
+    int FBDisplay::SetFrameBuffer(const FrameBuffer* framebuffer) {
+        if (framebuffer == nullptr || framebuffer->baseAddr == nullptr)
+            return -EINVAL;
+        uint64_t phys = from_HHDM((uint64_t)framebuffer->baseAddr);
+        return Configure(*framebuffer, phys, framebuffer->pitch * framebuffer->height, 0);
+    }
+
+    int FBDisplay::MapAperature() {
+        if (!m_configured || m_device == nullptr)
+            return -ENODEV;
+        if (m_memObj != nullptr)
+            return ESUCCESS;
+        if (VMM::g_KVMM == nullptr)
+            return -EAGAIN;
+
+        const uint64_t pages = m_view.aperatureSize >> PAGE_SIZE_SHIFT;
+
+        VMM::MemoryObject* obj = VMM::CreateMemObj();
+        if (obj == nullptr)
+            return -ENOMEM;
+
+        obj->pager = m_device->GetPager();
+        obj->pagerData = this;
+        obj->size = pages;
+        obj->refCount = 1; // display's own reference
+        obj->kind = VMM::ObjectKind::Backed;
+        obj->defaultCache = VMM::CacheType::WRITE_COMBINING;
+
+        VMM::AllocFlags flags = {
+            .protection = VMM::Protection::READ_WRITE,
+            .cacheType = VMM::CacheType::WRITE_COMBINING,
+            .user = false,
+            .isPrivate = false,
+            .zero = false,
+            .allocPhys = true,
+            .addrIsHint = false,
+            .replace = false,
+            .maxProtection = VMM::Protection::READ_WRITE,
+        };
+
+        void* virt = VMM::g_KVMM->AllocateBackedPages(pages, obj, 0, nullptr, flags);
+        if (virt == nullptr) {
+            VMM::ReleaseMemoryObject(obj);
+            return -ENOMEM;
+        }
+
+        // AllocateBackedPAges maps backed pages read-only, upgrade whole kernel mapping to writeable now.
+        if (!VMM::g_KVMM->RemapPages(virt, 0, VMM::Protection::READ_WRITE, false, VMM::CacheType::WRITE_COMBINING)) {
+            VMM::g_KVMM->FreePages(virt);
+            VMM::ReleaseMemoryObject(obj);
+            return -ENOMEM;
+        }
+
+        m_memObj = obj;
+        m_kernelMapping = virt;
+        m_view.fb.baseAddr = static_cast<uint8_t*>(virt) + m_view.offset;
+        return ESUCCESS;
+    }
+
+    void FBDisplay::UnmapAperature() { // only safe before the display is published
+        if (m_kernelMapping != nullptr) {
+            VMM::g_KVMM->FreePages(m_kernelMapping);
+            m_kernelMapping = nullptr;
+        }
+        if (m_memObj != nullptr) {
+            VMM::ReleaseMemoryObject(m_memObj);
+            m_memObj = nullptr;
+        }
+    }
+
+    void FBDisplay::GetScanoutView(ScanoutView* out) const {
+        *out = m_view;
+    }
+
+    uint64_t FBDisplay::GetAperaturePhys() const {
+        return m_configured ? m_view.physBase : 0;
+    }
+
+    uint64_t FBDisplay::GetAperatureSize() const {
+        return m_configured ? m_view.aperatureSize : 0;
+    }
+
+    FrameBuffer* FBDisplay::GetFrameBuffer() {
+        return m_configured ? &m_view.fb : nullptr;
     }
 
     void FBDisplay::SetDevice(FBVideoDevice* device) {

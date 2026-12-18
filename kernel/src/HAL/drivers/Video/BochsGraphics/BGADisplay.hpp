@@ -24,13 +24,9 @@ namespace Video {
     class BGADisplay final : public FBDisplay {
     public:
         BGADisplay(uint64_t id);
-        BGADisplay(uint64_t id, const FrameBuffer& framebuffer);
         ~BGADisplay() override;
 
         int Init() override;
-
-    private:
-        FrameBuffer m_fb;
     };
 }
 

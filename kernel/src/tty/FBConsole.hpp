@@ -120,6 +120,7 @@ private:
 
     Video::FBDisplay* m_display;
     FrameBuffer* m_frameBuffer;
+    Video::ScanoutView m_view;
     Colour m_bg;
     Colour m_fg;
 
@@ -144,5 +145,6 @@ extern FBConsole* g_KFBConsole;
 
 int FBConsole_EarlyInit(FrameBuffer* fb);
 int FBConsole_FullInit(Video::FBDisplay* display, FBConsole** consoleOut = nullptr);
+Video::FBDisplay* FBConsole_GetEarlyDisplay();
 
 #endif /* _TTY_FBCONSOLE_HPP */

@@ -32,10 +32,16 @@ namespace Video {
 
     class FBVideoDevice;
 
+    struct ScanoutView {
+        FrameBuffer fb;
+        uint64_t physBase;
+        uint64_t aperatureSize;
+        uint64_t offset;
+    };
+
     class FBDisplay : public Display {
     public:
         FBDisplay(uint64_t id);
-        FBDisplay(uint64_t id, FrameBuffer* framebuffer);
         virtual ~FBDisplay();
 
         virtual int Init() override;
@@ -48,8 +54,18 @@ namespace Video {
         virtual int Munmap() override;
         virtual int Ioctl(size_t op, void* arg, int* result, Process* proc) override;
 
+        int Configure(const FrameBuffer& geometry, uint64_t physBase, uint64_t aperatureSize, uint64_t offset = 0);
+
+        int SetFrameBuffer(const FrameBuffer* framebuffer);
+
+        int MapAperature();
+        void UnmapAperature();
+
+        void GetScanoutView(ScanoutView* out) const;
+        uint64_t GetAperaturePhys() const;
+        uint64_t GetAperatureSize() const;
+
         FrameBuffer* GetFrameBuffer();
-        void SetFrameBuffer(FrameBuffer* framebuffer);
 
         void SetDevice(FBVideoDevice* device);
         FBVideoDevice* GetDevice();
@@ -57,9 +73,11 @@ namespace Video {
         virtual VMM::Protection GetDefaultProt();
 
     protected:
-        FrameBuffer* m_framebuffer;
+        ScanoutView m_view;
+        bool m_configured;
 
     private:
+        void* m_kernelMapping;
         FBVideoDevice* m_device;
         VMM::MemoryObject* m_memObj;
         Mutex m_lock;

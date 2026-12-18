@@ -40,7 +40,10 @@ namespace Video {
         SetInfo(info);
         if (m_display == nullptr)
             return -ENODEV;
-        return m_display->Init();
+        int rc = m_display->Init();
+        if (rc < 0)
+            return rc;
+        return m_display->MapAperature();
     }
 
     FBDisplay* FBVideoDevice::GetFBDisplay() {

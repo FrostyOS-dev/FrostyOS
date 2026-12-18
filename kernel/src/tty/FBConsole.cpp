@@ -29,13 +29,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <HAL/drivers/Video/FBVideo/FBDisplay.hpp>
 #include <HAL/drivers/Video/FBVideo/FBVideoDevice.hpp>
 
-FBConsole::FBConsole() : m_display(nullptr), m_frameBuffer(nullptr), m_bg(), m_fg(), m_cursorX(0), m_cursorY(0), m_numberOfRows(0), m_numberOfColumns(0), m_buffer(nullptr), m_wrapPending(false), m_scrollTop(0), m_scrollBottom(0), m_cursorVisible(true), m_cursorStyle(FBCursorStyle::Block), m_cursorDrawn(false), m_cursorDrawnRow(0), m_cursorDrawnCol(0) {
+FBConsole::FBConsole() : m_display(nullptr), m_frameBuffer(nullptr), m_view(), m_bg(), m_fg(), m_cursorX(0), m_cursorY(0), m_numberOfRows(0), m_numberOfColumns(0), m_buffer(nullptr), m_wrapPending(false), m_scrollTop(0), m_scrollBottom(0), m_cursorVisible(true), m_cursorStyle(FBCursorStyle::Block), m_cursorDrawn(false), m_cursorDrawnRow(0), m_cursorDrawnCol(0) {
 
 }
 
-FBConsole::FBConsole(Video::FBDisplay* display, Colour bg, Colour fg) : m_display(display), m_frameBuffer(nullptr), m_bg(bg), m_fg(fg), m_cursorX(0), m_cursorY(0), m_numberOfRows(0), m_numberOfColumns(0), m_buffer(nullptr), m_wrapPending(false), m_scrollTop(0), m_scrollBottom(0), m_cursorVisible(true), m_cursorStyle(FBCursorStyle::Block), m_cursorDrawn(false), m_cursorDrawnRow(0), m_cursorDrawnCol(0) {
-    if (m_display != nullptr)
-        m_frameBuffer = m_display->GetFrameBuffer();
+FBConsole::FBConsole(Video::FBDisplay* display, Colour bg, Colour fg) : m_display(display), m_frameBuffer(nullptr), m_view(), m_bg(bg), m_fg(fg), m_cursorX(0), m_cursorY(0), m_numberOfRows(0), m_numberOfColumns(0), m_buffer(nullptr), m_wrapPending(false), m_scrollTop(0), m_scrollBottom(0), m_cursorVisible(true), m_cursorStyle(FBCursorStyle::Block), m_cursorDrawn(false), m_cursorDrawnRow(0), m_cursorDrawnCol(0) {
+    if (m_display != nullptr) {
+        m_display->GetScanoutView(&m_view);
+        m_frameBuffer = &m_view.fb;
+    }
 }
 
 FBConsole::~FBConsole() {
@@ -46,7 +48,10 @@ int FBConsole::Init() {
     if (m_display == nullptr)
         return -ENODEV;
 
-    m_frameBuffer = m_display->GetFrameBuffer();
+    m_display->GetScanoutView(&m_view);
+    m_frameBuffer = &m_view.fb;
+    if (m_frameBuffer->baseAddr == nullptr)
+        return -ENODEV;
 
     m_numberOfRows = m_frameBuffer->height / CHAR_HEIGHT;
     m_numberOfColumns = m_frameBuffer->width / CHAR_WIDTH;
@@ -565,9 +570,11 @@ extern Colour g_KBackgroundColour;
 extern Colour g_KForegroundColour;
 
 int FBConsole_EarlyInit(FrameBuffer* fb) {
-    KEarlyFBDisplay.SetFrameBuffer(fb);
+    int rc = KEarlyFBDisplay.SetFrameBuffer(fb);
+    if (rc < 0)
+        return rc;
     KEarlyFBDevice.SetDisplay(&KEarlyFBDisplay);
-    int rc = KEarlyFBDevice.Init();
+    rc = KEarlyFBDevice.Init();
     if (rc < 0)
         return rc;
 
@@ -586,6 +593,11 @@ int FBConsole_FullInit(Video::FBDisplay* display, FBConsole** consoleOut) {
     if (display == nullptr)
         return -EINVAL;
 
+    Video::ScanoutView view;
+    display->GetScanoutView(&view);
+    if (view.fb.baseAddr == nullptr)
+        return -ENODEV;
+
     FBConsole* console = new FBConsole(display, g_KBackgroundColour, g_KForegroundColour);
     console->CreateBuffer();
     console->CopyFrom(g_KFBConsole);
@@ -596,4 +608,8 @@ int FBConsole_FullInit(Video::FBDisplay* display, FBConsole** consoleOut) {
         *consoleOut = g_KFBConsole;
 
     return 0;
+}
+
+Video::FBDisplay* FBConsole_GetEarlyDisplay() {
+    return KEarlyFBDisplay.GetFrameBuffer() != nullptr ? &KEarlyFBDisplay : nullptr;
 }

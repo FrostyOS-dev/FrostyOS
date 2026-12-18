@@ -157,20 +157,26 @@ namespace Video {
     }
 
     FBVideoDevice* Video_CreateFBDevice() {
-        if (g_KFBConsole == nullptr)
+        FBDisplay* early = FBConsole_GetEarlyDisplay();
+        if (early == nullptr)
             return nullptr;
 
-        FrameBuffer* fb = g_KFBConsole->GetFrameBuffer();
-        if (fb == nullptr)
-            return nullptr;
+        ScanoutView view;
+        early->GetScanoutView(&view);
 
         FBVideoDevice* dev = new FBVideoDevice();
-        FBDisplay* display = new FBDisplay(UINT64_MAX, fb);
+        FBDisplay* display = new FBDisplay(UINT64_MAX);
         if (dev == nullptr || display == nullptr) {
             if (dev != nullptr)
                 delete dev;
             if (display != nullptr)
                 delete display;
+            return nullptr;
+        }
+
+        if (display->Configure(view.fb, view.physBase, view.aperatureSize, view.offset) < 0) {
+            delete display;
+            delete dev;
             return nullptr;
         }
 

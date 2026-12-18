@@ -21,12 +21,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stdint.h>
 #include <util.h>
 
-#include <Graphics/Framebuffer.hpp>
-
 #include <Memory/ObjectPages.hpp>
 #include <Memory/PageIndex.hpp>
 #include <Memory/Pager.hpp>
-#include <Memory/PagingUtil.hpp>
 #include <Memory/VMM.hpp>
 
 namespace Video {
@@ -45,20 +42,21 @@ namespace Video {
 
     bool FBDisplayPager::GetPage(VMM::MemoryObject* obj, uint64_t offset, uint64_t* outPhys, bool write) {
         (void)write;
-        if ((offset >> PAGE_SIZE_SHIFT) + 1 > obj->size)
+        offset = ALIGN_DOWN(offset, PAGE_SIZE);
+        if ((offset >> PAGE_SIZE_SHIFT) >= obj->size)
             return false;
 
         FBDisplay* display = static_cast<FBDisplay*>(obj->pagerData);
         if (display == nullptr)
             return false;
 
-        FrameBuffer* fb = display->GetFrameBuffer();
-        if (fb == nullptr)
+        uint64_t base = display->GetAperaturePhys();
+        if (base == 0)
             return false;
 
         uint64_t phys = obj->pages.Get(offset);
         if (phys == 0) {
-            phys = from_HHDM((uint64_t)fb->baseAddr + offset);
+            phys = base + offset;
             if (VMM::ObjInsertFrame(obj, offset, phys) != VMM::PageIndex::Result::Ok)
                 return false;
         }

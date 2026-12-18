@@ -93,7 +93,7 @@ namespace Video {
             return -ENOTSUP;
 
         // Read PCI BAR0 to get the VRAM physical address
-        void* physAddr = nullptr;
+        uint64_t physAddr = 0;
         {
             PCIItem* i = GetItem();
             if (i == nullptr)
@@ -116,22 +116,20 @@ namespace Video {
             if (!i->Read32(PCI_HEADER0_BAR0, &tempAddr))
                 return -EIO;
             assert((tempAddr & 0x6) == 0); // type 0
-            physAddr = reinterpret_cast<void*>(static_cast<uint64_t>(tempAddr) & UINT64_C(0xFFFFFFF0));
+            physAddr = static_cast<uint64_t>(tempAddr) & UINT64_C(0xFFFFFFF0);
         }
 
         // Get maximums
-
         uint16_t enable = ReadRegister(BGAReg::ENABLE);
         WriteRegister(BGAReg::ENABLE, enable | BGAGetCaps);
         GetMode(m_maxWidth, m_maxHeight, m_maxBPP);
         WriteRegister(BGAReg::ENABLE, enable);
 
-        m_maxVRAM = ReadRegister(BGAReg::VRAM64K) * 65536;
+        m_maxVRAM = static_cast<uint32_t>(ReadRegister(BGAReg::VRAM64K)) * UINT32_C(65536);
 
-        // Build the FB
-        
+        // Describe the current mode
         FrameBuffer fb = {};
-        fb.baseAddr = to_HHDM(physAddr); // TODO: ensure it is mapped
+        fb.baseAddr = nullptr;
         
         uint8_t bpp;
         uint16_t w, h;
@@ -140,21 +138,31 @@ namespace Video {
         fb.width = w;
         fb.height = h;
         fb.pixform = FormatForBPP(bpp, fb.pitch);
+        if (fb.pixform == PixelFormat::UNKNOWN)
+            return -ENOTSUP;
         fb.pitch *= fb.width;
 
-        BGADisplay* display = new BGADisplay(UINT64_MAX, fb);
-        int rc = display->Init();
-        if (rc < 0)
-            return 0;
+        BGADisplay* display = new BGADisplay(UINT64_MAX);
+        if (display == nullptr)
+            return -ENOMEM;
 
-        SetDisplay(display);
+        int rc = display->Configure(fb, physAddr, m_maxVRAM);
+        if (rc >= 0) {
+            SetDisplay(display);
+            rc = display->Init();
+        }
+        if (rc >= 0)
+            rc = display->MapAperature();
+        if (rc < 0) {
+            SetDisplay(nullptr);
+            delete display;
+            return rc;
+        }
+
         rc = RegisterVideoDevice(this);
         if (rc >= 0)
             rc = AddDisplay(display);
-        if (rc < 0)
-            return rc;
-
-        return 0;
+        return rc < 0 ? rc : 0;
     }
 
     uint16_t BGAVideoDevice::ReadRegister(BGAReg reg) {
