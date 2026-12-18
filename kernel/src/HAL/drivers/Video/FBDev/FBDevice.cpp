@@ -54,10 +54,6 @@ namespace Video {
 
         };
 
-        bool operator==(const fb_bitfield& a, const fb_bitfield& b) {
-            return a.length == b.length && a.offset == b.offset;
-        }
-
         int LookupFormat(uint32_t fmt, uint32_t* bpp, fb_bitfield* r, fb_bitfield* g, fb_bitfield* b, fb_bitfield* a) {
             for (auto& e : g_FBFormatTable) {
                 if (e.fmt == fmt) {
@@ -70,14 +66,6 @@ namespace Video {
                 }
             }
             return EINVAL;
-        }
-
-        bool FormatMatches(uint32_t fmt, uint32_t bpp, const fb_bitfield& r, const fb_bitfield& g, const fb_bitfield& b, const fb_bitfield& a) {
-            for (auto& e : g_FBFormatTable) {
-                if (e.fmt == fmt && e.bpp == bpp && e.r == r && e.g == g && e.b == b && e.a == a)
-                    return true;
-            }
-            return false;
         }
     }
 
@@ -235,7 +223,7 @@ namespace Video {
         uint32_t g_nextFBDevID = 0;
     }
 
-    int FBDev_Register(Display* display) {
+    int FBDev_Register(Display* display, bool devMGRLocked) {
         if (display == nullptr || g_DeviceManager == nullptr)
             return -ENODEV;
         if ((display->GetInfo().cap & FOSV_DCAP_LINEAR_FB) == 0)
@@ -246,7 +234,7 @@ namespace Video {
             return -ENOMEM;
 
         DeviceManager::DeviceInfo* info = nullptr;
-        int rc = g_DeviceManager->AddDevice(dev, &info);
+        int rc = devMGRLocked ? g_DeviceManager->AddDeviceLocked(dev, &info) : g_DeviceManager->AddDevice(dev, &info);
         if (rc < 0) {
             delete dev;
             return rc;

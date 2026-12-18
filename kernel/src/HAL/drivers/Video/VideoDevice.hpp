@@ -22,11 +22,31 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <DataStructures/AVLTree.hpp>
 
+#include <frostyos/asm/video.h>
+
 #include <Graphics/Colour.hpp>
 
 #include "../Device.hpp"
 
+#define VIDEO_DEFAULT_REFRESH_RATE 60
+
 namespace Video {
+
+    static inline constexpr uint32_t PixelFormatFromFB(FrameBuffer* fb) {
+        switch (fb->pixform) {
+#define PIXFORM_CASE(a) case PixelFormat::a: return FOSV_PIXFORM_##a;
+            PIXFORM_CASE(RGB565)
+            PIXFORM_CASE(ARGB8888)
+            PIXFORM_CASE(XRGB8888)
+            PIXFORM_CASE(BGRA8888)
+            PIXFORM_CASE(BGRX8888)
+            PIXFORM_CASE(RGBA8888)
+            PIXFORM_CASE(RGBX8888)
+            PIXFORM_CASE(UNKNOWN)
+#undef PIXFORM_CASE
+        }
+        return FOSV_PIXFORM_UNKNOWN;
+    }
 
     class Display;
     class FBDisplay;
@@ -45,7 +65,7 @@ namespace Video {
         DeviceManager::DeviceInfo* GetInfo();
 
         // Assign the display an ID, and add it to the list and fs
-        int AddDisplay(Display* display);
+        int AddDisplay(Display* display, bool devMGRLocked = true);
         Display* GetDisplay(uint64_t id);
         int RemoveDisplay(uint64_t id);
 

@@ -49,7 +49,7 @@ namespace Video {
         std::atomic<uint32_t> m_openCount;
     };
 
-    int FBDev_Register(Display* display);
+    int FBDev_Register(Display* display, bool devMGRLocked);
 }
 
 #endif /* _HAL_VIDEO_FBDEVICE_HPP */

@@ -79,6 +79,7 @@ public:
     int InitDevices();
 
     int AddDevice(Device* dev, DeviceInfo** outInfo = nullptr);
+    int AddDeviceLocked(Device* dev, DeviceInfo** outInfo = nullptr);
     int AddSubDevice(DeviceInfo* parent, Device* dev, DeviceInfo** outInfo = nullptr);
 
     int CreateRootItem(const CreateParams& params);

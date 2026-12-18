@@ -56,8 +56,10 @@ namespace Video {
 
         virtual VMM::Protection GetDefaultProt();
 
-    private:
+    protected:
         FrameBuffer* m_framebuffer;
+
+    private:
         FBVideoDevice* m_device;
         VMM::MemoryObject* m_memObj;
         Mutex m_lock;

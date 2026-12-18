@@ -102,6 +102,29 @@ int DeviceManager::AddDevice(Device* dev, DeviceInfo** outInfo) {
     return 0;
 }
 
+int DeviceManager::AddDeviceLocked(Device* dev, DeviceInfo** outInfo) {
+    if (dev == nullptr)
+        return -EINVAL;
+
+    DeviceInfo* info = new DeviceInfo;
+    if (info == nullptr)
+        return -ENOMEM;
+
+    info->manager = this;
+    info->dev = dev;
+    info->type = DeviceType::Device;
+    info->parent = nullptr;
+
+    info->id = __atomic_fetch_add(&m_lastID, 1, __ATOMIC_RELAXED);
+    
+    m_devices.insert(info);
+
+    if (outInfo != nullptr)
+        *outInfo = info;
+
+    return 0;
+}
+
 int DeviceManager::AddSubDevice(DeviceInfo* parent, Device* dev, DeviceInfo** outInfo) {
     if (parent == nullptr || dev == nullptr)
         return -EINVAL;

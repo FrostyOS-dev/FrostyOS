@@ -36,18 +36,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define PCI_COMMAND_BUS_MASTER  (1 << 0x2)
 #define PCI_COMMAND_INT_DISABLE (1 << 0xA)
 
-struct PCIItem {
-    uint16_t segment;
-    uint8_t bus;
-    uint8_t device;
-    uint8_t function;
-    uint16_t deviceID;
-    uint16_t vendorID;
-    uint8_t classCode;
-    uint8_t subClass;
-    uint8_t progIF;
-    uint8_t revision;
-};
+#define PCI_HEADER0_BAR0 0x10
+#define PCI_HEADER0_BAR1 0x14
+#define PCI_HEADER0_BAR2 0x18
+#define PCI_HEADER0_BAR3 0x1C
+#define PCI_HEADER0_BAR4 0x20
+#define PCI_HEADER0_BAR5 0x24
 
 enum class PCIAccessMethod {
     MCFG,
@@ -61,6 +55,38 @@ extern bool (*PCI_Write8)(uint8_t data, uint16_t segment, uint8_t bus, uint8_t d
 extern bool (*PCI_Write16)(uint16_t data, uint16_t segment, uint8_t bus, uint8_t device, uint8_t function, uint32_t offset);
 extern bool (*PCI_Write32)(uint32_t data, uint16_t segment, uint8_t bus, uint8_t device, uint8_t function, uint32_t offset);
 extern PCIAccessMethod g_PCIAccessMethod;
+
+struct PCIItem {
+    uint16_t segment;
+    uint8_t bus;
+    uint8_t device;
+    uint8_t function;
+    uint16_t deviceID;
+    uint16_t vendorID;
+    uint8_t classCode;
+    uint8_t subClass;
+    uint8_t progIF;
+    uint8_t revision;
+
+    inline bool Read8(uint32_t offset, uint8_t* out) {
+        return PCI_Read8 == nullptr ? false : PCI_Read8(out, segment, bus, device, function, offset);
+    }
+    inline bool Write8(uint32_t offset, uint8_t data) {
+        return PCI_Write8 == nullptr ? false : PCI_Write8(data, segment, bus, device, function, offset);
+    }
+    inline bool Read16(uint32_t offset, uint16_t* out) {
+        return PCI_Read16 == nullptr ? false : PCI_Read16(out, segment, bus, device, function, offset);
+    }
+    inline bool Write16(uint32_t offset, uint16_t data) {
+        return PCI_Write16 == nullptr ? false : PCI_Write16(data, segment, bus, device, function, offset);
+    }
+    inline bool Read32(uint32_t offset, uint32_t* out) {
+        return PCI_Read32 == nullptr ? false : PCI_Read32(out, segment, bus, device, function, offset);
+    }
+    inline bool Write32(uint32_t offset, uint32_t data) {
+        return PCI_Write32 == nullptr ? false : PCI_Write32(data, segment, bus, device, function, offset);
+    }
+};
 
 // Walk the PCI busses, creating a list of devices. Does NOT initialise any devices.
 int PCI_Walk();

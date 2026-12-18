@@ -64,7 +64,7 @@ namespace Video {
     }
 
     // Add the display to the list, fs and assign it an ID
-    int VideoDevice::AddDisplay(Display* display) {
+    int VideoDevice::AddDisplay(Display* display, bool devMGRLocked) {
         if (m_info == nullptr || m_info->manager == nullptr)
             return -ENODEV;
 
@@ -74,7 +74,7 @@ namespace Video {
         m_nextDisplayID++;
         m_displays.unlock();
 
-        FBDev_Register(display);
+        FBDev_Register(display, devMGRLocked);
 
         char name[32];
         snprintf(name, 32, "display%lu", id);
@@ -197,7 +197,7 @@ namespace Video {
             return nullptr;
         }
 
-        rc = dev->AddDisplay(display);
+        rc = dev->AddDisplay(display, false);
         if (rc < 0) {
             // TODO: remove video device
             delete display;

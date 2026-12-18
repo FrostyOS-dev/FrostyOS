@@ -18,8 +18,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef _HAL_FBVIDEODEVICE_HPP
 #define _HAL_FBVIDEODEVICE_HPP
 
-#include <stdint.h>
-
 #include "FBPager.hpp"
 
 #include "../VideoDevice.hpp"

@@ -34,25 +34,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <SystemCalls/SystemCall.hpp>
 
-#define VIDEO_DEFAULT_REFRESH_RATE 60
-
 namespace Video {
-    uint32_t PixelFormatFromFB(FrameBuffer* fb) {
-        switch (fb->pixform) {
-#define PIXFORM_CASE(a) case PixelFormat::a: return FOSV_PIXFORM_##a;
-            PIXFORM_CASE(RGB565)
-            PIXFORM_CASE(ARGB8888)
-            PIXFORM_CASE(XRGB8888)
-            PIXFORM_CASE(BGRA8888)
-            PIXFORM_CASE(BGRX8888)
-            PIXFORM_CASE(RGBA8888)
-            PIXFORM_CASE(RGBX8888)
-            PIXFORM_CASE(UNKNOWN)
-#undef PIXFORM_CASE
-        }
-        return FOSV_PIXFORM_UNKNOWN;
-    }
-
     FBDisplay::FBDisplay(uint64_t id) : Display(id), m_framebuffer(nullptr), m_device(nullptr), m_memObj(nullptr) {
 
     }

@@ -144,6 +144,8 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Input/InputClient.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Input/InputDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Input/InputEvent.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/BochsGraphics/BGADisplay.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/BochsGraphics/BGAVideoDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBDev/FBDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBVideo/FBDisplay.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBVideo/FBPager.cpp
