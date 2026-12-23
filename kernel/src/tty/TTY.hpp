@@ -154,6 +154,8 @@ public:
 
     void ResetTerminalState();
 
+    void NotifySizeChanged();
+
     virtual const char* GetName() = 0;
 
 protected:

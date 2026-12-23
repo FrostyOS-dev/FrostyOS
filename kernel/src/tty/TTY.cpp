@@ -263,11 +263,8 @@ int TTY::Resize(const winsize_t& size) {
     if (rc < 0)
         return rc;
     GetSize(&after);
-    if (memcmp(&before, &after, sizeof(winsize_t)) != 0) {
-        int fg = GetForegroundPGID();
-        if (fg > 0)
-            Scheduler::SignalProcessGroup(fg, SIGWINCH);
-    }
+    if (memcmp(&before, &after, sizeof(winsize_t)) != 0)
+        NotifySizeChanged();
     return 0;
 }
 
@@ -492,6 +489,12 @@ void TTY::ResetTerminalState() {
     m_replyLen = 0;
     Unlock(TTYStream::OUT);
     SetApplicationCursorKeys(false);
+}
+
+void TTY::NotifySizeChanged() {
+    int64_t fg = GetForegroundPGID();
+    if (fg > 0)
+        Scheduler::SignalProcessGroup(fg, SIGWINCH);
 }
 
 void TTY::HWSendXChar(char c) {
