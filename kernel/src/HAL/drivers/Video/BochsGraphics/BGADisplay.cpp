@@ -16,6 +16,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "BGADisplay.hpp"
+#include "BGAVideoDevice.hpp"
 
 #include "../FBVideo/FBDisplay.hpp"
 
@@ -31,6 +32,13 @@ namespace Video {
 
     int BGADisplay::Init() {
         return FBDisplay::Init();
+    }
+
+    int BGADisplay::ProgramScanout(FrameBuffer& geometry, uint64_t offset, bool testOnly) {
+        BGAVideoDevice* device = static_cast<BGAVideoDevice*>(GetDevice());
+        if (device == nullptr)
+            return -ENODEV;
+        return device->ProgramMode(geometry, offset, testOnly);
     }
 
 }

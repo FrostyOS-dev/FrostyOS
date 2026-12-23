@@ -16,6 +16,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "FBConsole.hpp"
+#include "GraphicalTTY.hpp"
+#include "TTY.hpp"
 
 #include <errno.h>
 #include <stdint.h>
@@ -29,19 +31,19 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <HAL/drivers/Video/FBVideo/FBDisplay.hpp>
 #include <HAL/drivers/Video/FBVideo/FBVideoDevice.hpp>
 
-FBConsole::FBConsole() : m_display(nullptr), m_frameBuffer(nullptr), m_view(), m_bg(), m_fg(), m_cursorX(0), m_cursorY(0), m_numberOfRows(0), m_numberOfColumns(0), m_buffer(nullptr), m_wrapPending(false), m_scrollTop(0), m_scrollBottom(0), m_cursorVisible(true), m_cursorStyle(FBCursorStyle::Block), m_cursorDrawn(false), m_cursorDrawnRow(0), m_cursorDrawnCol(0) {
+FBConsole::FBConsole() : m_display(nullptr), m_frameBuffer(nullptr), m_view(), m_bg(), m_fg(), m_cursorX(0), m_cursorY(0), m_numberOfRows(0), m_numberOfColumns(0), m_buffer(nullptr), m_wrapPending(false), m_scrollTop(0), m_scrollBottom(0), m_cursorVisible(true), m_cursorStyle(FBCursorStyle::Block), m_cursorDrawn(false), m_cursorDrawnRow(0), m_cursorDrawnCol(0), m_ownsBuffer(false), m_suspendDepth(1), m_tty(nullptr) {
 
 }
 
-FBConsole::FBConsole(Video::FBDisplay* display, Colour bg, Colour fg) : m_display(display), m_frameBuffer(nullptr), m_view(), m_bg(bg), m_fg(fg), m_cursorX(0), m_cursorY(0), m_numberOfRows(0), m_numberOfColumns(0), m_buffer(nullptr), m_wrapPending(false), m_scrollTop(0), m_scrollBottom(0), m_cursorVisible(true), m_cursorStyle(FBCursorStyle::Block), m_cursorDrawn(false), m_cursorDrawnRow(0), m_cursorDrawnCol(0) {
-    if (m_display != nullptr) {
-        m_display->GetScanoutView(&m_view);
-        m_frameBuffer = &m_view.fb;
-    }
+FBConsole::FBConsole(Video::FBDisplay* display, Colour bg, Colour fg) : m_display(display), m_frameBuffer(nullptr), m_view(), m_bg(bg), m_fg(fg), m_cursorX(0), m_cursorY(0), m_numberOfRows(0), m_numberOfColumns(0), m_buffer(nullptr), m_wrapPending(false), m_scrollTop(0), m_scrollBottom(0), m_cursorVisible(true), m_cursorStyle(FBCursorStyle::Block), m_cursorDrawn(false), m_cursorDrawnRow(0), m_cursorDrawnCol(0), m_ownsBuffer(false), m_suspendDepth(1), m_tty(nullptr) {
+
 }
 
 FBConsole::~FBConsole() {
-
+    if (m_display != nullptr)
+        m_display->RemoveScanoutListener(this);
+    if (m_ownsBuffer)
+        delete[] m_buffer;
 }
 
 int FBConsole::Init() {
@@ -61,6 +63,7 @@ int FBConsole::Init() {
     m_cursorX = 0;
     m_cursorY = 0;
 
+    m_suspendDepth = 0;
     ClearScreen(m_bg);
     return 0;
 }
@@ -78,7 +81,9 @@ void FBConsole::ClearScreen() {
 }
 
 void FBConsole::ClearScreen(Colour colour) {
-    ClearFrameBuffer(m_frameBuffer, colour);
+    const bool draw = CanDraw();
+    if (draw)
+        ClearFrameBuffer(m_frameBuffer, colour);
     if (m_buffer == nullptr)
         return;
     for (size_t i = 0; i < m_numberOfRows * m_numberOfColumns; i++) {
@@ -90,11 +95,13 @@ void FBConsole::ClearScreen(Colour colour) {
         c.bgR = colour.GetR();
         c.bgG = colour.GetG();
         c.bgB = colour.GetB();
-        c.dirty = false; // pixels already match
+        c.dirty = !draw;
     }
 }
 
 void FBConsole::PlotPixel(uint64_t x, uint64_t y, Colour colour) {
+    if (!CanDraw())
+        return;
     WriteToFrameBuffer(m_frameBuffer, x, y, colour);
 }
 
@@ -362,7 +369,7 @@ void FBConsole::CopyFrom(FBConsole* other) {
 }
 
 void FBConsole::Flush() {
-    if (m_buffer == nullptr)
+    if (m_buffer == nullptr || !CanDraw())
         return;
 
     if (m_cursorDrawn) {
@@ -388,6 +395,8 @@ void FBConsole::Flush() {
 }
 
 void FBConsole::SetBuffer(FBConsoleCell* buf, size_t rows, size_t columns) {
+    if (m_ownsBuffer)
+        delete[] m_buffer;
     m_buffer = buf;
     m_numberOfRows = MIN(rows, m_numberOfRows);
     m_numberOfColumns = MIN(columns, m_numberOfColumns);
@@ -396,10 +405,13 @@ void FBConsole::SetBuffer(FBConsoleCell* buf, size_t rows, size_t columns) {
 }
 
 void FBConsole::CreateBuffer() {
+    if (m_ownsBuffer)
+        delete[] m_buffer;
     m_numberOfRows = m_frameBuffer->height / CHAR_HEIGHT;
     m_numberOfColumns = m_frameBuffer->width / CHAR_WIDTH;
 
     m_buffer = new FBConsoleCell[m_numberOfRows * m_numberOfColumns];
+    m_ownsBuffer = m_buffer != nullptr;
     BlankCells(0, m_numberOfRows * m_numberOfColumns);
     ResetScrollRegion();
 }
@@ -466,6 +478,106 @@ bool FBConsole::IsWrapPending() const {
     return m_wrapPending;
 }
 
+void FBConsole::SetTTY(TTY* tty) {
+    __atomic_store_n(&m_tty, tty, __ATOMIC_RELEASE);
+}
+
+Video::FBDisplay* FBConsole::GetDisplay() const {
+    return m_display;
+}
+
+void FBConsole::Suspend() {
+    TTY* tty = LockOwner();
+    m_suspendDepth++;
+    UnlockOwner(tty);
+}
+
+int FBConsole::Resume(const Video::ScanoutView& view) {
+    const bool usable = view.fb.baseAddr != nullptr;
+    const uint64_t rows = usable ? view.fb.height / CHAR_HEIGHT : 0;
+    const uint64_t cols = usable ? view.fb.width / CHAR_WIDTH : 0;
+
+    FBConsoleCell* fresh = (rows > 0 && cols > 0) ? new FBConsoleCell[rows * cols] : nullptr;
+    FBConsoleCell* toFree = nullptr;
+
+    TTY* tty = LockOwner();
+
+    if (m_suspendDepth > 0)
+        m_suspendDepth--;
+
+    if (!usable) {
+        UnlockOwner(tty);
+        return -ENODEV;
+    }
+
+    const uint64_t oldRows = m_numberOfRows;
+    const uint64_t oldCols = m_numberOfColumns;
+
+    m_view = view;
+    m_frameBuffer = &m_view.fb;
+
+    if (rows == 0 || cols == 0) {
+        m_numberOfRows = 0;
+        m_numberOfColumns = 0;
+        m_cursorX = 0;
+        m_cursorY = 0;
+        m_wrapPending = false;
+        m_cursorDrawn = false;
+        ResetScrollRegion();
+        toFree = fresh;
+    } else if (m_buffer != nullptr && rows == oldRows && cols == oldCols) {
+        for (uint64_t i = 0; i < rows * cols; i++)
+            m_buffer[i].dirty = true;
+        m_cursorDrawn = false;
+        toFree = fresh;
+    } else if (fresh != nullptr) {
+        FBConsoleCell* old = m_buffer;
+        const bool ownedOld = m_ownsBuffer;
+        Reflow(fresh, rows, cols);
+        m_ownsBuffer = true;
+        if (ownedOld)
+            toFree = old;
+    } else if (m_buffer != nullptr)
+        Reflow(m_buffer, MIN(rows, oldRows), MIN(cols, oldCols));
+
+    const bool resized = m_numberOfRows != oldRows || m_numberOfColumns != oldCols;
+
+    if (CanDraw()) {
+        ClearMargins();
+        Flush();
+    }
+
+    UnlockOwner(tty);
+
+    delete[] toFree;
+    if (tty != nullptr && resized)
+        tty->NotifySizeChanged();
+    return ESUCCESS;
+}
+
+bool FBConsole::IsAttached() const {
+    return m_frameBuffer != nullptr && m_frameBuffer->baseAddr != nullptr;
+}
+
+void FBConsole::PanicTakeover() {
+    m_suspendDepth = 0;
+    if (m_buffer == nullptr || !CanDraw())
+        return;
+    for (uint64_t i = 0; i < m_numberOfRows * m_numberOfColumns; i++)
+        m_buffer[i].dirty = true;
+    m_cursorDrawn = false;
+    ClearMargins();
+    Flush();
+}
+
+void FBConsole::ScanoutSuspend(Video::FBDisplay*) {
+    Suspend();
+}
+
+void FBConsole::ScanoutResume(Video::FBDisplay*, const Video::ScanoutView& view) {
+    Resume(view);
+}
+
 void FBConsole::SetCell(size_t i, char c) {
     if (m_buffer == nullptr || i >= m_numberOfRows * m_numberOfColumns)
         return;
@@ -484,6 +596,75 @@ void FBConsole::SetCell(size_t i, char c) {
 void FBConsole::BlankCells(size_t start, size_t count) {
     for (size_t i = 0; i < count; i++)
         SetCell(start + i, ' ');
+}
+
+void FBConsole::MakeBlank(FBConsoleCell& cell) const {
+    cell.ch = ' ';
+    cell.fgR = m_fg.GetR();
+    cell.fgG = m_fg.GetG();
+    cell.fgB = m_fg.GetB();
+    cell.bgR = m_bg.GetR();
+    cell.bgG = m_bg.GetG();
+    cell.bgB = m_bg.GetB();
+    cell.dirty = true;
+}
+
+void FBConsole::Reflow(FBConsoleCell* dst, uint64_t dstRows, uint64_t dstCols) {
+    const uint64_t srcRows = m_numberOfRows;
+    const uint64_t srcCols = m_numberOfColumns;
+    const uint64_t curRow = CursorRow();
+    const uint64_t curCol = CursorCol();
+
+    const uint64_t skip = curRow >= dstRows ? curRow - dstRows + 1 : 0;
+    const uint64_t copyRows = (m_buffer != nullptr && srcRows > skip) ? MIN(dstRows, srcRows - skip) : 0;
+    const uint64_t copyCols = MIN(dstCols, srcCols);
+
+    for (uint64_t r = 0; r < copyRows; r++) {
+        FBConsoleCell* d = dst + r * dstCols;
+        const FBConsoleCell* s = m_buffer + (r + skip) * srcCols;
+        memmove(d, s, copyCols * sizeof(FBConsoleCell));
+        for (uint64_t c = 0; c < copyCols; c++)
+            d[c].dirty = true;
+        for (uint64_t c = copyCols; c < dstCols; c++)
+            MakeBlank(d[c]);
+    }
+    for (uint64_t i = copyRows * dstCols; i < dstRows * dstCols; i++)
+        MakeBlank(dst[i]);
+
+    m_buffer = dst;
+    m_numberOfRows = dstRows;
+    m_numberOfColumns = dstCols;
+
+    m_cursorY = MIN(curRow - skip, dstRows - 1) * CHAR_HEIGHT;
+    m_cursorX = MIN(curCol, dstCols - 1) * CHAR_WIDTH;
+    m_wrapPending = false;
+    m_cursorDrawn = false;
+    ResetScrollRegion();
+}
+
+bool FBConsole::CanDraw() const {
+    return m_suspendDepth == 0 && m_frameBuffer != nullptr && m_frameBuffer->baseAddr != nullptr;
+}
+
+void FBConsole::ClearMargins() {
+    const uint64_t w = m_frameBuffer->width;
+    const uint64_t h = m_frameBuffer->height;
+    const uint64_t gridW = MIN(m_numberOfColumns * CHAR_WIDTH, w);
+    const uint64_t gridH = MIN(m_numberOfRows * CHAR_HEIGHT, h);
+    DrawFilledRectangle(gridW, 0, w - gridW, h, m_bg); // right strip
+    DrawFilledRectangle(0, gridH, gridW, h - gridH, m_bg); // bottom strip
+}
+
+TTY* FBConsole::LockOwner() {
+    TTY* tty = __atomic_load_n(&m_tty, __ATOMIC_ACQUIRE);
+    if (tty != nullptr)
+        tty->Lock(TTYStream::OUT);
+    return tty;
+}
+
+void FBConsole::UnlockOwner(TTY* tty) {
+    if (tty != nullptr)
+        tty->Unlock(TTYStream::OUT);
 }
 
 void FBConsole::ScrollRows(uint64_t top, uint64_t bottom, uint64_t n, bool up) {
@@ -589,7 +770,7 @@ int FBConsole_EarlyInit(FrameBuffer* fb) {
     return 0;
 }
 
-int FBConsole_FullInit(Video::FBDisplay* display, FBConsole** consoleOut) {
+int FBConsole_FullInit(Video::FBDisplay* display) {
     if (display == nullptr)
         return -EINVAL;
 
@@ -599,14 +780,39 @@ int FBConsole_FullInit(Video::FBDisplay* display, FBConsole** consoleOut) {
         return -ENODEV;
 
     FBConsole* console = new FBConsole(display, g_KBackgroundColour, g_KForegroundColour);
-    console->CreateBuffer();
-    console->CopyFrom(g_KFBConsole);
+    if (console == nullptr)
+        return -ENOMEM;
 
+    int rc = display->AddScanoutListener(console);
+    if (rc < 0) {
+        delete console;
+        return rc;
+    }
+
+    if (!console->IsAttached()) {
+        delete console;
+        return -ENODEV;
+    }
+
+    GraphicalTTY* tty = (g_KTTY != nullptr && g_KTTY->GetType() == TTYType::Graphical) ? static_cast<GraphicalTTY*>(g_KTTY) : nullptr;
+    if (tty == nullptr) {
+        g_KFBConsole = console;
+        return 0;
+    }
+
+    console->SetTTY(tty);
+
+    tty->Lock(TTYStream::OUT);
+    FBConsole* old = tty->GetConsole();
+    if (old != nullptr)
+        console->CopyFrom(old);
+    console->Flush();
+    tty->SetConsoleLocked(console);
     g_KFBConsole = console;
+    tty->Unlock(TTYStream::OUT);
 
-    if (consoleOut != nullptr)
-        *consoleOut = g_KFBConsole;
-
+    if (old != nullptr && old != console)
+        old->SetTTY(nullptr);
     return 0;
 }
 

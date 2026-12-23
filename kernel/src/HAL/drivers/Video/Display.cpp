@@ -91,4 +91,8 @@ namespace Video {
             return nullptr;
         return &m_modes[i];
     }
+
+    FBDisplay* Display::AsFBDisplay() {
+        return nullptr;
+    }
 }

@@ -18,7 +18,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef _HAL_VIDEO_FBDEVICE_HPP
 #define _HAL_VIDEO_FBDEVICE_HPP
 
-#include <atomic>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -26,6 +25,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace Video {
     class Display;
+    class FBDisplay;
 
     class FBDevice : public Device {
     public:
@@ -45,8 +45,8 @@ namespace Video {
     private:
         DeviceManager::DeviceInfo* m_info;
         Display* m_display;
+        FBDisplay* m_fb;
         uint32_t m_index;
-        std::atomic<uint32_t> m_openCount;
     };
 
     int FBDev_Register(Display* display, bool devMGRLocked);

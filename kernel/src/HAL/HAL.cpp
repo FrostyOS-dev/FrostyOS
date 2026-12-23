@@ -72,7 +72,7 @@ void HAL_Stage2() {
     }
 }
 
-void HAL_InitialiseDevices(FBConsole** newConsole) {
+void HAL_InitialiseDevices() {
     g_NullDevice = new NullDevice;
     if (g_NullDevice == nullptr || 0 != g_DeviceManager->AddDevice(g_NullDevice)) {
         PANIC("Null device creation failed!");
@@ -103,7 +103,7 @@ void HAL_InitialiseDevices(FBConsole** newConsole) {
 
     Input::g_EventManager->FullInit();
 
-    Video::Video_FullInit(newConsole);
+    Video::Video_FullInit();
 
     Input::InitTTYEvents();
 }

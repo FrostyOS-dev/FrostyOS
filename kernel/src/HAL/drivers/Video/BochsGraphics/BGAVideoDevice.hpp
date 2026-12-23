@@ -23,10 +23,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "../../DeviceManager.hpp"
 #include "../../PCIDevice.hpp"
 
+#include <Graphics/Framebuffer.hpp>
+
+#include <Memory/PhysMap.hpp>
+
 namespace Video {
     
     class BGAVideoDevice final : public FBVideoDevice, public PCIDevice {
-        public:
+    public:
         BGAVideoDevice(PCIItem* item);
         ~BGAVideoDevice() override;
         
@@ -41,19 +45,34 @@ namespace Video {
         int Munmap() override { return -ENOTSUP; };
         int Ioctl(size_t op, void* arg, int* result, Process* proc, const Credential& cred) override { return ENOTSUP; };
 
+        int ProgramMode(FrameBuffer& geometry, uint64_t offset, bool testonly);
+
     protected:
         uint16_t m_maxWidth = 0, m_maxHeight = 0;
         uint8_t m_maxBPP = 0;
-        uint32_t m_maxVRAM = 0;
+        uint64_t m_vramPhys = 0;
+        uint64_t m_vramSize = 0;
 
     private:
         enum class BGAReg : uint16_t;
+
+        struct DispiState {
+            uint16_t enable, xres, yres, bpp, virtWidth, virtHeight, xOffset, yOffset;
+        };
 
         uint16_t ReadRegister(BGAReg reg);
         void WriteRegister(BGAReg reg, uint16_t value);
 
         void GetMode(uint16_t& w, uint16_t& h, uint8_t& bpp);
-        bool SetMode(uint16_t w, uint16_t h, uint8_t bpp);
+        int ComputeMode(uint16_t w, uint16_t h, uint8_t bpp, uint64_t offset, DispiState& target, uint64_t& pitch) const;
+        int SetMode(uint16_t w, uint16_t h, uint8_t bpp, uint64_t offset, uint64_t* pitchOut);
+
+        void SaveState(DispiState& state);
+        void WriteState(const DispiState& state);
+        bool StateMatches(const DispiState& state);
+
+        VMM::PhysMapping m_mmioMap;
+        volatile uint8_t* m_mmio = nullptr;
     };
 }
 

@@ -27,6 +27,9 @@ namespace Video {
         ~BGADisplay() override;
 
         int Init() override;
+
+    protected:
+        int ProgramScanout(FrameBuffer& geometry, uint64_t offset, bool testOnly) override;
     };
 }
 

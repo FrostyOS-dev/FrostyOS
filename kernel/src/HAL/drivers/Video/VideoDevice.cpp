@@ -216,7 +216,7 @@ namespace Video {
     }
 
     // Setup the new FB console. Creates a generic FB device using the boot framebuffer if no devices exist.
-    int Video_FullInit(FBConsole** newConsole) {
+    int Video_FullInit() {
         FBDisplay* display = nullptr;
         g_videoDevices.lock();
         if (!g_videoDevices.isEmpty()) {
@@ -240,7 +240,7 @@ namespace Video {
                 return -ENODEV;
         }
 
-        return FBConsole_FullInit(display, newConsole);
+        return FBConsole_FullInit(display);
     }
     
 }

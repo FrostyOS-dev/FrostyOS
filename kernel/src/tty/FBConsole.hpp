@@ -38,7 +38,9 @@ enum class FBCursorStyle : uint8_t {
     Bar
 };
 
-class FBConsole {
+class TTY;
+
+class FBConsole final : public Video::ScanoutListener {
 public:
     FBConsole();
     FBConsole(Video::FBDisplay* display, Colour bg, Colour fg);
@@ -107,9 +109,28 @@ public:
 
     bool IsWrapPending() const;
 
+    void SetTTY(TTY* tty);
+    Video::FBDisplay* GetDisplay() const;
+
+    void Suspend();
+    int Resume(const Video::ScanoutView& view);
+    bool IsAttached() const;
+
+    void PanicTakeover();
+
+    void ScanoutSuspend(Video::FBDisplay* display) override;
+    void ScanoutResume(Video::FBDisplay* display, const Video::ScanoutView& view) override;
+
 private:
     void SetCell(size_t index, char c);
     void BlankCells(size_t start, size_t count);
+    void MakeBlank(FBConsoleCell& cell) const;
+    void Reflow(FBConsoleCell* dst, uint64_t dstRows, uint64_t dstCols);
+
+    bool CanDraw() const;
+    void ClearMargins();
+    TTY* LockOwner();
+    void UnlockOwner(TTY* tty);
 
     void ScrollRows(uint64_t top, uint64_t bottom, uint64_t n, bool up);
     void ResetScrollRegion();
@@ -139,12 +160,16 @@ private:
     bool m_cursorDrawn;
     uint64_t m_cursorDrawnRow;
     uint64_t m_cursorDrawnCol;
+
+    bool m_ownsBuffer;
+    uint32_t m_suspendDepth;
+    TTY* m_tty;
 };
 
 extern FBConsole* g_KFBConsole;
 
 int FBConsole_EarlyInit(FrameBuffer* fb);
-int FBConsole_FullInit(Video::FBDisplay* display, FBConsole** consoleOut = nullptr);
+int FBConsole_FullInit(Video::FBDisplay* display);
 Video::FBDisplay* FBConsole_GetEarlyDisplay();
 
 #endif /* _TTY_FBCONSOLE_HPP */

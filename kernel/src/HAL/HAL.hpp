@@ -36,11 +36,9 @@ typedef x86_64_ExtraContext CPU_ExtraContext;
 typedef uint32_t (*GSIHandler_t)(void* ctx); // return 1 for handled, 0 for not
 #endif
 
-class FBConsole;
-
 void HAL_EarlyInit(uint64_t HHDMOffset, MemoryMapEntry** memoryMap, uint64_t memoryMapEntryCount, PagingMode pagingMode, uint64_t kernelVirtual, uint64_t kernelPhysical, void* RSDP);
 void HAL_Stage2();
-void HAL_InitialiseDevices(FBConsole** newConsole);
+void HAL_InitialiseDevices();
 
 void* HAL_RegisterIntHandler(uint32_t GSI, GSIHandler_t handler, void* ctx, bool unmask = true);
 void* HAL_RegisterLegacyIntHandler(uint8_t irq, GSIHandler_t handler, void* ctx, bool unmask = true);

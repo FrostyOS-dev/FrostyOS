@@ -16,6 +16,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "FBConsole.hpp"
+#include "tty/TTY.hpp"
 #include "GraphicalTTY.hpp"
 
 #include <debug.h>
@@ -110,6 +111,9 @@ GraphicalTTY::GraphicalTTY(FBConsole* console) : TTY(TTYType::Graphical), m_save
 
     m_id = __atomic_fetch_add(&g_nextGraphicalTTYID, 1, __ATOMIC_RELAXED);
     snprintf(m_name, sizeof(m_name), "tty%lu", m_id);
+
+    if (console != nullptr)
+        console->SetTTY(this);
 }
 
 GraphicalTTY::~GraphicalTTY() {
@@ -117,6 +121,17 @@ GraphicalTTY::~GraphicalTTY() {
 }
 
 void GraphicalTTY::SetConsole(FBConsole* console) {
+    if (console != nullptr)
+        console->SetTTY(this);
+    Lock(TTYStream::OUT);
+    FBConsole* old = m_console;
+    m_console = console;
+    Unlock(TTYStream::OUT);
+    if (old != nullptr && old != console)
+        old->SetTTY(nullptr);
+}
+
+void GraphicalTTY::SetConsoleLocked(FBConsole* console) {
     m_console = console;
 }
 
@@ -159,24 +174,29 @@ uint64_t GraphicalTTY::GetColumn() {
 }
 
 int GraphicalTTY::GetSize(winsize_t* size) {
-    if (m_console == nullptr)
+    Lock(TTYStream::OUT);
+    if (m_console == nullptr) {
+        Unlock(TTYStream::OUT);
         return -ENODEV;
+    }
     size->ws_col = m_console->GetNumberOfColumns();
     size->ws_row = m_console->GetNumberOfRows();
     size->ws_xpixel = m_console->GetWidth();
     size->ws_ypixel = m_console->GetHeight();
+    Unlock(TTYStream::OUT);
     return ESUCCESS;
 }
 
 int GraphicalTTY::SetSize(const winsize_t* size) {
+    Lock(TTYStream::OUT);
+    int rc = ESUCCESS;
     if (m_console == nullptr)
-        return -ENODEV;
-    // Say it was successful if the requested dimensions are <= to the current, but don't actually set them.
-    if (size->ws_col > m_console->GetNumberOfColumns() || size->ws_row > m_console->GetNumberOfRows())
-        return -EINVAL;
-    if (size->ws_xpixel > m_console->GetWidth() || size->ws_ypixel > m_console->GetHeight())
-        return -EINVAL;
-    return ESUCCESS;
+        rc = -ENODEV;
+    else if (size->ws_col > m_console->GetNumberOfColumns() || size->ws_row > m_console->GetNumberOfRows()
+             || size->ws_xpixel > m_console->GetWidth() || size->ws_ypixel > m_console->GetHeight())
+        rc = -EINVAL;
+    Unlock(TTYStream::OUT);
+    return rc;
 }
 
 void GraphicalTTY::ResetOutputState() {

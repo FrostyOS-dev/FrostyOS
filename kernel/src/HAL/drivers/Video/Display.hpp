@@ -33,6 +33,7 @@ class Process;
 
 namespace Video {
     class DisplayVNode;
+    class FBDisplay;
 
     class Display {
     public:
@@ -57,6 +58,8 @@ namespace Video {
 
         const FOSV_DisplayInfo& GetInfo() const;
         const FOSV_VideoMode* GetMode(uint32_t i) const;
+
+        virtual FBDisplay* AsFBDisplay();
 
     protected:
         FOSV_DisplayInfo m_info;

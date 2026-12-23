@@ -36,7 +36,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <SystemCalls/SystemCall.hpp>
 
 namespace Video {
-    FBDisplay::FBDisplay(uint64_t id) : Display(id), m_view(), m_configured(false), m_kernelMapping(nullptr), m_device(nullptr), m_memObj(nullptr) {
+    FBDisplay::FBDisplay(uint64_t id) : Display(id), m_view(), m_configured(false), m_bootGeometry(), m_bootOffset(0), m_kernelMapping(nullptr), m_device(nullptr), m_memObj(nullptr), m_listeners(), m_listenerCount(0), m_userClaims(0) {
 
     }
 
@@ -48,13 +48,7 @@ namespace Video {
         m_info.cap = FOSV_DCAP_LINEAR_FB;
         m_info.modeCount = 1;
         if (m_configured) {
-            const FrameBuffer& fb = m_view.fb;
-            m_info.currentMode.width = fb.width;
-            m_info.currentMode.height = fb.height;
-            m_info.currentMode.pitch = fb.pitch;
-            m_info.currentMode.refreshRate = VIDEO_DEFAULT_REFRESH_RATE;
-            m_info.currentMode.pixelClock = VIDEO_DEFAULT_REFRESH_RATE * fb.width * fb.height;
-            m_info.currentMode.pixelFormat = PixelFormatFromFB(&m_view.fb);
+            UpdateModeInfo();
             memcpy(&m_info.nativeMode, &m_info.currentMode, sizeof(FOSV_VideoMode));
             m_modes = &m_info.currentMode;
         }
@@ -99,22 +93,30 @@ namespace Video {
 
     int FBDisplay::Ioctl(size_t op, void* arg, int* result, Process* proc) {
         switch (op) {
-        case FOSV_GET_DISPLAY_INFO:
-            if (!UserWrite(arg, &m_info, sizeof(FOSV_DisplayInfo), proc))
+        case FOSV_GET_DISPLAY_INFO: {
+            FOSV_DisplayInfo info;
+            m_lock.Lock();
+            info = m_info;
+            m_lock.Unlock();
+            if (!UserWrite(arg, &info, sizeof(FOSV_DisplayInfo), proc))
                 return EFAULT;
             return ESUCCESS;
+        }
         case FOSV_GET_DISPLAY_MODE: {
             FOSV_GetDisplayModeArg kArg;
             if (!UserRead(arg, &kArg, sizeof(FOSV_GetDisplayModeArg), proc))
                 return EFAULT;
-            if (kArg.mode >= m_info.modeCount)
-                return EINVAL;
 
+            m_lock.Lock();
+            if (kArg.mode >= m_info.modeCount) {
+                m_lock.Unlock();
+                return EINVAL;
+            }
             memcpy(&kArg.info, &m_modes[kArg.mode], sizeof(FOSV_VideoMode));
+            m_lock.Unlock();
 
             if (!UserWrite(arg, &kArg, sizeof(FOSV_GetDisplayModeArg), proc))
                 return EFAULT;
-
             return ESUCCESS;
         }
         case FOSV_SET_DISPLAY_MODE:
@@ -144,6 +146,8 @@ namespace Video {
         m_view.physBase = physBase;
         m_view.aperatureSize = ALIGN_UP(aperatureSize, PAGE_SIZE);
         m_view.offset = offset;
+        m_bootGeometry = geometry;
+        m_bootOffset = offset;
         m_configured = true;
         return ESUCCESS;
     }
@@ -219,7 +223,9 @@ namespace Video {
     }
 
     void FBDisplay::GetScanoutView(ScanoutView* out) const {
+        m_lock.Lock();
         *out = m_view;
+        m_lock.Unlock();
     }
 
     uint64_t FBDisplay::GetAperaturePhys() const {
@@ -234,6 +240,124 @@ namespace Video {
         return m_configured ? &m_view.fb : nullptr;
     }
 
+    int FBDisplay::AddScanoutListener(ScanoutListener* listener) {
+        if (listener == nullptr)
+            return -EINVAL;
+
+        m_lock.Lock();
+        for (size_t i = 0; i < m_listenerCount; i++) {
+            if (m_listeners[i] == listener) {
+                m_lock.Unlock();
+                return -EEXIST;
+            }
+        }
+        if (m_listenerCount >= MaxScanoutListeners) {
+            m_lock.Unlock();
+            return -ENOSPC;
+        }
+        m_listeners[m_listenerCount++] = listener;
+
+        if (m_configured) {
+            if (m_userClaims > 0)
+                listener->ScanoutSuspend(this);
+            listener->ScanoutResume(this, m_view);
+        }
+
+        m_lock.Unlock();
+        return ESUCCESS;
+    }
+
+    int FBDisplay::RemoveScanoutListener(ScanoutListener* listener) {
+        m_lock.Lock();
+        for (size_t i = 0; i < m_listenerCount; i++) {
+            if (m_listeners[i] == listener) {
+                m_listeners[i] = m_listeners[--m_listenerCount];
+                m_listeners[m_listenerCount] = nullptr;
+                m_lock.Unlock();
+                return ESUCCESS;
+            }
+        }
+        m_lock.Unlock();
+        return -ENOENT;
+    }
+
+    int FBDisplay::SetScanout(const FrameBuffer& geometry, uint64_t offset, bool testOnly, FrameBuffer* result) {
+        if (geometry.width == 0 || geometry.height == 0)
+            return -EINVAL;
+
+        m_lock.Lock();
+        if (!m_configured || m_view.fb.baseAddr == nullptr) {
+            m_lock.Unlock();
+            return -ENODEV;
+        }
+
+        FrameBuffer next = geometry;
+        next.pitch = 0;
+        int rc = ProgramScanout(next, offset, true);
+        if (rc >= 0 && !FitsAperature(next, offset))
+            rc = -EINVAL;
+        if (rc < 0 || testOnly) {
+            m_lock.Unlock();
+            if (rc >= 0 && result != nullptr)
+                *result = next;
+            return rc;
+        }
+
+        uint8_t* aperatureVirt = static_cast<uint8_t*>(m_view.fb.baseAddr) - m_view.offset;
+
+        for (size_t i = 0; i < m_listenerCount; i++)
+            m_listeners[i]->ScanoutSuspend(this);
+
+        next = geometry;
+        next.pitch = 0;
+        rc = ProgramScanout(next, offset, false);
+        if (rc >= 0 && !FitsAperature(next, offset))
+            rc = -EIO;
+
+        if (rc >= 0) {
+            next.baseAddr = aperatureVirt + offset;
+            m_view.fb = next;
+            m_view.offset = offset;
+            UpdateModeInfo();
+        }
+
+        for (size_t i = 0; i < m_listenerCount; i++)
+            m_listeners[i]->ScanoutResume(this, m_view);
+
+        if (rc >= 0 && result != nullptr)
+            *result = m_view.fb;
+        m_lock.Unlock();
+        return rc;
+    }
+
+    int FBDisplay::ClaimScanout() {
+        m_lock.Lock();
+        if (m_userClaims++ == 0) {
+            for (size_t i = 0; i < m_listenerCount; i++)
+                m_listeners[i]->ScanoutSuspend(this);
+        }
+        m_lock.Unlock();
+        return ESUCCESS;
+    }
+
+    void FBDisplay::ReleaseScanout() {
+        m_lock.Lock();
+        if (m_userClaims > 0 && --m_userClaims == 0) {
+            for (size_t i = 0; i < m_listenerCount; i++)
+                m_listeners[i]->ScanoutResume(this, m_view);
+        }
+        m_lock.Unlock();
+    }
+
+    void FBDisplay::GetModeSnapshot(FOSV_VideoMode* mode, ScanoutView* view) const {
+        m_lock.Lock();
+        if (mode != nullptr)
+            *mode = m_info.currentMode;
+        if (view != nullptr)
+            *view = m_view;
+        m_lock.Unlock();
+    }
+
     void FBDisplay::SetDevice(FBVideoDevice* device) {
         m_device = device;
     }
@@ -246,4 +370,29 @@ namespace Video {
         return VMM::Protection::READ_WRITE;
     }
 
+    int FBDisplay::ProgramScanout(FrameBuffer& geometry, uint64_t offset, bool testOnly) {
+        (void)testOnly;
+        if (geometry.pixform != m_bootGeometry.pixform || offset != m_bootOffset || geometry.width > m_bootGeometry.width || geometry.height > m_bootGeometry.height)
+            return -ENOTSUP;
+        geometry.pitch = m_bootGeometry.pitch;
+        return ESUCCESS;
+    }
+
+    void FBDisplay::UpdateModeInfo() {
+        const FrameBuffer& fb = m_view.fb;
+        m_info.currentMode.width = fb.width;
+        m_info.currentMode.height = fb.height;
+        m_info.currentMode.pitch = fb.pitch;
+        m_info.currentMode.refreshRate = VIDEO_DEFAULT_REFRESH_RATE;
+        m_info.currentMode.pixelClock = VIDEO_DEFAULT_REFRESH_RATE * fb.width * fb.height;
+        m_info.currentMode.pixelFormat = PixelFormatFromFB(&m_view.fb);
+    }
+
+    bool FBDisplay::FitsAperature(const FrameBuffer& geometry, uint64_t offset) const {
+        if (geometry.width == 0 || geometry.height == 0 || geometry.pitch == 0)
+            return false;
+        if (offset > m_view.aperatureSize)
+            return false;
+        return geometry.pitch <= (m_view.aperatureSize - offset) / geometry.height; // pitch * height <= aperatureSize - offset
+    }
 }

@@ -48,6 +48,23 @@ namespace Video {
         return FOSV_PIXFORM_UNKNOWN;
     }
 
+    static inline constexpr PixelFormat PixelFormatFromFOSV(uint32_t format) {
+        switch (format) {
+#define FOSV_CASE(a) case FOSV_PIXFORM_##a: return PixelFormat::a;
+            FOSV_CASE(RGB565)
+            FOSV_CASE(ARGB8888)
+            FOSV_CASE(XRGB8888)
+            FOSV_CASE(BGRA8888)
+            FOSV_CASE(BGRX8888)
+            FOSV_CASE(RGBA8888)
+            FOSV_CASE(RGBX8888)
+            FOSV_CASE(UNKNOWN)
+#undef FOSV_CASE
+        default:
+            return PixelFormat::UNKNOWN;
+        }
+    }
+
     class Display;
     class FBDisplay;
 
@@ -84,7 +101,7 @@ namespace Video {
     int RegisterVideoDevice(VideoDevice* device);
 
     // Setup the new FB console. Creates a generic FB device using the boot framebuffer if no devices exist.
-    int Video_FullInit(FBConsole** newConsole);
+    int Video_FullInit();
 
 }
 

@@ -159,10 +159,7 @@ void Kernel_Stage2(void* data) {
 
     g_DeviceManager->SetCred(KCred);
 
-    FBConsole* console = nullptr;
-    HAL_InitialiseDevices(&console);
-    if (console != nullptr)
-        KTTY.SetConsole(console);
+    HAL_InitialiseDevices();
 
     char const* argv[] = {"init", nullptr};
     char const* env[] = {nullptr};

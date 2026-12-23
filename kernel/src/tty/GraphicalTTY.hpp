@@ -32,6 +32,7 @@ public:
     ~GraphicalTTY() override;
     
     void SetConsole(FBConsole* console);
+    void SetConsoleLocked(FBConsole* console);
     FBConsole* GetConsole();
 
     const char* GetName() override;

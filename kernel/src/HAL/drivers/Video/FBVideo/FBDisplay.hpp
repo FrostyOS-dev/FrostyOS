@@ -31,6 +31,7 @@ namespace Video {
     class DisplayVNode;
 
     class FBVideoDevice;
+    class FBDisplay;
 
     struct ScanoutView {
         FrameBuffer fb;
@@ -39,8 +40,19 @@ namespace Video {
         uint64_t offset;
     };
 
+    class ScanoutListener {
+    public:
+        virtual ~ScanoutListener() = default;
+
+        virtual void ScanoutSuspend(FBDisplay* display) = 0;
+
+        virtual void ScanoutResume(FBDisplay* display, const ScanoutView& view) = 0;
+    };
+
     class FBDisplay : public Display {
     public:
+        static constexpr size_t MaxScanoutListeners = 4;
+
         FBDisplay(uint64_t id);
         virtual ~FBDisplay();
 
@@ -53,6 +65,8 @@ namespace Video {
         virtual int Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj) override;
         virtual int Munmap() override;
         virtual int Ioctl(size_t op, void* arg, int* result, Process* proc) override;
+
+        FBDisplay* AsFBDisplay() override { return this; }
 
         int Configure(const FrameBuffer& geometry, uint64_t physBase, uint64_t aperatureSize, uint64_t offset = 0);
 
@@ -67,20 +81,41 @@ namespace Video {
 
         FrameBuffer* GetFrameBuffer();
 
+        int AddScanoutListener(ScanoutListener* listener);
+        int RemoveScanoutListener(ScanoutListener* listener);
+
+        int SetScanout(const FrameBuffer& geometry, uint64_t offset, bool testOnly = false, FrameBuffer* result = nullptr);
+
+        int ClaimScanout();
+        void ReleaseScanout();
+
+        void GetModeSnapshot(FOSV_VideoMode* mode, ScanoutView* view) const;
+
         void SetDevice(FBVideoDevice* device);
         FBVideoDevice* GetDevice();
 
         virtual VMM::Protection GetDefaultProt();
 
     protected:
+        virtual int ProgramScanout(FrameBuffer& geometry, uint64_t offset, bool testOnly);
+
+        void UpdateModeInfo();
+
         ScanoutView m_view;
         bool m_configured;
 
     private:
+        bool FitsAperature(const FrameBuffer& geometry, uint64_t offset) const;
+
+        FrameBuffer m_bootGeometry;
+        uint64_t m_bootOffset;
         void* m_kernelMapping;
         FBVideoDevice* m_device;
         VMM::MemoryObject* m_memObj;
-        Mutex m_lock;
+        ScanoutListener* m_listeners[MaxScanoutListeners];
+        size_t m_listenerCount;
+        uint32_t m_userClaims;
+        mutable Mutex m_lock;
     };
 }
 
