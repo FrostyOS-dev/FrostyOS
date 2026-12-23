@@ -167,6 +167,7 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/PageIndex.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/Pager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/PagingUtil.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/PhysMap.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/PMM.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/VMCounters.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/VMM.cpp
