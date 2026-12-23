@@ -55,9 +55,9 @@ public:
     inline uint8_t GetG() const { return m_g; }
     inline uint8_t GetB() const { return m_b; }
 
-    inline void SetR(uint8_t r) { m_r = r; }
-    inline void SetG(uint8_t g) { m_g = g; }
-    inline void SetB(uint8_t b) { m_b = b; }
+    inline void SetR(uint8_t r) { m_r = r; m_dirty = true; }
+    inline void SetG(uint8_t g) { m_g = g; m_dirty = true; }
+    inline void SetB(uint8_t b) { m_b = b; m_dirty = true; }
 
 private:
     bool m_dirty = true;

@@ -41,8 +41,8 @@ struct FrameBuffer {
 
 class Colour;
 
-void WriteToFrameBuffer(FrameBuffer* fb, uint64_t x, uint64_t y, Colour colour);
+void WriteToFrameBuffer(FrameBuffer* fb, uint64_t x, uint64_t y, Colour& colour);
 void WriteToFrameBuffer(FrameBuffer* fb, uint64_t x, uint64_t y, uint8_t r, uint8_t g, uint8_t b);
-void ClearFrameBuffer(FrameBuffer* fb, Colour colour);
+void ClearFrameBuffer(FrameBuffer* fb, Colour& colour);
 
 #endif /* _FRAMEBUFFER_HPP */

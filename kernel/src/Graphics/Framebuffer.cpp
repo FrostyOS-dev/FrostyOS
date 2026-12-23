@@ -18,7 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "Colour.hpp"
 #include "Framebuffer.hpp"
 
-void WriteToFrameBuffer(FrameBuffer* fb, uint64_t x, uint64_t y, Colour colour) {
+void WriteToFrameBuffer(FrameBuffer* fb, uint64_t x, uint64_t y, Colour& colour) {
     uint64_t raw_colour = colour.Render(fb->pixform);
     switch(fb->pixform) {
     case PixelFormat::RGB565: {
@@ -42,10 +42,11 @@ void WriteToFrameBuffer(FrameBuffer* fb, uint64_t x, uint64_t y, Colour colour) 
 }
 
 void WriteToFrameBuffer(FrameBuffer* fb, uint64_t x, uint64_t y, uint8_t r, uint8_t g, uint8_t b) {
-    WriteToFrameBuffer(fb, x, y, Colour(r, g, b));
+    Colour c(r, g, b);
+    WriteToFrameBuffer(fb, x, y, c);
 }
 
-void ClearFrameBuffer(FrameBuffer* fb, Colour colour) {
+void ClearFrameBuffer(FrameBuffer* fb, Colour& colour) {
     for (uint64_t y = 0; y < fb->height; y++) {
         for (uint64_t x = 0; x < fb->width; x++)
             WriteToFrameBuffer(fb, x, y, colour);
