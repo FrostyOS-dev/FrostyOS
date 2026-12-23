@@ -45,6 +45,7 @@ int64_t internal_read(fd_t file, void* data, size_t size) {
         int rc = g_CurrentTTY->Read(static_cast<char*>(data), size);
         if (rc < 0)
             return rc;
+        return 0;
     }
     return -ENOSYS;
 }
@@ -58,6 +59,7 @@ int64_t internal_write(fd_t file, const void* data, size_t size) {
             rc = g_CurrentTTY->Write(static_cast<const char*>(data), size);
         if (rc < 0)
             return rc;
+        return 0;
     }
     return -ENOSYS;
 }
