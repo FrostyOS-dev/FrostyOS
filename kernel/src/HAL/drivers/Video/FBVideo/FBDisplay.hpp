@@ -36,7 +36,7 @@ namespace Video {
     struct ScanoutView {
         FrameBuffer fb;
         uint64_t physBase;
-        uint64_t aperatureSize;
+        uint64_t apertureSize;
         uint64_t offset;
     };
 
@@ -68,16 +68,16 @@ namespace Video {
 
         FBDisplay* AsFBDisplay() override { return this; }
 
-        int Configure(const FrameBuffer& geometry, uint64_t physBase, uint64_t aperatureSize, uint64_t offset = 0);
+        int Configure(const FrameBuffer& geometry, uint64_t physBase, uint64_t apertureSize, uint64_t offset = 0);
 
         int SetFrameBuffer(const FrameBuffer* framebuffer);
 
-        int MapAperature();
-        void UnmapAperature();
+        int MapAperture();
+        void UnmapAperture();
 
         void GetScanoutView(ScanoutView* out) const;
-        uint64_t GetAperaturePhys() const;
-        uint64_t GetAperatureSize() const;
+        uint64_t GetAperturePhys() const;
+        uint64_t GetApertureSize() const;
 
         FrameBuffer* GetFrameBuffer();
 
@@ -105,7 +105,7 @@ namespace Video {
         bool m_configured;
 
     private:
-        bool FitsAperature(const FrameBuffer& geometry, uint64_t offset) const;
+        bool FitsAperture(const FrameBuffer& geometry, uint64_t offset) const;
 
         FrameBuffer m_bootGeometry;
         uint64_t m_bootOffset;

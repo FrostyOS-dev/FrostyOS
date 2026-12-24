@@ -97,7 +97,7 @@ namespace Video {
             return mode;
         }
 
-        int BuildVar(fb_var_screeninfo& info, const FOSV_VideoMode& mode, uint64_t offset, uint64_t aperatureSize) {
+        int BuildVar(fb_var_screeninfo& info, const FOSV_VideoMode& mode, uint64_t offset, uint64_t apertureSize) {
             memset(&info, 0, sizeof(fb_var_screeninfo));
             int rc = LookupFormat(mode.pixelFormat, &info.bits_per_pixel, &info.red, &info.green, &info.blue, &info.transp);
             if (rc != 0)
@@ -109,7 +109,7 @@ namespace Video {
             info.xres = mode.width;
             info.yres = mode.height;
             info.xres_virtual = mode.pitch / bytesPerPixel;
-            info.yres_virtual = static_cast<uint32_t>(MIN(aperatureSize / mode.pitch, UINT64_C(0xFFFFFFFF)));
+            info.yres_virtual = static_cast<uint32_t>(MIN(apertureSize / mode.pitch, UINT64_C(0xFFFFFFFF)));
             info.xoffset = static_cast<uint32_t>((offset % mode.pitch) / bytesPerPixel);
             info.yoffset = static_cast<uint32_t>(offset / mode.pitch);
             info.vmode = FB_VMODE_NONINTERLACED;
@@ -189,7 +189,7 @@ namespace Video {
             ScanoutView view;
             m_fb->GetModeSnapshot(&mode, &view);
             fb_var_screeninfo info;
-            int rc = BuildVar(info, mode, view.offset, view.aperatureSize);
+            int rc = BuildVar(info, mode, view.offset, view.apertureSize);
             if (rc != 0)
                 return rc;
             if (!UserWrite(arg, &info, sizeof(fb_var_screeninfo), proc))
@@ -204,7 +204,7 @@ namespace Video {
             FOSV_VideoMode mode;
             ScanoutView view;
             m_fb->GetModeSnapshot(&mode, &view);
-            int rc = BuildVar(cur, mode, view.offset, view.aperatureSize);
+            int rc = BuildVar(cur, mode, view.offset, view.apertureSize);
             if (rc != 0)
                 return rc;
 
@@ -235,7 +235,7 @@ namespace Video {
                 return -rc; // SetScanout is negative
 
             fb_var_screeninfo out;
-            rc = BuildVar(out, ModeFromFB(applied), 0, view.aperatureSize);
+            rc = BuildVar(out, ModeFromFB(applied), 0, view.apertureSize);
             if (rc != 0)
                 return rc;
             out.activate = req.activate;
@@ -250,7 +250,7 @@ namespace Video {
             fb_fix_screeninfo info;
             memset(&info, 0, sizeof(fb_fix_screeninfo));
             strncpy(info.id, "fosfb", sizeof(info.id) / sizeof(char));
-            info.smem_len = static_cast<uint32_t>(MIN(view.aperatureSize, UINT64_C(0xFFFFFFFF)));
+            info.smem_len = static_cast<uint32_t>(MIN(view.apertureSize, UINT64_C(0xFFFFFFFF)));
             info.type = FB_TYPE_PACKED_PIXELS;
             info.visual = FB_VISUAL_TRUECOLOR;
             info.line_length = mode.pitch;
@@ -266,7 +266,7 @@ namespace Video {
             FOSV_VideoMode mode;
             ScanoutView view;
             m_fb->GetModeSnapshot(&mode, &view);
-            int rc = BuildVar(cur, mode, view.offset, view.aperatureSize);
+            int rc = BuildVar(cur, mode, view.offset, view.apertureSize);
             if (rc != 0)
                 return rc;
             return (req.xoffset == cur.xoffset && req.yoffset == cur.yoffset) ? 0 : EINVAL;

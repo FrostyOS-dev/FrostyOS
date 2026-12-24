@@ -41,7 +41,7 @@ namespace Video {
     }
 
     FBDisplay::~FBDisplay() {
-        UnmapAperature();
+        UnmapAperture();
     }
 
     int FBDisplay::Init() {
@@ -126,25 +126,25 @@ namespace Video {
         }
     }
 
-    int FBDisplay::Configure(const FrameBuffer& geometry, uint64_t physBase, uint64_t aperatureSize, uint64_t offset) {
+    int FBDisplay::Configure(const FrameBuffer& geometry, uint64_t physBase, uint64_t apertureSize, uint64_t offset) {
         if (m_memObj != nullptr)
             return -EBUSY;
 
-        if (physBase == 0 || aperatureSize == 0)
+        if (physBase == 0 || apertureSize == 0)
             return -EINVAL;
 
         uint64_t misalign = physBase & (PAGE_SIZE - 1);
         physBase -= misalign;
         offset += misalign;
-        aperatureSize += misalign;
+        apertureSize += misalign;
 
         uint64_t visible = geometry.pitch * geometry.height;
-        if (offset > aperatureSize || visible > aperatureSize - offset)
+        if (offset > apertureSize || visible > apertureSize - offset)
             return -EINVAL;
 
         m_view.fb = geometry;
         m_view.physBase = physBase;
-        m_view.aperatureSize = ALIGN_UP(aperatureSize, PAGE_SIZE);
+        m_view.apertureSize = ALIGN_UP(apertureSize, PAGE_SIZE);
         m_view.offset = offset;
         m_bootGeometry = geometry;
         m_bootOffset = offset;
@@ -159,7 +159,7 @@ namespace Video {
         return Configure(*framebuffer, phys, framebuffer->pitch * framebuffer->height, 0);
     }
 
-    int FBDisplay::MapAperature() {
+    int FBDisplay::MapAperture() {
         if (!m_configured || m_device == nullptr)
             return -ENODEV;
         if (m_memObj != nullptr)
@@ -167,7 +167,7 @@ namespace Video {
         if (VMM::g_KVMM == nullptr)
             return -EAGAIN;
 
-        const uint64_t pages = m_view.aperatureSize >> PAGE_SIZE_SHIFT;
+        const uint64_t pages = m_view.apertureSize >> PAGE_SIZE_SHIFT;
 
         VMM::MemoryObject* obj = VMM::CreateMemObj();
         if (obj == nullptr)
@@ -211,7 +211,7 @@ namespace Video {
         return ESUCCESS;
     }
 
-    void FBDisplay::UnmapAperature() { // only safe before the display is published
+    void FBDisplay::UnmapAperture() { // only safe before the display is published
         if (m_kernelMapping != nullptr) {
             VMM::g_KVMM->FreePages(m_kernelMapping);
             m_kernelMapping = nullptr;
@@ -228,12 +228,12 @@ namespace Video {
         m_lock.Unlock();
     }
 
-    uint64_t FBDisplay::GetAperaturePhys() const {
+    uint64_t FBDisplay::GetAperturePhys() const {
         return m_configured ? m_view.physBase : 0;
     }
 
-    uint64_t FBDisplay::GetAperatureSize() const {
-        return m_configured ? m_view.aperatureSize : 0;
+    uint64_t FBDisplay::GetApertureSize() const {
+        return m_configured ? m_view.apertureSize : 0;
     }
 
     FrameBuffer* FBDisplay::GetFrameBuffer() {
@@ -294,7 +294,7 @@ namespace Video {
         FrameBuffer next = geometry;
         next.pitch = 0;
         int rc = ProgramScanout(next, offset, true);
-        if (rc >= 0 && !FitsAperature(next, offset))
+        if (rc >= 0 && !FitsAperture(next, offset))
             rc = -EINVAL;
         if (rc < 0 || testOnly) {
             m_lock.Unlock();
@@ -303,7 +303,7 @@ namespace Video {
             return rc;
         }
 
-        uint8_t* aperatureVirt = static_cast<uint8_t*>(m_view.fb.baseAddr) - m_view.offset;
+        uint8_t* apertureVirt = static_cast<uint8_t*>(m_view.fb.baseAddr) - m_view.offset;
 
         for (size_t i = 0; i < m_listenerCount; i++)
             m_listeners[i]->ScanoutSuspend(this);
@@ -311,11 +311,11 @@ namespace Video {
         next = geometry;
         next.pitch = 0;
         rc = ProgramScanout(next, offset, false);
-        if (rc >= 0 && !FitsAperature(next, offset))
+        if (rc >= 0 && !FitsAperture(next, offset))
             rc = -EIO;
 
         if (rc >= 0) {
-            next.baseAddr = aperatureVirt + offset;
+            next.baseAddr = apertureVirt + offset;
             m_view.fb = next;
             m_view.offset = offset;
             UpdateModeInfo();
@@ -388,11 +388,11 @@ namespace Video {
         m_info.currentMode.pixelFormat = PixelFormatFromFB(&m_view.fb);
     }
 
-    bool FBDisplay::FitsAperature(const FrameBuffer& geometry, uint64_t offset) const {
+    bool FBDisplay::FitsAperture(const FrameBuffer& geometry, uint64_t offset) const {
         if (geometry.width == 0 || geometry.height == 0 || geometry.pitch == 0)
             return false;
-        if (offset > m_view.aperatureSize)
+        if (offset > m_view.apertureSize)
             return false;
-        return geometry.pitch <= (m_view.aperatureSize - offset) / geometry.height; // pitch * height <= aperatureSize - offset
+        return geometry.pitch <= (m_view.apertureSize - offset) / geometry.height; // pitch * height <= apertureSize - offset
     }
 }

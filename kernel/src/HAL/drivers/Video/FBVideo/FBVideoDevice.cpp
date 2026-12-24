@@ -43,7 +43,7 @@ namespace Video {
         int rc = m_display->Init();
         if (rc < 0)
             return rc;
-        return m_display->MapAperature();
+        return m_display->MapAperture();
     }
 
     FBDisplay* FBVideoDevice::GetFBDisplay() {

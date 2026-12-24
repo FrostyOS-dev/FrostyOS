@@ -174,7 +174,7 @@ namespace Video {
             return nullptr;
         }
 
-        if (display->Configure(view.fb, view.physBase, view.aperatureSize, view.offset) < 0) {
+        if (display->Configure(view.fb, view.physBase, view.apertureSize, view.offset) < 0) {
             delete display;
             delete dev;
             return nullptr;

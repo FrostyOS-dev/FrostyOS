@@ -237,7 +237,7 @@ namespace Video {
             rc = display->Init();
         }
         if (rc >= 0)
-            rc = display->MapAperature();
+            rc = display->MapAperture();
         if (rc < 0) {
             SetDisplay(nullptr);
             delete display;

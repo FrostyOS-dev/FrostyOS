@@ -50,7 +50,7 @@ namespace Video {
         if (display == nullptr)
             return false;
 
-        uint64_t base = display->GetAperaturePhys();
+        uint64_t base = display->GetAperturePhys();
         if (base == 0)
             return false;
 
