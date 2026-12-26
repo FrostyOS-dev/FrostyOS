@@ -334,7 +334,9 @@ namespace FS {
     }
 
     uint32_t DevTempFSVNode::PollReady(uint32_t events) {
-        CALL_DEV_OP(PollReady, events);
+        if (m_dev == nullptr)
+            return POLLERR | POLLHUP;
+        return m_dev->PollReady(events);
     }
 
     int DevTempFSVNode::OpenDescription(int flags, const Credential& cred, void** priv) {
@@ -376,8 +378,8 @@ namespace FS {
 
     uint32_t DevTempFSVNode::PollReadyDescription(void* priv, uint32_t events) {
         if (m_dev == nullptr)
-            return PollReady(events);
-        CALL_DEV_OP(PollReadyFile, priv, events);
+            return POLLERR | POLLHUP;
+        return m_dev->PollReadyFile(priv, events);
     }
 
     bool DevTempFSVNode::HasChildren() {
