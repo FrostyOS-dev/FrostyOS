@@ -28,7 +28,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stdio.h>
 #include <unistd.h>
 
-#include <asm/input.h>
+#include <frostyos/input.h>
 
 #include <sys/ioctl.h>
 

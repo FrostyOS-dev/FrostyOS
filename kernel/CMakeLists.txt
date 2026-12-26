@@ -316,4 +316,4 @@ if (FROSTYOS_BUILD_TARGET STREQUAL "kernel")
     add_custom_target(install_kernel DEPENDS ${FROSTYOS_BOOT}/FrostyOS/kernel.elf)
 endif()
 
-install(DIRECTORY headers/linux/ DESTINATION data/include/linux)
+install(DIRECTORY headers/ DESTINATION data/include/)

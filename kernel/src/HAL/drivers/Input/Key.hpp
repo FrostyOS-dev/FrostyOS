@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <stdint.h>
 
-#include <frostyos/asm/key.h>
+#include <frostyos/key.h>
 
 enum class Key : uint32_t {
 #define ENUMERATE_KEY(c, s) c,

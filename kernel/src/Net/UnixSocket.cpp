@@ -25,7 +25,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <fs/FileDescriptor.hpp>
 #include <fs/VFS.hpp>
 
-#include <frostyos/asm/ioctls.h>
+#include <asm/ioctls.h>
 
 #include <Scheduling/Event.hpp>
 

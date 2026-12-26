@@ -25,7 +25,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <fs/VFS.hpp>
 
-#include <frostyos/asm/vmtest.h>
+#include <frostyos/vmtest.h>
 
 #include <Memory/FrameTable.hpp>
 #include <Memory/PagingUtil.hpp>

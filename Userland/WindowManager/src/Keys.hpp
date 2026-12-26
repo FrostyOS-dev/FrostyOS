@@ -21,7 +21,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stdint.h>
 #include <string>
 
-#include <asm/input.h>
+#include <frostyos/input.h>
 
 namespace WM {
     typedef uint32_t KeyCode;

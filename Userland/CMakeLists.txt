@@ -16,7 +16,7 @@
 add_compile_options(--sysroot=${FROSTYOS_SYSROOT})
 add_link_options(--sysroot=${FROSTYOS_SYSROOT})
 
-include_directories(SYSTEM ${CMAKE_SOURCE_DIR}/kernel/headers/frostyos)
+include_directories(SYSTEM ${CMAKE_SOURCE_DIR}/kernel/headers)
 
 set(CMAKE_SKIP_INSTALL_RPATH ON)
 

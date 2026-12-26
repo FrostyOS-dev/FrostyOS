@@ -25,8 +25,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <cmath>
 #include <limits>
 
-#include <asm/input.h>
-#include <asm/key.h>
+#include <frostyos/input.h>
+#include <frostyos/key.h>
 
 namespace WM {
     Seat::Seat(const InputConfig& config, const ActionRegistry& actions, SeatDelegate& delegate) : m_config(config), m_actions(actions), m_delegate(delegate) {

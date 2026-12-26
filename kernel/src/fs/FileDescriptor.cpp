@@ -24,7 +24,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stdint.h>
 #include <stdio.h>
 
-#include <frostyos/asm/ioctls.h>
+#include <asm/ioctls.h>
 
 #include <Net/Socket.hpp>
 

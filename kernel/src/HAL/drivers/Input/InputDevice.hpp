@@ -22,7 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "../Device.hpp"
 
-#include <frostyos/asm/input.h>
+#include <frostyos/input.h>
 
 #define INPUT_DEVICE_NODE_MODE 0600
 

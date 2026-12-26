@@ -18,7 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "Keymap.hpp"
 #include "Keys.hpp"
 
-#include <asm/key.h>
+#include <frostyos/key.h>
 
 namespace WM {
     const Keymap* Keymap::Builtin(const std::string& name) {

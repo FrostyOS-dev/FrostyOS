@@ -30,7 +30,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <time.h>
 #include <unistd.h>
 
-#include <asm/input.h>
+#include <frostyos/input.h>
 
 #include <LibWM/Protocol.hpp>
 #include <LibWM/SharedMem.hpp>

@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <stdint.h>
 
-#include <frostyos/asm/vmtest.h>
+#include <frostyos/vmtest.h>
 
 #include "Device.hpp"
 

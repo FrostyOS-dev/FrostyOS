@@ -22,7 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stdint.h>
 #include <spinlock.h>
 
-#include <frostyos/asm/input.h>
+#include <frostyos/input.h>
 
 #include <Scheduling/Event.hpp>
 

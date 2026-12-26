@@ -28,7 +28,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stdint.h>
 #include <util.h>
 
-#include <frostyos/asm/vmtest.h>
+#include <frostyos/vmtest.h>
 
 #define ST_EXPECT(cond) do { if (!(cond)) return __LINE__; } while (0)
 

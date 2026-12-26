@@ -21,7 +21,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stddef.h>
 #include <stdint.h>
 
-#include <frostyos/asm/vmtest.h>
+#include <frostyos/vmtest.h>
 
 namespace VMM {
     extern VMTCounters g_vmCounters;

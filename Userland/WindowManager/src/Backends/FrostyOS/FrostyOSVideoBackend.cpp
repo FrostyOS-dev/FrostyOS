@@ -26,7 +26,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <unistd.h>
 #include <utility>
 
-#include <asm/video.h>
+#include <frostyos/video.h>
 
 #include <sys/ioctl.h>
 #include <sys/mman.h>

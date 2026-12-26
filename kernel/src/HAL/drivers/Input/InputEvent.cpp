@@ -28,7 +28,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <DataStructures/AVLTree.hpp>
 #include <DataStructures/LinkedList.hpp>
 
-#include <frostyos/asm/input.h>
+#include <frostyos/input.h>
 
 #include <fs/VFS.hpp>
 

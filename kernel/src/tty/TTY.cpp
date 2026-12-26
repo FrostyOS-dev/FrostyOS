@@ -27,7 +27,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <string.h>
 #include <util.h>
 
-#include <frostyos/asm/ioctls.h>
+#include <asm/ioctls.h>
 
 #include <fs/VFS.hpp>
 

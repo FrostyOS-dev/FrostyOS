@@ -30,7 +30,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <string.h>
 #include <util.h>
 
-#include <frostyos/asm/video.h>
+#include <frostyos/video.h>
 
 #include <fs/VFS.hpp>
 

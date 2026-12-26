@@ -22,7 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <errno.h>
 #include <string.h>
 
-#include <frostyos/asm/input.h>
+#include <frostyos/input.h>
 
 #include <Scheduling/Event.hpp>
 

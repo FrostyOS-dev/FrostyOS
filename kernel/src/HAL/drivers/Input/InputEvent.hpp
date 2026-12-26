@@ -27,7 +27,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <fs/DevTempFS/DevTempFS.hpp>
 
-#include <frostyos/asm/input.h>
+#include <frostyos/input.h>
 
 #include <Scheduling/Mutex.hpp>
 #include <Scheduling/Semaphore.hpp>

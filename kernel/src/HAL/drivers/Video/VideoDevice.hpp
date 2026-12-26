@@ -22,7 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <DataStructures/AVLTree.hpp>
 
-#include <frostyos/asm/video.h>
+#include <frostyos/video.h>
 
 #include <Graphics/Colour.hpp>
 
