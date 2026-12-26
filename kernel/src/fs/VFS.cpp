@@ -1074,7 +1074,7 @@ namespace FS {
             while (i < len && buf[i] != '/')
                 i++;
             size_t n = i - start;
-            if ((n == 1 && buf[start] == '.') || (n == 2 && buf[start] == '.' && buf[start + i] == '.'))
+            if ((n == 1 && buf[start] == '.') || (n == 2 && buf[start] == '.' && buf[start + 1] == '.'))
                 return -EINVAL;
         }
 
