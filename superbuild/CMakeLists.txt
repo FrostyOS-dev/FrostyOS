@@ -68,7 +68,7 @@ add_stage(kernel_headers_for_mlibc
 add_stage(toolchain
     DEPENDS jinx_init kernel_headers_for_mlibc
     WATCH ${JS}/Jinxfile ${JS}/host-recipes ${JS}/recipes/mlibc ${JS}/recipes/mlibc-headers
-    RUN "${JINX} update -b host:libstdc++-v3 && ${SCRIPTS}/export_toolchain.sh ${JS}/.jinx-cache/xbps/bin ${JINX_BUILD}/host-pkgs ${TOOLCHAIN}")
+    RUN "${JINX} update -b host:xbinutils host:xgcc host:libstdc++-v3 && ${SCRIPTS}/export_toolchain.sh ${JS}/.jinx-cache/xbps/bin ${JINX_BUILD}/host-pkgs ${TOOLCHAIN}")
 
 # Stage 2: mlibc
 add_stage(mlibc
