@@ -335,7 +335,7 @@ namespace FS {
 
     uint32_t DevTempFSVNode::PollReady(uint32_t events) {
         if (m_dev == nullptr)
-            return POLLERR | POLLHUP;
+            return events & (POLLIN | POLLRDNORM | POLLOUT | POLLWRNORM);
         return m_dev->PollReady(events);
     }
 
@@ -364,6 +364,12 @@ namespace FS {
         CALL_DEV_OP(WriteFile, priv, in, size, flags, offset, bytesWritten, cred);
     }
 
+    int DevTempFSVNode::MmapDescription(void* priv, uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) {
+        if (m_dev == nullptr)
+            return -ENODEV;
+        return m_dev->MmapFile(priv, offset, size, obj, cred);
+    }
+
     int DevTempFSVNode::IoctlDescription(void* priv, size_t op, void* arg, int* result, Process* proc, const Credential& cred) {
         if (m_dev == nullptr)
             return Ioctl(op, arg, result, proc, cred);
@@ -378,7 +384,7 @@ namespace FS {
 
     uint32_t DevTempFSVNode::PollReadyDescription(void* priv, uint32_t events) {
         if (m_dev == nullptr)
-            return POLLERR | POLLHUP;
+            return events & (POLLIN | POLLRDNORM | POLLOUT | POLLWRNORM);
         return m_dev->PollReadyFile(priv, events);
     }
 

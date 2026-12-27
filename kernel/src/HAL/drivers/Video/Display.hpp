@@ -25,6 +25,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <Memory/VMM.hpp>
 
+#include "ModeList.hpp"
+
 namespace FS {
     class VFS;
 }
@@ -32,42 +34,110 @@ namespace FS {
 class Process;
 
 namespace Video {
+    class Display;
     class DisplayVNode;
     class FBDisplay;
+    class VideoDevice;
+
+    enum class DisplayOwner : uint8_t {
+        Console,
+        FBDev,
+        Master
+    };
+
+    struct DisplayFile {
+        int openFlags;
+        uint64_t grantEpoch;
+    };
+
+    struct SizeLimits {
+        uint16_t minWidth, minHeight, maxWidth, maxHeight;
+    };
+
+    struct ModeRequest {
+        Display* display;
+        FOSV_ModeTiming timing;
+        uint32_t format; // FOSV_FORMAT_*
+        uint64_t modifier;
+        uint64_t offset;
+        FOSV_ScanoutLayout layout; // filled by driver
+    };
 
     class Display {
     public:
+        static constexpr uint32_t MaxFormats = 8;
+
         Display(uint64_t id);
         virtual ~Display();
 
         virtual int Init();
 
-        virtual int Open(int flags);
-        virtual int Close(int flags);
-        virtual int Read(void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead);
-        virtual int Write(const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten);
-        virtual int Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj);
-        virtual int Munmap();
-        virtual int Ioctl(size_t op, void* arg, int* result, Process* proc);
-
         uint64_t GetID() const;
         void SetID(uint64_t);
+        void SetVideoDevice(VideoDevice* device);
 
         DisplayVNode* CreateVNode(FS::VFS* vfs);
         DisplayVNode* GetVNode();
 
-        const FOSV_DisplayInfo& GetInfo() const;
-        const FOSV_VideoMode* GetMode(uint32_t i) const;
-
         virtual FBDisplay* AsFBDisplay();
+        virtual uint32_t GetCaps() const;
+        virtual uint64_t GetFramebufferSize() const;
+
+        int OpenFile(int flags, DisplayFile** out);
+        void CloseFile(DisplayFile* file);
+        int MmapFile(const DisplayFile* file, uint64_t offset, size_t size, VMM::MemoryObject** obj);
+        int Ioctl(DisplayFile* file, size_t op, void* arg, Process* proc);
+
+        void GetInfo(FOSV_DisplayInfo* out);
+        void GetMode(ModeRequest* out);
+        void CopyModes(ModeList* out, uint32_t* generation);
+        uint32_t CopyFormats(FOSV_FormatEntry (&out)[MaxFormats], uint32_t* generation); // returns the count
+
+        int SetModeFromFile(const DisplayFile* file, FOSV_SetModeArg* arg);
+        int SetModeFromKernel(uint32_t width, uint32_t height, uint32_t format, uint64_t offset, bool testOnly, ModeRequest* result = nullptr);
+
+        // fbdev emulation
+        int MmapFBDev(uint64_t offset, size_t size, VMM::MemoryObject** obj);
+        void FBDevAttach();
+        void FBDevDetach();
 
     protected:
-        FOSV_DisplayInfo m_info;
-        FOSV_VideoMode* m_modes;
+        void Lock() const;
+        void Unlock() const;
+
+        virtual SizeLimits GetSizeLimits() const = 0;
+        virtual uint32_t GetFormats(FOSV_FormatEntry (&out)[MaxFormats]) const = 0;
+        virtual void BuildModes(ModeList& list) = 0;
+        virtual int ApplyMode(ModeRequest& request, bool testOnly) = 0;
+        virtual VMM::MemoryObject* CreateFramebufferObject(bool fbdev);
+        virtual void HideConsole();
+        virtual void ShowConsole();
+
+        void RebuildModes();
+
+        ModeList m_modes;
+        FOSV_ModeTiming m_timing;
+        FOSV_ScanoutLayout m_layout;
+        DisplayOwner m_owner;
 
     private:
+        friend class VideoDevice;
+
+        void FillCurrentMode(ModeRequest* out);
+        int CheckCustomSize(uint32_t width, uint32_t height) const;
+        bool SupportsFormat(uint32_t format, uint64_t modifier) const;
+        int SetModeLocked(ModeRequest& request, bool testOnly);
+        void UpdateOwner();
+        void RestoreConsoleMode();
+
         uint64_t m_id;
         DisplayVNode* m_vnode;
+        VideoDevice* m_videoDevice;
+        uint32_t m_generation;
+        ModeRequest m_consoleMode;
+        uint32_t m_fbdevMappings;
+        VMM::MemoryObject* m_masterObj;
+        VMM::MemoryObject* m_fbdevObj;
     };
 }
 

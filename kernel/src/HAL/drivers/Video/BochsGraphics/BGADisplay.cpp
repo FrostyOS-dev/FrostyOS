@@ -18,7 +18,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "BGADisplay.hpp"
 #include "BGAVideoDevice.hpp"
 
+#include "../Formats.hpp"
+
 #include "../FBVideo/FBDisplay.hpp"
+
+#include <frostyos/video.h>
 
 namespace Video {
 
@@ -34,10 +38,31 @@ namespace Video {
         return FBDisplay::Init();
     }
 
-    int BGADisplay::ProgramScanout(FrameBuffer& geometry, uint64_t offset, bool testOnly) {
+    uint32_t BGADisplay::GetCaps() const {
+        return FOSV_DCAP_LINEAR_FB | FOSV_DCAP_MODESET | FOSV_DCAP_CUSTOM_MODES;
+    }
+
+    SizeLimits BGADisplay::GetSizeLimits() const {
+        return static_cast<BGAVideoDevice*>(GetDevice())->GetSizeLimits();
+    }
+
+    uint32_t BGADisplay::GetFormats(FOSV_FormatEntry (&out)[MaxFormats]) const {
+        out[0] = {FOSV_FORMAT_XRGB8888, 0, FOSV_MOD_LINEAR};
+        out[1] = {FOSV_FORMAT_RGB565, 0, FOSV_MOD_LINEAR};
+        return 2;
+    }
+
+    int BGADisplay::ProgramScanout(FrameBuffer& geometry, const FOSV_ModeTiming& timing, uint64_t offset, bool testOnly) {
+        (void)timing;
+
         BGAVideoDevice* device = static_cast<BGAVideoDevice*>(GetDevice());
         if (device == nullptr)
             return -ENODEV;
+
+        const uint64_t size = geometry.width * FormatBytesPerPixel(PixelFormatToFormat(geometry.pixform)) * geometry.height;
+        if (offset > GetApertureSize() || size > GetApertureSize() - offset)
+            return -ENOSPC;
+
         return device->ProgramMode(geometry, offset, testOnly);
     }
 

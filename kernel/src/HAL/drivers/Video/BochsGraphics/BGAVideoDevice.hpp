@@ -18,6 +18,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef _BGA_VIDEO_DEVICE_HPP
 #define _BGA_VIDEO_DEVICE_HPP
 
+#include "../Display.hpp"
+
 #include "../FBVideo/FBVideoDevice.hpp"
 
 #include "../../DeviceManager.hpp"
@@ -46,6 +48,9 @@ namespace Video {
         int Ioctl(size_t op, void* arg, int* result, Process* proc, const Credential& cred) override { return ENOTSUP; };
 
         int ProgramMode(FrameBuffer& geometry, uint64_t offset, bool testonly);
+
+        SizeLimits GetSizeLimits() const { return {64, 64, m_maxWidth, m_maxHeight}; }
+        const char* GetDriverName() const override { return "bga"; }
 
     protected:
         uint16_t m_maxWidth = 0, m_maxHeight = 0;

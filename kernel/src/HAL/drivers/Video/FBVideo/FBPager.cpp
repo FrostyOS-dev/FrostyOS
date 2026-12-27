@@ -68,4 +68,13 @@ namespace Video {
         (void)page;
     }
 
+    void FBDevPager::OnAttach(void* pagerData) {
+        static_cast<FBDisplay*>(pagerData)->FBDevAttach();
+    }
+
+    void FBDevPager::OnDetach(void* pagerData) {
+        static_cast<FBDisplay*>(pagerData)->FBDevDetach();
+    }
+
+    FBDevPager g_FBDevPager;
 }

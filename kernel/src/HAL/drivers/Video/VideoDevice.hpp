@@ -26,50 +26,29 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <Graphics/Colour.hpp>
 
+#include <Scheduling/Mutex.hpp>
+
 #include "../Device.hpp"
 
 #define VIDEO_DEFAULT_REFRESH_RATE 60
 
+class FileDescriptor;
+
 namespace Video {
-
-    static inline constexpr uint32_t PixelFormatFromFB(FrameBuffer* fb) {
-        switch (fb->pixform) {
-#define PIXFORM_CASE(a) case PixelFormat::a: return FOSV_PIXFORM_##a;
-            PIXFORM_CASE(RGB565)
-            PIXFORM_CASE(ARGB8888)
-            PIXFORM_CASE(XRGB8888)
-            PIXFORM_CASE(BGRA8888)
-            PIXFORM_CASE(BGRX8888)
-            PIXFORM_CASE(RGBA8888)
-            PIXFORM_CASE(RGBX8888)
-            PIXFORM_CASE(UNKNOWN)
-#undef PIXFORM_CASE
-        }
-        return FOSV_PIXFORM_UNKNOWN;
-    }
-
-    static inline constexpr PixelFormat PixelFormatFromFOSV(uint32_t format) {
-        switch (format) {
-#define FOSV_CASE(a) case FOSV_PIXFORM_##a: return PixelFormat::a;
-            FOSV_CASE(RGB565)
-            FOSV_CASE(ARGB8888)
-            FOSV_CASE(XRGB8888)
-            FOSV_CASE(BGRA8888)
-            FOSV_CASE(BGRX8888)
-            FOSV_CASE(RGBA8888)
-            FOSV_CASE(RGBX8888)
-            FOSV_CASE(UNKNOWN)
-#undef FOSV_CASE
-        default:
-            return PixelFormat::UNKNOWN;
-        }
-    }
-
     class Display;
     class FBDisplay;
 
+    struct DisplayFile;
+    struct ModeRequest;
+
+    struct CardFile {
+        int openFlags;
+    };
+
     class VideoDevice : public Device {
     public:
+        static constexpr uint32_t MaxDisplays = 64;
+
         VideoDevice();
         virtual ~VideoDevice();
 
@@ -89,12 +68,34 @@ namespace Video {
         uint64_t GetID();
         void SetID(uint64_t id);
 
+        virtual const char* GetDriverName() const;
+
+        Mutex& GetLock();
+        bool HasMaster() const;
+        bool HasGrant(const DisplayFile* file) const;
+
+        int OpenCard(int flags, CardFile** out);
+        void CloseCard(CardFile* file);
+        int CardIoctl(CardFile* file, size_t op, void* arg, Process* proc);
+
+        void GetCardInfo(FOSV_CardInfo* out);
+        int SetMaster(CardFile* file);
+        int DropMaster(CardFile* file);
+        int GrantDisplay(CardFile* file, FileDescriptor* target);
+
+        virtual int ApplyCommit(ModeRequest* requests, uint32_t count, bool testOnly, uint32_t* failed);
+
     private:
+        void DropMasterLocked();
+        void UpdateOwners();
+
         DeviceManager::DeviceInfo* m_info;
         uint64_t m_id;
-
-        uint64_t m_nextDisplayID;
-        AVLTree::wAVLTree<uint64_t, Display*> m_displays;
+        Mutex m_lock;
+        CardFile* m_master = nullptr;
+        uint64_t m_masterEpoch = 1;
+        uint32_t m_nextDisplayID = 0;
+        Display* m_displays[MaxDisplays] = {};
     };
 
     // Assign the VideoDevice an ID and add to the list and fs

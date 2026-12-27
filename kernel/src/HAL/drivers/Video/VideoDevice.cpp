@@ -27,14 +27,23 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "FBVideo/FBVideoDevice.hpp"
 
 #include <atomic>
+#include <errno.h>
+#include <string.h>
 
 #include <DataStructures/AVLTree.hpp>
 
+#include <frostyos/video.h>
+
 #include <fs/DevTempFS/DevTempFS.hpp>
 
+#include <fs/FileDescriptor.hpp>
 #include <fs/VFS.hpp>
 
 #include <Graphics/Framebuffer.hpp>
+
+#include <Scheduling/Mutex.hpp>
+
+#include <SystemCalls/File.hpp>
 
 #include <tty/FBConsole.hpp>
 
@@ -68,56 +77,62 @@ namespace Video {
         if (m_info == nullptr || m_info->manager == nullptr)
             return -ENODEV;
 
-        m_displays.lock();
-        uint64_t id = m_nextDisplayID;
+        m_lock.Lock();
+        if (m_nextDisplayID >= MaxDisplays) {
+            m_lock.Unlock();
+            return -ENOSPC;
+        }
+        const uint32_t id = m_nextDisplayID++;
+        m_lock.Unlock();
+
         display->SetID(id);
-        m_nextDisplayID++;
-        m_displays.Insert(id, display);
-        m_displays.unlock();
-
-        FBDev_Register(display, devMGRLocked);
-
-        char name[32];
-        snprintf(name, 32, "display%lu", id);
-
+        display->SetVideoDevice(this);
+        
         DisplayVNode* vnode = display->CreateVNode(m_info->manager->GetDevFS());
         if (vnode == nullptr)
             return -ENOMEM;
 
+        m_lock.Lock();
+        m_displays[id] = display;
+        display->UpdateOwner();
+        m_lock.Unlock();
+
+        FBDev_Register(display, devMGRLocked);
+        
+        char name[32];
+        snprintf(name, 32, "display%lu", id);
+        
         DeviceManager::CreateParams params{};
         params.info = m_info;
         params.name = name;
         params.type = FS::VType::CHR;
+        params.mode = 0660;
         params.setDevice = false;
         params.vnode = vnode;
         return m_info->manager->CreateSubItem(".", params);
     }
 
     Display* VideoDevice::GetDisplay(uint64_t id) {
-        m_displays.lock();
-        Display* display = m_displays.Find(id);
-        m_displays.unlock();
+        m_lock.Lock();
+        Display* display = id < MaxDisplays ? m_displays[id] : nullptr;
+        m_lock.Unlock();
         return display;
     }
 
     int VideoDevice::RemoveDisplay(uint64_t id) {
-        m_displays.lock();
-        AVLTree::wAVLTreeNode* node = m_displays.FindNode(id);
-        if (node == nullptr) {
-            m_displays.unlock();
+        m_lock.Lock();
+        Display* display = id < MaxDisplays ? m_displays[id] : nullptr;
+        if (display != nullptr)
+            m_displays[id] = nullptr;
+        m_lock.Unlock();
+        if (display == nullptr)
             return -EINVAL;
-        }
 
-        Display* display = reinterpret_cast<Display*>(node->value);
-
-        m_displays.RemoveNode(node);
-        m_displays.unlock();
+        char name[32];
+        snprintf(name, 32, "display%lu", id);
 
         display->SetID(UINT64_MAX);
-
-        // TODO: remove from fs once vnode removal is supported
-
-        return 0;
+        return m_info->manager != nullptr ? m_info->manager->RemoveSubItem(name, m_info) : 0;
     }
 
     uint64_t VideoDevice::GetID() {
@@ -126,6 +141,150 @@ namespace Video {
 
     void VideoDevice::SetID(uint64_t id) {
         m_id = id;
+    }
+
+    const char* VideoDevice::GetDriverName() const {
+        return "unknown";
+    }
+
+    Mutex& VideoDevice::GetLock() {
+        return m_lock;
+    }
+
+    bool VideoDevice::HasMaster() const {
+        return m_master != nullptr;
+    }
+
+    bool VideoDevice::HasGrant(const DisplayFile* file) const {
+        return m_master != nullptr && file->grantEpoch == m_masterEpoch;
+    }
+
+    int VideoDevice::OpenCard(int flags, CardFile** out) {
+        CardFile* file = new CardFile{flags};
+        if (file == nullptr)
+            return -ENOMEM;
+        *out = file;
+        return ESUCCESS;
+    }
+
+    void VideoDevice::CloseCard(CardFile* file) {
+        m_lock.Lock();
+        if (m_master == file)
+            DropMasterLocked();
+        m_lock.Unlock();
+        delete file;
+    }
+
+    void VideoDevice::GetCardInfo(FOSV_CardInfo* out) {
+        memset(out, 0, sizeof(FOSV_CardInfo));
+        out->abiVersion = FOSV_ABI_VERSION;
+        strncpy(reinterpret_cast<char*>(out->driver), GetDriverName(), sizeof(out->driver) - 1);
+
+        m_lock.Lock();
+        for (uint32_t i = 0; i < MaxDisplays; i++) {
+            if (m_displays[i] != nullptr)
+                out->displayMask |= UINT64_C(1) << i;
+        }
+        m_lock.Unlock();
+    }
+
+    int VideoDevice::SetMaster(CardFile* file) {
+        if ((file->openFlags & O_ACCMODE) != O_RDWR)
+            return -EPERM;
+
+        m_lock.Lock();
+        int rc = ESUCCESS;
+        if (m_master != file) {
+            if (m_master != nullptr)
+                rc = -EBUSY;
+            for (Display* display : m_displays) {
+                if (display != nullptr && display->m_fbdevMappings > 0)
+                    rc = -EBUSY;
+            }
+            if (rc >= 0) {
+                m_master = file;
+                UpdateOwners();
+            }
+        }
+        m_lock.Unlock();
+        return rc;
+    }
+
+    int VideoDevice::DropMaster(CardFile* file) {
+        m_lock.Lock();
+        int rc = ESUCCESS;
+        if (m_master == file)
+            DropMasterLocked();
+        else
+            rc = -EPERM;
+        m_lock.Unlock();
+        return rc;
+    }
+
+    int VideoDevice::GrantDisplay(CardFile* file, FileDescriptor* target) {
+        m_lock.Lock();
+        int rc = -EINVAL;
+        if (m_master != file)
+            rc = -EPERM;
+        else {
+            for (Display* display : m_displays) {
+                if (display == nullptr || target->GetVNode() != display->GetVNode())
+                    continue;
+                DisplayFile* displayFile = static_cast<DisplayFile*>(target->GetDevicePriv());
+                if (displayFile != nullptr) {
+                    displayFile->grantEpoch = m_masterEpoch;
+                    rc = ESUCCESS;
+                }
+                break;
+            }
+        }
+        m_lock.Unlock();
+        return rc;
+    }
+
+    int VideoDevice::ApplyCommit(ModeRequest* requests, uint32_t count, bool testOnly, uint32_t* failed) {
+        for (uint32_t i = 0; i < count; i++) {
+            int rc = requests[i].display->ApplyMode(requests[i], true);
+            if (rc < 0) {
+                *failed = i;
+                return rc;
+            }
+        }
+        if (testOnly)
+            return ESUCCESS;
+
+        for (uint32_t i = 0; i < count; i++) {
+            int rc = requests[i].display->ApplyMode(requests[i], false);
+            if (rc >= 0)
+                continue;
+
+            *failed = i;
+            while (i-- > 0) {
+                ModeRequest old;
+                requests[i].display->FillCurrentMode(&old);
+                requests[i].display->ApplyMode(old, false);
+            }
+            return rc;
+        }
+
+        for (uint32_t i = 0; i < count; i++) {
+            requests[i].display->m_timing = requests[i].timing;
+            requests[i].display->m_layout = requests[i].layout;
+        }
+        return ESUCCESS;
+    }
+
+    void VideoDevice::DropMasterLocked() {
+        m_master = nullptr;
+        m_masterEpoch++;
+        UpdateOwners();
+    }
+
+    void VideoDevice::UpdateOwners() {
+        for (Display* display : m_displays) {
+            if (display != nullptr)
+                display->UpdateOwner();
+        }
     }
 
     // Assign the VideoDevice an ID and add to the list and fs
@@ -151,9 +310,24 @@ namespace Video {
         params.info = info;
         params.name = name;
         params.type = FS::VType::DIR;
-        params.mode = DEFAULT_DIR_MODE;
+        params.mode = 0770;
         params.setDevice = false;
-        return info->manager->CreateRootItem(params);
+        int rc = info->manager->CreateRootItem(params);
+        if (rc < 0)
+            return rc;
+
+        CardVNode* card = new CardVNode(info->manager->GetDevFS(), device);
+        if (card == nullptr)
+            return -ENOMEM;
+
+        DeviceManager::CreateParams cardParams{};
+        cardParams.info = info;
+        cardParams.name = "card";
+        cardParams.type = FS::VType::CHR;
+        cardParams.mode = 0660;
+        cardParams.setDevice = false;
+        cardParams.vnode = card;
+        return info->manager->CreateSubItem(".", cardParams);
     }
 
     FBVideoDevice* Video_CreateFBDevice() {

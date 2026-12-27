@@ -26,6 +26,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <asm/ioctls.h>
 
+#include <Memory/VMM.hpp>
+
 #include <Net/Socket.hpp>
 
 #include <Scheduling/Mutex.hpp>
@@ -505,6 +507,23 @@ int FileDescriptor::Ioctl(uint64_t op, void* arg, int* result, Process* currentP
     return rc;
 }
 
+int FileDescriptor::MapFile(void* hint, size_t length, VMM::Protection prot, VMM::Protection maxProt, int mapFlags, bool user, uint64_t offset, void** addr, VMM::VMM* vmm) {
+    if (!m_open || m_vnode == nullptr)
+        return -EBADF;
+
+    if (!IsDevice())
+        return FS::VFS_MapFile(hint, length, prot, maxProt, mapFlags, user, m_vnode, offset, addr, vmm, m_cred);
+
+    VMM::MemoryObject* obj = nullptr;
+    int rc = m_vnode->MmapDescription(m_devPriv, offset, length, &obj, m_cred);
+    if (rc < 0)
+        return rc;
+
+    rc = FS::VFS_MapObject(hint, length, prot, maxProt, mapFlags, user, obj, offset, addr, vmm);
+    VMM::ReleaseMemoryObject(obj); // mapping holds its reference by now
+    return rc;
+}
+
 EventWaitQueue* FileDescriptor::GetPollQueue(uint32_t events) {
     switch (m_type) {
     case FDType::File:
@@ -559,6 +578,10 @@ int FileDescriptor::SetFlags(int flags) {
         updated = (old & ~O_SETFL_MASK) | (flags & (O_SETFL_MASK));
     } while (!__atomic_compare_exchange_n(&m_flags, &old, updated, false, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED));
     return ESUCCESS;
+}
+
+void* FileDescriptor::GetDevicePriv() const {
+    return m_devOpened ? m_devPriv : nullptr;
 }
 
 FDType FileDescriptor::GetType() const {

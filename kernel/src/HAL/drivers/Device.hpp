@@ -53,6 +53,13 @@ public:
     virtual EventWaitQueue* GetPollQueueFile(void* priv, uint32_t events) { return GetPollQueue(events); }
     virtual uint32_t PollReadyFile(void* priv, uint32_t events) { return PollReady(events); }
 
+    virtual int MmapFile(void* priv, uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) {
+        int rc = Mmap(offset, size, obj, cred);
+        if (rc >= 0)
+            VMM::RefMemObj(*obj);
+        return rc;
+    }
+
     virtual EventWaitQueue* GetPollQueue(uint32_t events) { return nullptr; }
     virtual uint32_t PollReady(uint32_t events) { return events & (POLLIN | POLLRDNORM | POLLOUT | POLLWRNORM); }
 

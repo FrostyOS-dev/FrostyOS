@@ -21,6 +21,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stddef.h>
 #include <stdint.h>
 
+#include <frostyos/video.h>
+
 #include <Graphics/Framebuffer.hpp>
 
 #include <Memory/VMM.hpp>
@@ -58,18 +60,11 @@ namespace Video {
 
         virtual int Init() override;
 
-        virtual int Open(int flags) override;
-        virtual int Close(int flags) override;
-        virtual int Read(void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead) override;
-        virtual int Write(const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten) override;
-        virtual int Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj) override;
-        virtual int Munmap() override;
-        virtual int Ioctl(size_t op, void* arg, int* result, Process* proc) override;
-
-        FBDisplay* AsFBDisplay() override { return this; }
+        FBDisplay* AsFBDisplay() override;
+        uint32_t GetCaps() const override;
+        uint64_t GetFramebufferSize() const override;
 
         int Configure(const FrameBuffer& geometry, uint64_t physBase, uint64_t apertureSize, uint64_t offset = 0);
-
         int SetFrameBuffer(const FrameBuffer* framebuffer);
 
         int MapAperture();
@@ -78,34 +73,32 @@ namespace Video {
         void GetScanoutView(ScanoutView* out) const;
         uint64_t GetAperturePhys() const;
         uint64_t GetApertureSize() const;
-
         FrameBuffer* GetFrameBuffer();
 
         int AddScanoutListener(ScanoutListener* listener);
         int RemoveScanoutListener(ScanoutListener* listener);
 
-        int SetScanout(const FrameBuffer& geometry, uint64_t offset, bool testOnly = false, FrameBuffer* result = nullptr);
-
-        int ClaimScanout();
-        void ReleaseScanout();
-
-        void GetModeSnapshot(FOSV_VideoMode* mode, ScanoutView* view) const;
-
         void SetDevice(FBVideoDevice* device);
-        FBVideoDevice* GetDevice();
-
-        virtual VMM::Protection GetDefaultProt();
+        FBVideoDevice* GetDevice() const;
 
     protected:
-        virtual int ProgramScanout(FrameBuffer& geometry, uint64_t offset, bool testOnly);
+        SizeLimits GetSizeLimits() const override;
+        uint32_t GetFormats(FOSV_FormatEntry (&out)[MaxFormats]) const override;
+        void BuildModes(ModeList& list) override;
+        int ApplyMode(ModeRequest& request, bool testOnly) override;
+        VMM::MemoryObject* CreateFramebufferObject(bool fbdev) override;
+        void HideConsole() override;
+        void ShowConsole() override;
 
-        void UpdateModeInfo();
+        virtual int ProgramScanout(FrameBuffer& geometry, const FOSV_ModeTiming& timing, uint64_t offset, bool testOnly);
 
         ScanoutView m_view;
         bool m_configured;
 
     private:
         bool FitsAperture(const FrameBuffer& geometry, uint64_t offset) const;
+        bool IsModeUsable(const FOSV_ModeTiming& timing);
+        VMM::MemoryObject* CreateApertureObject(VMM::DefaultPager* pager);
 
         FrameBuffer m_bootGeometry;
         uint64_t m_bootOffset;
@@ -114,8 +107,6 @@ namespace Video {
         VMM::MemoryObject* m_memObj;
         ScanoutListener* m_listeners[MaxScanoutListeners];
         size_t m_listenerCount;
-        uint32_t m_userClaims;
-        mutable Mutex m_lock;
     };
 }
 

@@ -21,6 +21,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stddef.h>
 #include <stdint.h>
 
+#include <Memory/VMM.hpp>
+
 #include <Scheduling/Event.hpp>
 #include <Scheduling/Mutex.hpp>
 #include <Scheduling/Process.hpp>
@@ -77,12 +79,16 @@ public:
 
     int Ioctl(uint64_t op, void* arg, int* result, Process* currentProc);
 
+    int MapFile(void* hint, size_t length, VMM::Protection prot, VMM::Protection maxProt, int mapFlags, bool user, uint64_t offset, void** addr, VMM::VMM* vmm);
+
     EventWaitQueue* GetPollQueue(uint32_t events);
     uint32_t PollReady(uint32_t events);
 
     int GetFlags();
     int GetFlagsAndAccess();
     int SetFlags(int flags);
+
+    void* GetDevicePriv() const;
 
     FDType GetType() const;
     FS::VNode* GetVNode();

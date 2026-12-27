@@ -208,6 +208,13 @@ namespace FS {
         return events & (POLLIN | POLLRDNORM | POLLOUT | POLLWRNORM);
     }
 
+    int VNode::MmapDescription(void* priv, uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) {
+        int rc = Mmap(offset, size, obj, cred);
+        if (rc >= 0)
+            VMM::RefMemObj(*obj);
+        return rc;
+    }
+
     void VNode::Lock() {
         m_lock.Lock();
     }
@@ -688,6 +695,18 @@ namespace FS {
         if (vmm == nullptr || vnode == nullptr || addr == nullptr)
             return -EINVAL;
 
+        VMM::MemoryObject* obj = nullptr;
+        int rc = vnode->Mmap(offset, length, &obj, cred);
+        if (rc < 0)
+            return rc;
+
+        return VFS_MapObject(hint, length, prot, maxProt, flags, user, obj, offset, addr, vmm);
+    }
+
+    int VFS_MapObject(void* hint, size_t length, VMM::Protection prot, VMM::Protection maxProt, int flags, bool user, VMM::MemoryObject* obj, uint64_t offset, void** addr, VMM::VMM* vmm) {
+        if (vmm == nullptr || obj == nullptr || addr == nullptr)
+            return -EINVAL;
+
         if ((static_cast<uint8_t>(prot) & ~static_cast<uint8_t>(maxProt)) != 0)
             return -EACCES;
 
@@ -699,12 +718,6 @@ namespace FS {
         allocFlags.allocPhys = (flags & MAP_POPULATE) > 0;
         allocFlags.addrIsHint = (flags & (MAP_FIXED | MAP_FIXED_NOREPLACE)) == 0;
         allocFlags.replace = (flags & MAP_FIXED) > 0;
-
-        VMM::MemoryObject* obj;
-
-        int rc = vnode->Mmap(offset, length, &obj, cred);
-        if (rc < 0)
-            return rc;
 
         void* pages = vmm->AllocateBackedPages(length >> PAGE_SIZE_SHIFT, obj, offset, hint, allocFlags);
         if (pages == nullptr)

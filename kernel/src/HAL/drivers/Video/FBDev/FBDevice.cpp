@@ -18,9 +18,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "FBDevice.hpp"
 
 #include "../Display.hpp"
+#include "../Formats.hpp"
 #include "../VideoDevice.hpp"
-
-#include "../FBVideo/FBDisplay.hpp"
 
 #include "../../DeviceManager.hpp"
 
@@ -49,15 +48,34 @@ namespace Video {
             uint8_t bpp;
             fb_bitfield r, g, b, a;
         } g_FBFormatTable[FB_FORMAT_COUNT] = {
-            {FOSV_PIXFORM_RGB565,   16, {11, 5, 0}, { 5, 6, 0}, { 0, 5, 0}, { 0, 0, 0}},
-            {FOSV_PIXFORM_XRGB8888, 32, {16, 8, 0}, { 8, 8, 0}, { 0, 8, 0}, { 0, 0, 0}},
-            {FOSV_PIXFORM_ARGB8888, 32, {16, 8, 0}, { 8, 8, 0}, { 0, 8, 0}, {24, 8, 0}},
-            {FOSV_PIXFORM_BGRX8888, 32, { 8, 8, 0}, {16, 8, 0}, {24, 8, 0}, { 0, 0, 0}},
-            {FOSV_PIXFORM_BGRA8888, 32, { 8, 8, 0}, {16, 8, 0}, {24, 8, 0}, { 0, 8, 0}},
-            {FOSV_PIXFORM_RGBX8888, 32, {24, 8, 0}, {16, 8, 0}, { 8, 8, 0}, { 0, 0, 0}},
-            {FOSV_PIXFORM_RGBA8888, 32, {24, 8, 0}, {16, 8, 0}, { 8, 8, 0}, { 0, 8, 0}},
-
+            {FOSV_FORMAT_RGB565,   16, {11, 5, 0}, { 5, 6, 0}, { 0, 5, 0}, { 0, 0, 0}},
+            {FOSV_FORMAT_XRGB8888, 32, {16, 8, 0}, { 8, 8, 0}, { 0, 8, 0}, { 0, 0, 0}},
+            {FOSV_FORMAT_ARGB8888, 32, {16, 8, 0}, { 8, 8, 0}, { 0, 8, 0}, {24, 8, 0}},
+            {FOSV_FORMAT_BGRX8888, 32, { 8, 8, 0}, {16, 8, 0}, {24, 8, 0}, { 0, 0, 0}},
+            {FOSV_FORMAT_BGRA8888, 32, { 8, 8, 0}, {16, 8, 0}, {24, 8, 0}, { 0, 8, 0}},
+            {FOSV_FORMAT_RGBX8888, 32, {24, 8, 0}, {16, 8, 0}, { 8, 8, 0}, { 0, 0, 0}},
+            {FOSV_FORMAT_RGBA8888, 32, {24, 8, 0}, {16, 8, 0}, { 8, 8, 0}, { 0, 8, 0}}
         };
+
+        bool SameField(const fb_bitfield& a, const fb_bitfield& b) {
+            return a.offset == b.offset && a.length == b.length;
+        }
+
+        uint32_t PickFormat(const fb_var_screeninfo& var, uint32_t current) {
+            uint32_t byDepth = FOSV_FORMAT_INVALID;
+            uint32_t byFields = FOSV_FORMAT_INVALID;
+            for (const auto& e : g_FBFormatTable) {
+                if (e.bpp != var.bits_per_pixel)
+                    continue;
+                if (byDepth == FOSV_FORMAT_INVALID || e.fmt == current)
+                    byDepth = e.fmt;
+                if (!SameField(e.r, var.red) || !SameField(e.g, var.green) || !SameField(e.b, var.blue))
+                    continue;
+                if (byFields == FOSV_FORMAT_INVALID || e.fmt == current)
+                    byFields = e.fmt;
+            }
+            return byFields != FOSV_FORMAT_INVALID ? byFields : byDepth;
+        }
 
         int LookupFormat(uint32_t fmt, uint32_t* bpp, fb_bitfield* r, fb_bitfield* g, fb_bitfield* b, fb_bitfield* a) {
             for (auto& e : g_FBFormatTable) {
@@ -73,52 +91,54 @@ namespace Video {
             return EINVAL;
         }
 
-        int FindFormat(const fb_var_screeninfo& req, uint32_t* fmt) {
-            for (auto& e : g_FBFormatTable) {
-                if (e.bpp != req.bits_per_pixel)
-                    continue;
-                if (req.red.length != 0 && (e.r.offset != req.red.offset || e.g.offset != req.green.offset || e.b.offset != req.blue.offset))
-                    continue;
-                *fmt = e.fmt;
-                return 0;
-            }
-            return EINVAL;
-        }
-
-        FOSV_VideoMode ModeFromFB(const FrameBuffer& fb) {
-            FrameBuffer copy = fb;
-            FOSV_VideoMode mode = {};
-            mode.width = fb.width;
-            mode.height = fb.height;
-            mode.pitch = fb.pitch;
-            mode.refreshRate = VIDEO_DEFAULT_REFRESH_RATE;
-            mode.pixelClock = VIDEO_DEFAULT_REFRESH_RATE * fb.width * fb.height;
-            mode.pixelFormat = PixelFormatFromFB(&copy);
-            return mode;
-        }
-
-        int BuildVar(fb_var_screeninfo& info, const FOSV_VideoMode& mode, uint64_t offset, uint64_t apertureSize) {
-            memset(&info, 0, sizeof(fb_var_screeninfo));
-            int rc = LookupFormat(mode.pixelFormat, &info.bits_per_pixel, &info.red, &info.green, &info.blue, &info.transp);
-            if (rc != 0)
-                return rc;
-            const uint32_t bytesPerPixel = info.bits_per_pixel / 8;
-            if (mode.pitch == 0 || bytesPerPixel == 0)
+        int BuildVar(fb_var_screeninfo& var, const ModeRequest& mode, uint64_t apertureSize) {
+            const FOSV_ScanoutLayout& layout = mode.layout;
+            const FOSV_ModeTiming& t = mode.timing;
+            const uint32_t bytes = FormatBytesPerPixel(layout.format);
+            if (bytes == 0 || layout.pitch == 0 || t.clockKHz == 0)
                 return EINVAL;
 
-            info.xres = mode.width;
-            info.yres = mode.height;
-            info.xres_virtual = mode.pitch / bytesPerPixel;
-            info.yres_virtual = static_cast<uint32_t>(MIN(apertureSize / mode.pitch, UINT64_C(0xFFFFFFFF)));
-            info.xoffset = static_cast<uint32_t>((offset % mode.pitch) / bytesPerPixel);
-            info.yoffset = static_cast<uint32_t>(offset / mode.pitch);
-            info.vmode = FB_VMODE_NONINTERLACED;
-            info.pixclock = static_cast<uint32_t>(UINT64_C(1'000'000'000'000) / (mode.pixelClock <= 250 ? 250 : mode.pixelClock));
+            memset(&var, 0, sizeof(fb_var_screeninfo));
+            int rc = LookupFormat(layout.format, &var.bits_per_pixel, &var.red, &var.green, &var.blue, &var.transp);
+            if (rc != 0)
+                return rc;
+
+            var.xres = layout.width;
+            var.yres = layout.height;
+            var.xres_virtual = layout.pitch / bytes;
+            var.yres_virtual = static_cast<uint32_t>(apertureSize / layout.pitch);
+            var.xoffset = static_cast<uint32_t>(layout.offset % layout.pitch / bytes);
+            var.yoffset = static_cast<uint32_t>(layout.offset / layout.pitch);
+
+            var.pixclock = 1'000'000'000 / t.clockKHz; // picoseconds
+            var.left_margin = t.htotal - t.hsyncEnd;
+            var.right_margin = t.hsyncStart - t.hdisplay;
+            var.hsync_len = t.hsyncEnd - t.hsyncStart;
+            var.upper_margin = t.vtotal - t.vsyncEnd;
+            var.lower_margin = t.vsyncStart - t.vdisplay;
+            var.vsync_len = t.vsyncEnd - t.vsyncStart;
+            if ((t.flags & FOSV_MODE_PHSYNC) != 0)
+                var.sync |= FB_SYNC_HOR_HIGH_ACT;
+            if ((t.flags & FOSV_MODE_PVSYNC) != 0)
+                var.sync |= FB_SYNC_VERT_HIGH_ACT;
+            var.vmode = (t.flags & FOSV_MODE_INTERLACED) != 0 ? FB_VMODE_INTERLACED : FB_VMODE_NONINTERLACED;
             return 0;
+        }
+
+        bool PanOffset(const fb_var_screeninfo& var, const FOSV_ScanoutLayout& layout, uint64_t* offset) {
+            const uint32_t bytes = FormatBytesPerPixel(layout.format);
+            if (bytes == 0 || static_cast<uint64_t>(var.xoffset) + layout.width > layout.pitch / bytes)
+                return false;
+            *offset = static_cast<uint64_t>(var.yoffset) * layout.pitch + static_cast<uint64_t>(var.xoffset) * bytes;
+            return true;
+        }
+
+        int FBError(int rc) { // fbdev programs expect EINVAL for an unusable mode
+            return (rc == -ENOTSUP || rc == -ENOSPC) ? EINVAL : -rc;
         }
     }
 
-    FBDevice::FBDevice(Display* display, uint32_t index) : m_info(nullptr), m_display(display), m_fb(display != nullptr ? display->AsFBDisplay() : nullptr), m_index(index) {
+    FBDevice::FBDevice(Display* display, uint32_t index) : m_info(nullptr), m_display(display), m_index(index) {
 
     }
 
@@ -138,46 +158,30 @@ namespace Video {
         snprintf(name, sizeof(name), "fb%u", m_index);
         params.name = name;
         params.type = FS::VType::CHR;
+        params.mode = 0660;
         return g_DeviceManager->CreateRootItem(params);
     }
 
     int FBDevice::Open(int flags, const Credential& cred) {
-        if (m_fb == nullptr)
-            return -ENODEV;
-        int rc = m_fb->Open(flags);
-        if (rc < 0)
-            return rc;
-        rc = m_fb->ClaimScanout();
-        if (rc < 0) {
-            m_fb->Close(flags);
-            return rc;
-        }
-        return 0;
+        return m_display == nullptr ? -ENODEV : 0;
     }
 
     int FBDevice::Close(int flags, const Credential& cred) {
-        if (m_fb == nullptr)
-            return 0;
-        m_fb->ReleaseScanout();
-        return m_fb->Close(flags);
+        return 0;
     }
 
-    #define FBOP_WRAPPER(name, ...) return m_display == nullptr ? -ENODEV : m_display->name(__VA_ARGS__);
-
     int FBDevice::Read(void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential& cred) {
-        FBOP_WRAPPER(Read, out, size, flags, offset, bytesRead);
+        return -EINVAL;
     }
 
     int FBDevice::Write(const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten, const Credential& cred) {
-        FBOP_WRAPPER(Write, in, size, flags, offset, bytesWritten);
+        return -EINVAL;
     }
 
     int FBDevice::Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) {
-        FBOP_WRAPPER(Mmap, offset, size, obj);
-    }
-
-    int FBDevice::Munmap() {
-        FBOP_WRAPPER(Munmap);
+        if (m_display == nullptr)
+            return -ENODEV;
+        return m_display->MmapFBDev(offset, size, obj);
     }
 
     int FBDevice::Ioctl(size_t op, void* arg, int* result, Process* proc, const Credential& cred) {
@@ -185,91 +189,65 @@ namespace Video {
             return ENODEV;
         switch (op) {
         case FBIOGET_VSCREENINFO: {
-            FOSV_VideoMode mode;
-            ScanoutView view;
-            m_fb->GetModeSnapshot(&mode, &view);
-            fb_var_screeninfo info;
-            int rc = BuildVar(info, mode, view.offset, view.apertureSize);
+            ModeRequest mode;
+            m_display->GetMode(&mode);
+            fb_var_screeninfo var;
+            int rc = BuildVar(var, mode, m_display->GetFramebufferSize());
             if (rc != 0)
                 return rc;
-            if (!UserWrite(arg, &info, sizeof(fb_var_screeninfo), proc))
-                return EFAULT;
-            return 0;
+            return UserWrite(arg, &var, sizeof(fb_var_screeninfo), proc) ? 0 : EFAULT;
         }
         case FBIOPUT_VSCREENINFO: {
-            fb_var_screeninfo req, cur;
-            if (!UserRead(arg, &req, sizeof(fb_var_screeninfo), proc))
+            fb_var_screeninfo var;
+            if (!UserRead(arg, &var, sizeof(fb_var_screeninfo), proc))
                 return EFAULT;
 
-            FOSV_VideoMode mode;
-            ScanoutView view;
-            m_fb->GetModeSnapshot(&mode, &view);
-            int rc = BuildVar(cur, mode, view.offset, view.apertureSize);
-            if (rc != 0)
-                return rc;
-
-            if (req.xres == cur.xres && req.yres == cur.yres && req.bits_per_pixel == cur.bits_per_pixel
-                && req.xoffset == cur.xoffset && req.yoffset == cur.yoffset) {
-                cur.activate = req.activate;
-                if (!UserWrite(arg, &cur, sizeof(cur), proc))
-                    return EFAULT;
-                return 0;
-            }
-
-            if (req.xoffset != 0 || req.yoffset != 0)
+            ModeRequest mode;
+            m_display->GetMode(&mode);
+            const uint32_t format = PickFormat(var, mode.layout.format);
+            if (format == FOSV_FORMAT_INVALID)
                 return EINVAL;
+            const bool testOnly = (var.activate & FB_ACTIVATE_MASK) == FB_ACTIVATE_TEST;
 
-            uint32_t fmt = 0;
-            if (FindFormat(req, &fmt) != 0)
-                return EINVAL;
-
-            FrameBuffer geometry = {};
-            geometry.width = req.xres;
-            geometry.height = req.yres;
-            geometry.pixform = PixelFormatFromFOSV(fmt);
-
-            const bool test = (req.activate & FB_ACTIVATE_MASK) == FB_ACTIVATE_MASK;
-            FrameBuffer applied = {};
-            rc = m_fb->SetScanout(geometry, 0, test, &applied);
+            int rc = m_display->SetModeFromKernel(var.xres, var.yres, format, 0, true, &mode);
+            uint64_t offset = 0;
+            if (rc >= 0 && !PanOffset(var, mode.layout, &offset))
+                rc = -EINVAL;
+            if (rc >= 0)
+                rc = m_display->SetModeFromKernel(var.xres, var.yres, format, offset, testOnly, &mode);
             if (rc < 0)
-                return -rc; // SetScanout is negative
+                return FBError(rc);
 
-            fb_var_screeninfo out;
-            rc = BuildVar(out, ModeFromFB(applied), 0, view.apertureSize);
+            rc = BuildVar(var, mode, m_display->GetFramebufferSize());
             if (rc != 0)
                 return rc;
-            out.activate = req.activate;
-            if (!UserWrite(arg, &out, sizeof(out), proc))
-                return EFAULT;
-            return 0;
+            return UserWrite(arg, &var, sizeof(var), proc) ? 0 : EFAULT;
         }
         case FBIOGET_FSCREENINFO: {
-            FOSV_VideoMode mode;
-            ScanoutView view;
-            m_fb->GetModeSnapshot(&mode, &view);
-            fb_fix_screeninfo info;
-            memset(&info, 0, sizeof(fb_fix_screeninfo));
-            strncpy(info.id, "fosfb", sizeof(info.id) / sizeof(char));
-            info.smem_len = static_cast<uint32_t>(MIN(view.apertureSize, UINT64_C(0xFFFFFFFF)));
-            info.type = FB_TYPE_PACKED_PIXELS;
-            info.visual = FB_VISUAL_TRUECOLOR;
-            info.line_length = mode.pitch;
-            info.accel = FB_ACCEL_NONE;
-            if (!UserWrite(arg, &info, sizeof(fb_fix_screeninfo), proc))
-                return EFAULT;
-            return 0;
+            ModeRequest mode;
+            m_display->GetMode(&mode);
+            fb_fix_screeninfo fix;
+            memset(&fix, 0, sizeof(fb_fix_screeninfo));
+            strncpy(fix.id, "fosfb", sizeof(fix.id) / sizeof(char));
+            fix.smem_len = static_cast<uint32_t>(m_display->GetFramebufferSize());
+            fix.type = FB_TYPE_PACKED_PIXELS;
+            fix.visual = FB_VISUAL_TRUECOLOR;
+            fix.ypanstep = (m_display->GetCaps() & FOSV_DCAP_MODESET) != 0 ? 1 : 0;
+            fix.line_length = mode.layout.pitch;
+            fix.accel = FB_ACCEL_NONE;
+            return UserWrite(arg, &fix, sizeof(fb_fix_screeninfo), proc) ? 0 : EFAULT;
         }
         case FBIOPAN_DISPLAY: {
-            fb_var_screeninfo req, cur;
-            if (!UserRead(arg, &req, sizeof(req), proc))
+            fb_var_screeninfo var;
+            if (!UserRead(arg, &var, sizeof(var), proc))
                 return EFAULT;
-            FOSV_VideoMode mode;
-            ScanoutView view;
-            m_fb->GetModeSnapshot(&mode, &view);
-            int rc = BuildVar(cur, mode, view.offset, view.apertureSize);
-            if (rc != 0)
-                return rc;
-            return (req.xoffset == cur.xoffset && req.yoffset == cur.yoffset) ? 0 : EINVAL;
+            ModeRequest mode;
+            m_display->GetMode(&mode);
+            uint64_t offset = 0;
+            if (!PanOffset(var, mode.layout, &offset))
+                return EINVAL;
+            int rc = m_display->SetModeFromKernel(mode.layout.width, mode.layout.height, mode.layout.format, offset, false);
+            return rc < 0 ? FBError(rc) : 0;
         }
         case FBIOBLANK:
             return 0;
@@ -290,7 +268,7 @@ namespace Video {
     int FBDev_Register(Display* display, bool devMGRLocked) {
         if (display == nullptr || g_DeviceManager == nullptr)
             return -ENODEV;
-        if ((display->GetInfo().cap & FOSV_DCAP_LINEAR_FB) == 0)
+        if ((display->GetCaps() & FOSV_DCAP_LINEAR_FB) == 0)
             return 0;
 
         FBDevice* dev = new FBDevice(display, __atomic_fetch_add(&g_nextFBDevID, 1, __ATOMIC_RELAXED));

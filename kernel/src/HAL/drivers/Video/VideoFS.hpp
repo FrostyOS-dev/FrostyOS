@@ -27,6 +27,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 namespace Video {
 
     class Display;
+    class VideoDevice;
 
     class DisplayVNode : public FS::DevTempFSVNode {
     public:
@@ -37,14 +38,30 @@ namespace Video {
         virtual int Close(int flags, const Credential& cred) override;
         virtual int Read(void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential& cred) override;
         virtual int Write(const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten, const Credential& cred) override;
-        virtual int Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) override;
-        virtual int Munmap() override;
-        virtual int Ioctl(size_t op, void* arg, int* result, Process* proc, const Credential& cred) override;
+
+        virtual int OpenDescription(int flags, const Credential& cred, void** priv) override;
+        virtual int CloseDescription(void* priv, int flags, const Credential& cred) override;
+        virtual int MmapDescription(void* priv, uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) override;
+        virtual int IoctlDescription(void* priv, size_t op, void* arg, int* result, Process* proc, const Credential& cred) override;
 
     private:
         Display* m_display;
     };
 
+    class CardVNode final : public FS::DevTempFSVNode {
+    public:
+        CardVNode(FS::VFS* vfs, VideoDevice* device);
+        
+        int Open(int flags, const Credential& cred) override;
+        int Close(int flags, const Credential& cred) override;
+
+        int OpenDescription(int flags, const Credential& cred, void** priv) override;
+        int CloseDescription(void* priv, int flags, const Credential& cred) override;
+        int IoctlDescription(void* priv, size_t op, void* arg, int* result, Process* proc, const Credential& cred) override;
+
+    private:
+        VideoDevice* m_device;
+    };
 }
 
 #endif /* _HAL_VIDEO_FS_HPP */

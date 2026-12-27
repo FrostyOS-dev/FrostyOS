@@ -199,6 +199,7 @@ namespace FS {
         virtual int CloseDescription(void* priv, int flags, const Credential& cred) { return 0; }
         virtual int ReadDescription(void* priv, void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential& cred) { return Read(out, size, flags, offset, bytesRead, cred); }
         virtual int WriteDescription(void* priv, const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten, const Credential& cred) { return Write(in, size, flags, offset, bytesWritten, cred); }
+        virtual int MmapDescription(void* priv, uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred);
         virtual int IoctlDescription(void* priv, size_t op, void* arg, int* result, Process* proc, const Credential& cred) { return Ioctl(op, arg, result, proc, cred); }
         virtual EventWaitQueue* GetPollQueueDescription(void* priv, uint32_t events) { return GetPollQueue(events); }
         virtual uint32_t PollReadyDescription(void* priv, uint32_t events) { return PollReady(events); }
@@ -241,6 +242,7 @@ namespace FS {
 
     // Map a vnode into memory. Flags are assumed to be pre-validated.
     int VFS_MapFile(void* hint, size_t length, VMM::Protection prot, VMM::Protection maxProt, int flags, bool user, VNode* vnode, uint64_t offset, void** addr, VMM::VMM* vmm, const Credential& cred);
+    int VFS_MapObject(void* hint, size_t length, VMM::Protection prot, VMM::Protection maxProt, int flags, bool user, VMM::MemoryObject* obj, uint64_t offset, void** addr, VMM::VMM* vmm);
 
     int VFS_BuildPath(VNode* vnode, char* buf, size_t size, const Credential& cred);
     int VFS_BuildRelativePath(VNode* fromDir, VNode* to, char* buf, size_t size, const Credential& cred);

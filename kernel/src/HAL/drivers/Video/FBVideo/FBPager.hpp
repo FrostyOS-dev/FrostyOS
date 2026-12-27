@@ -32,6 +32,14 @@ namespace Video {
         virtual bool GetPage(VMM::MemoryObject* obj, uint64_t offset, uint64_t* outPhys, bool write) override;
         virtual void FreePage(void* page) override;
     };
+
+    class FBDevPager final : public FBDisplayPager {
+    public:
+        void OnAttach(void* pagerData) override;
+        void OnDetach(void* pagerData) override;
+    };
+
+    extern FBDevPager g_FBDevPager;
 }
 
 #endif /* _HAL_VIDEO_FBPAGER_HPP */

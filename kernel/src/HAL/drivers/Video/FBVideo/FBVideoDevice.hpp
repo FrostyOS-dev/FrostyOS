@@ -42,6 +42,8 @@ namespace Video {
 
         FBDisplayPager* GetPager();
 
+        const char* GetDriverName() const override { return "bootfb"; }
+
     private:
         FBDisplay* m_display;
         FBDisplayPager m_pager;

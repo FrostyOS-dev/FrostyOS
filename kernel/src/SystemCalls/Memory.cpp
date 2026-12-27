@@ -97,15 +97,7 @@ void* sys_mmap(void* addr, size_t length, int prot, int flags, sys_mmapExtraArgs
             return (void*)-EBADF;
         }
 
-        FS::VNode* vnode = desc->GetVNode();
-        if (vnode == nullptr) {
-            desc->Unref();
-            return (void*)-EBADF;
-        }
-    
-        vnode->Lock();
-        int rc = FS::VFS_MapFile(addr, pageCount * PAGE_SIZE, protection, FS::VFS_MaxMapProtection(desc->GetFlagsAndAccess(), flags), flags, true, vnode, kArgs.offset, &mem, vmm, proc->GetCred());
-        vnode->Unlock();
+        int rc = desc->MapFile(addr, pageCount * PAGE_SIZE, protection, FS::VFS_MaxMapProtection(desc->GetFlagsAndAccess(), flags), flags, true, kArgs.offset, &mem, vmm);
         desc->Unref();
         if (rc < 0)
             return (void*)(int64_t)rc;

@@ -16,6 +16,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "Display.hpp"
+#include "VideoDevice.hpp"
 #include "VideoFS.hpp"
 
 #include <errno.h>
@@ -28,8 +29,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <Scheduling/Process.hpp>
 
-#define DISPLAY_OP(op, ...) if (m_display == nullptr) return -ENODEV; return m_display->op(__VA_ARGS__)
-
 namespace Video {
     DisplayVNode::DisplayVNode(FS::VFS* vfs, Display* display) : FS::DevTempFSVNode(vfs, nullptr), m_display(display) {
 
@@ -40,31 +39,68 @@ namespace Video {
     }
 
     int DisplayVNode::Open(int flags, const Credential& cred) {
-        DISPLAY_OP(Open, flags);
+        return 0;
     }
 
     int DisplayVNode::Close(int flags, const Credential& cred) {
-        DISPLAY_OP(Close, flags);
+        return 0;
     }
 
     int DisplayVNode::Read(void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential& cred) {
-        DISPLAY_OP(Read, out, size, flags, offset, bytesRead);
+        return -EINVAL;
     }
 
     int DisplayVNode::Write(const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten, const Credential& cred) {
-        DISPLAY_OP(Write, in, size, flags, offset, bytesWritten);
+        return -EINVAL;
     }
 
-    int DisplayVNode::Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) {
-        DISPLAY_OP(Mmap, offset, size, obj);
+    int DisplayVNode::OpenDescription(int flags, const Credential& cred, void** priv) {
+        DisplayFile* file = nullptr;
+        int rc = m_display->OpenFile(flags, &file);
+        *priv = file;
+        return rc;
     }
 
-    int DisplayVNode::Munmap() {
-        DISPLAY_OP(Munmap);
+    int DisplayVNode::CloseDescription(void* priv, int flags, const Credential& cred) {
+        m_display->CloseFile(static_cast<DisplayFile*>(priv));
+        return 0;
     }
 
-    int DisplayVNode::Ioctl(size_t op, void* arg, int* result, Process* proc, const Credential& cred) {
-        DISPLAY_OP(Ioctl, op, arg, result, proc);
+    int DisplayVNode::MmapDescription(void* priv, uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) {
+        return m_display->MmapFile(static_cast<DisplayFile*>(priv), offset, size, obj);
     }
 
+    int DisplayVNode::IoctlDescription(void* priv, size_t op, void* arg, int* result, Process* proc, const Credential& cred) {
+        *result = 0;
+        return m_display->Ioctl(static_cast<DisplayFile*>(priv), op, arg, proc);
+    }
+
+    CardVNode::CardVNode(FS::VFS* vfs, VideoDevice* device) : FS::DevTempFSVNode(vfs, nullptr), m_device(device) {
+
+    }
+
+    int CardVNode::Open(int flags, const Credential& cred) {
+        return 0;
+    }
+
+    int CardVNode::Close(int flags, const Credential& cred) {
+        return 0;
+    }
+
+    int CardVNode::OpenDescription(int flags, const Credential& cred, void** priv) {
+        CardFile* file = nullptr;
+        int rc = m_device->OpenCard(flags, &file);
+        *priv = file;
+        return rc;
+    }
+
+    int CardVNode::CloseDescription(void* priv, int flags, const Credential& cred) {
+        m_device->CloseCard(static_cast<CardFile*>(priv));
+        return 0;
+    }
+
+    int CardVNode::IoctlDescription(void* priv, size_t op, void* arg, int* result, Process* proc, const Credential& cred) {
+        *result = 0;
+        return m_device->CardIoctl(static_cast<CardFile*>(priv), op, arg, proc);
+    }
 }

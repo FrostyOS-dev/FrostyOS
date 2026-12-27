@@ -27,9 +27,12 @@ namespace Video {
         ~BGADisplay() override;
 
         int Init() override;
+        uint32_t GetCaps() const override;
 
     protected:
-        int ProgramScanout(FrameBuffer& geometry, uint64_t offset, bool testOnly) override;
+        SizeLimits GetSizeLimits() const override;
+        uint32_t GetFormats(FOSV_FormatEntry (&out)[MaxFormats]) const override;
+        int ProgramScanout(FrameBuffer& geometry, const FOSV_ModeTiming& timing, uint64_t offset, bool testOnly) override;
     };
 }
 

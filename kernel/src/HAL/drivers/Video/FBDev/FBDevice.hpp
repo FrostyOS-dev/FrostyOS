@@ -39,13 +39,11 @@ namespace Video {
         int Read(void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential& cred) override;
         int Write(const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten, const Credential& cred) override;
         int Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) override;
-        int Munmap() override;
         int Ioctl(size_t op, void* arg, int* result, Process* proc, const Credential& cred) override;
 
     private:
         DeviceManager::DeviceInfo* m_info;
         Display* m_display;
-        FBDisplay* m_fb;
         uint32_t m_index;
     };
 

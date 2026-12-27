@@ -21,7 +21,10 @@
 #define FB_ACTIVATE_TEST 2
 #define FB_ACTIVATE_MASK 15
 #define FB_VMODE_NONINTERLACED 0
+#define FB_VMODE_INTERLACED 1
 #define FB_BLANK_UNBLANK 0   /* NORMAL=1, VSYNC_SUSPEND=2, HSYNC_SUSPEND=3, POWERDOWN=4 */
+#define FB_SYNC_HOR_HIGH_ACT 1
+#define FB_SYNC_VERT_HIGH_ACT 2
 
 struct fb_bitfield { __u32 offset, length, msb_right; };
 

@@ -255,7 +255,7 @@ namespace Video {
         if (bpp == 0 || bpp > m_maxBPP)
             return -ENOTSUP;
         if (geometry.width == 0 || geometry.height == 0 || geometry.width > m_maxWidth || geometry.height > m_maxHeight)
-            return -EINVAL;
+            return -ENOTSUP;
         if ((geometry.width & 7) != 0)
             return -EINVAL;
 
@@ -343,7 +343,17 @@ namespace Video {
         int rc = ComputeMode(w, h, bpp, offset, target, pitch);
         if (rc < 0)
             return rc;
-        WriteState(target);
+
+        DispiState current;
+        SaveState(current);
+        constexpr uint16_t active = BGADisplayEnabled | BGALinearFBEnabled;
+        const bool sameMode = (current.enable & active) == active && current.xres == target.xres && current.yres == target.yres && current.bpp == target.bpp && current.virtWidth == target.virtWidth;
+        if (sameMode) {
+            WriteRegister(BGAReg::X_OFFSET, target.xOffset);
+            WriteRegister(BGAReg::Y_OFFSET, target.yOffset);
+        } else
+            WriteState(target);
+
         if (!StateMatches(target))
             return -EIO; // the caller restores the previous state
         *pitchOut = pitch;
@@ -367,11 +377,13 @@ namespace Video {
         WriteRegister(BGAReg::XRES, s.xres);
         WriteRegister(BGAReg::YRES, s.yres);
         WriteRegister(BGAReg::BANK, 0);
+        WriteRegister(BGAReg::ENABLE, s.enable | BGANoClearMem);
+
+        // Going from disabled to enabled resets these
         WriteRegister(BGAReg::VIRT_WIDTH, s.virtWidth);
         WriteRegister(BGAReg::VIRT_HEIGHT, s.virtHeight);
         WriteRegister(BGAReg::X_OFFSET, s.xOffset);
         WriteRegister(BGAReg::Y_OFFSET, s.yOffset);
-        WriteRegister(BGAReg::ENABLE, s.enable | BGANoClearMem);
     }
 
     bool BGAVideoDevice::StateMatches(const DispiState& s) {
