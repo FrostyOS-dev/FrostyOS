@@ -4,16 +4,28 @@ set -e
 boot=$1; iso=$2; rootfs=$3; shift 3
 mkdir -p "$rootfs" "$(dirname "$iso")" "$boot/FrostyOS"
 
-changed=
+# Later overlays have priority, but rsync uses the first source that has a file, so reverse them.
+# This has to be a single rsync: with one per overlay, a file that is in two of them gets
+# overwritten by each in turn, which looks like a change on every run.
+first=1
 for src in "$@"; do
-    c=$(rsync -aHi "$src"/ "$rootfs"/ | grep '^[>c<*]' || true)
-    changed="$changed$c"
+    [ -z "$first" ] || set --
+    first=
+    set -- "$src/" "$@"
 done
+
+# Only left behind if a run stops after updating the rootfs but before the initramfs is done
+pending=$rootfs.pending
+interrupted=
+[ ! -f "$pending" ] || interrupted=1
+touch "$pending"
+
+changed=$(rsync -aHi "$@" "$rootfs"/ | grep '^[>c<*]' || true)
 
 manifest=$(cd "$(dirname "$0")" && pwd)/x86_64/ownership.txt
 
 tar_file=$boot/FrostyOS/initramfs.tar
-if [ -n "$changed" ] || [ ! -f "$tar_file" ] || { [ -f "$manifest" ] && [ "$manifest" -nt "$tar_file" ]; }; then
+if [ -n "$changed$interrupted" ] || [ ! -f "$tar_file" ] || { [ -f "$manifest" ] && [ "$manifest" -nt "$tar_file" ]; }; then
     entries=$(mktemp); excludes=$(mktemp)
     trap 'rm -f "$entries" "$excludes"' EXIT
 
@@ -35,7 +47,10 @@ if [ -n "$changed" ] || [ ! -f "$tar_file" ] || { [ -f "$manifest" ] && [ "$mani
 
     mv "$tar_file.tmp" "$tar_file"
 fi
+rm -f "$pending"
 
 if [ ! -f "$iso" ] || [ -n "$(find "$boot" -type f -newer "$iso" -print -quit)" ]; then
-    xorriso -report_about SORRY -as mkisofs -quiet --efi-boot limine-uefi-cd.bin -efi-boot-part --efi-boot-image --protective-msdos-label "$boot" -o "$iso"
+    rm -f "$iso.tmp"
+    xorriso -report_about SORRY -as mkisofs -quiet --efi-boot limine-uefi-cd.bin -efi-boot-part --efi-boot-image --protective-msdos-label "$boot" -o "$iso.tmp"
+    mv "$iso.tmp" "$iso"
 fi

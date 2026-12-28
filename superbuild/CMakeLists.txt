@@ -90,6 +90,7 @@ ExternalProject_Add(os
     CMAKE_GENERATOR Ninja
     CMAKE_ARGS
         -DCMAKE_TOOLCHAIN_FILE=${REPO}/build-scripts/${FROSTYOS_ARCHITECTURE}/toolchain.cmake
+        -DCMAKE_INSTALL_PREFIX=${CMAKE_BINARY_DIR}/os/stage
         -DFROSTYOS_TOOLCHAIN_ROOT=${TOOLCHAIN}/usr/local
         -DFROSTYOS_SYSROOT=${SYSROOT}
         -DFROSTYOS_HOST_TOOLS=${HOST_TOOLS}
