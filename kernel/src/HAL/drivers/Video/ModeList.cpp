@@ -56,7 +56,7 @@ namespace Video {
     }
 
     bool ModeList::Add(const FOSV_ModeTiming& timing) {
-        if (Find(timing) != FOSV_MODE_INDEX_NONE)
+        if (FindSimilar(timing) != FOSV_MODE_INDEX_NONE)
             return true;
         if (m_count >= MaxModes)
             return false;
@@ -105,6 +105,18 @@ namespace Video {
     uint32_t ModeList::FindBySize(uint32_t width, uint32_t height) const {
         for (uint32_t i = 0; i < m_count; i++) {
             if (m_modes[i].hdisplay == width && m_modes[i].vdisplay == height)
+                return i;
+        }
+        return FOSV_MODE_INDEX_NONE;
+    }
+
+    uint32_t ModeList::FindSimilar(const FOSV_ModeTiming& timing) const {
+        const uint32_t refreshHz = (ComputeRefreshMilliHz(timing) + 500) / 1000;
+        for (uint32_t i = 0; i < m_count; i++) {
+            const FOSV_ModeTiming& mode = m_modes[i];
+            if (mode.hdisplay == timing.hdisplay && mode.vdisplay == timing.vdisplay
+                && (mode.refreshMilliHz + 500) / 1000 == refreshHz
+                && ((mode.flags ^ timing.flags) & FOSV_MODE_INTERLACED) == 0)
                 return i;
         }
         return FOSV_MODE_INDEX_NONE;

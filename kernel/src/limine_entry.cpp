@@ -15,10 +15,11 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include "Graphics/Framebuffer.hpp"
-#include "limine.h"
 #include "debug.h"
 #include "kernel.hpp"
+#include "limine.h"
+
+#include <Graphics/Framebuffer.hpp>
 
 #include <Memory/MemoryMap.hpp>
 
@@ -127,6 +128,8 @@ void _start() {
         fb->pitch,
         BuildPixform(fb)
     };
+    g_kernelParams.edid = fb->edid;
+    g_kernelParams.edidSize = fb->edid_size;
     g_kernelParams.MemoryMap = (MemoryMapEntry**)memmap_request.response->entries;
     g_kernelParams.MemoryMapEntryCount = memmap_request.response->entry_count;
     g_kernelParams.RSDP = rsdp_request.response->address;

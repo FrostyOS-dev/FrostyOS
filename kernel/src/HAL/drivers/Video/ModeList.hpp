@@ -41,6 +41,7 @@ namespace Video {
 
         uint32_t Find(const FOSV_ModeTiming& timing) const;
         uint32_t FindBySize(uint32_t width, uint32_t height) const;
+        uint32_t FindSimilar(const FOSV_ModeTiming& timing) const;
 
     private:
         FOSV_ModeTiming m_modes[MaxModes] = {};

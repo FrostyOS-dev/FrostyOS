@@ -151,7 +151,9 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBVideo/FBPager.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBVideo/FBVideoDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/Display.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/EDID.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/ModeList.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/StandardTimings.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/VideoDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/VideoFS.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/VideoIoctl.cpp

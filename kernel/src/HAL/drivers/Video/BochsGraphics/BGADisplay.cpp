@@ -52,6 +52,11 @@ namespace Video {
         return 2;
     }
 
+    bool BGADisplay::ReadEDIDBlock(size_t index, uint8_t* out) {
+        BGAVideoDevice* device = static_cast<BGAVideoDevice*>(GetDevice());
+        return device != nullptr && device->ReadEDIDBlock(index, out);
+    }
+
     int BGADisplay::ProgramScanout(FrameBuffer& geometry, const FOSV_ModeTiming& timing, uint64_t offset, bool testOnly) {
         (void)timing;
 

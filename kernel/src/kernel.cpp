@@ -37,6 +37,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <HAL/drivers/DeviceManager.hpp>
 
+#include <HAL/drivers/Video/FBVideo/FBDisplay.hpp>
+
 #include <Memory/VMM.hpp>
 
 #include <Scheduling/Process.hpp>
@@ -78,6 +80,7 @@ void StartKernel() {
     g_KForegroundColour = Colour(255, 255, 255);
 
     assert(0 == FBConsole_EarlyInit(&g_kernelParams.framebuffer));
+    Video::FBDisplay::SetBootEDID(g_kernelParams.edid, g_kernelParams.edidSize);
 
     KTTY.Init();
     KTTY.SetConsole(g_KFBConsole);

@@ -39,6 +39,8 @@ struct KernelParams {
     uint64_t symbolTableSize;
     void* initramfs;
     uint64_t initramfsSize;
+    void* edid;
+    uint64_t edidSize;
 };
 
 struct KernelStage2Params {

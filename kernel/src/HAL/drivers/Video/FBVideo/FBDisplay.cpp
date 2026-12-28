@@ -19,8 +19,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "FBVideoDevice.hpp"
 
 #include "../Display.hpp"
+#include "../EDID.hpp"
 #include "../Formats.hpp"
 #include "../ModeList.hpp"
+#include "../StandardTimings.hpp"
 #include "../VideoDevice.hpp"
 #include "../VideoFS.hpp"
 
@@ -29,6 +31,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <errno.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 #include <util.h>
 
 #include <frostyos/video.h>
@@ -42,6 +45,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace Video {
     namespace {
+        uint8_t g_bootEDID[EDIDBlockSize];
+        bool g_haveBootEDID = false;
+
         FOSV_ScanoutLayout MakeLayout(const FrameBuffer& fb, uint64_t offset) {
             FOSV_ScanoutLayout layout = {};
             layout.width = static_cast<uint32_t>(fb.width);
@@ -239,6 +245,13 @@ namespace Video {
         return m_device;
     }
 
+    void FBDisplay::SetBootEDID(const void* edid, size_t size) {
+        if (edid == nullptr || size < EDIDBlockSize)
+            return;
+        memcpy(g_bootEDID, edid, EDIDBlockSize);
+        g_haveBootEDID = true;
+    }
+
     SizeLimits FBDisplay::GetSizeLimits() const {
         const uint16_t width = static_cast<uint16_t>(m_bootGeometry.width);
         const uint16_t height = static_cast<uint16_t>(m_bootGeometry.height);
@@ -251,23 +264,6 @@ namespace Video {
             return 0;
         out[0] = {format, 0, FOSV_MOD_LINEAR};
         return 1;
-    }
-
-    void FBDisplay::BuildModes(ModeList& list) {
-        if ((GetCaps() & FOSV_DCAP_MODESET) != 0) {
-            uint32_t count = 0;
-            const FOSV_ModeTiming* modes = GetCommonModes(&count);
-            for (uint32_t i = 0; i < count; i++) {
-                if (IsModeUsable(modes[i]))
-                    list.Add(modes[i]);
-            }
-        }
-
-        const uint32_t width = static_cast<uint32_t>(m_bootGeometry.width);
-        const uint32_t height = static_cast<uint32_t>(m_bootGeometry.height);
-        if (list.FindBySize(width, height) == FOSV_MODE_INDEX_NONE)
-            list.Add(MakeNominalTiming(width, height, VIDEO_DEFAULT_REFRESH_RATE));
-        list.MarkPreferred(list.FindBySize(width, height));
     }
 
     int FBDisplay::ApplyMode(ModeRequest& request, bool testOnly) {
@@ -325,6 +321,43 @@ namespace Video {
             m_listeners[i]->ScanoutResume(this, m_view);
     }
 
+    bool FBDisplay::ReadEDIDBlock(size_t index, uint8_t* out) {
+        if (!g_haveBootEDID || index != 0)
+            return false;
+        memcpy(out, g_bootEDID, EDIDBlockSize);
+        return true;
+    }
+
+    void FBDisplay::BuildModes(ModeList& list, const ModeList* monitor) {
+        const uint32_t width = static_cast<uint32_t>(m_bootGeometry.width);
+        const uint32_t height = static_cast<uint32_t>(m_bootGeometry.height);
+
+        FOSV_ModeTiming boot;
+        GetStandardTiming(width, height, VIDEO_DEFAULT_REFRESH_RATE, true, &boot);
+        if (monitor != nullptr) {
+            uint32_t index = monitor->FindSimilar(boot);
+            if (index == FOSV_MODE_INDEX_NONE)
+                index = monitor->FindBySize(width, height);
+            if (index != FOSV_MODE_INDEX_NONE)
+                boot = *monitor->Get(index);
+        }
+        list.Add(boot);
+
+        if ((GetCaps() & FOSV_DCAP_MODESET) != 0) {
+            if (monitor != nullptr)
+                AddUsableModes(list, monitor->Data(), monitor->Count());
+            uint32_t count = 0;
+            const FOSV_ModeTiming* common = GetCommonModes(&count);
+            AddUsableModes(list, common, count);
+        }
+
+        for (uint32_t i = 0; i < list.Count(); i++) {
+            if ((list.Get(i)->flags & FOSV_MODE_PREFERRED) != 0)
+                return;
+        }
+        list.MarkPreferred(0);
+    }
+
     int FBDisplay::ProgramScanout(FrameBuffer& geometry, const FOSV_ModeTiming& timing, uint64_t offset, bool testOnly) {
         (void)testOnly;
         if (geometry.pixform != m_bootGeometry.pixform || offset != m_bootOffset || geometry.width > m_bootGeometry.width || geometry.height > m_bootGeometry.height)
@@ -366,5 +399,12 @@ namespace Video {
         obj->kind = VMM::ObjectKind::Backed;
         obj->defaultCache = VMM::CacheType::WRITE_COMBINING;
         return obj;
+    }
+
+    void FBDisplay::AddUsableModes(ModeList& list, const FOSV_ModeTiming* modes, uint32_t count) {
+        for (uint32_t i = 0; i < count; i++) {
+            if (IsModeUsable(modes[i]))
+                list.Add(modes[i]);
+        }
     }
 }

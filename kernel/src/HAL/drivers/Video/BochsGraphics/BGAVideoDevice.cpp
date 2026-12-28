@@ -21,6 +21,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "../FBVideo/FBDisplay.hpp"
 #include "../FBVideo/FBVideoDevice.hpp"
 
+#include "../EDID.hpp"
 #include "../VideoDevice.hpp"
 
 #include "../../PCI.hpp"
@@ -55,6 +56,7 @@ namespace Video {
 
         constexpr uint64_t BGAMMIOSize        = 0x1000;
         constexpr uint64_t BGAMMIODispiOffset = 0x0500;
+        constexpr size_t   BGAMMIOEDIDSize    = 0x0400;
 
         PixelFormat FormatForBPP(uint8_t bpp, uint64_t& bytesPerPixel) {
             switch (bpp) {
@@ -234,6 +236,7 @@ namespace Video {
         int rc = display->Configure(fb, m_vramPhys, m_vramSize, offset);
         if (rc >= 0) {
             SetDisplay(display);
+            display->LoadEDID();
             rc = display->Init();
         }
         if (rc >= 0)
@@ -281,6 +284,15 @@ namespace Video {
             return rc;
         geometry.pitch = pitch;
         return ESUCCESS;
+    }
+
+    bool BGAVideoDevice::ReadEDIDBlock(size_t index, uint8_t* out) {
+        const size_t offset = index * EDIDBlockSize;
+        if (m_mmio == nullptr || offset + EDIDBlockSize > BGAMMIOEDIDSize)
+            return false;
+        for (size_t i = 0; i < EDIDBlockSize; i++)
+            out[i] = m_mmio[offset + i];
+        return true;
     }
 
     uint16_t BGAVideoDevice::ReadRegister(BGAReg reg) {

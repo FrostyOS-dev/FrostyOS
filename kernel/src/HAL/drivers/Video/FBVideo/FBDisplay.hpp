@@ -81,14 +81,18 @@ namespace Video {
         void SetDevice(FBVideoDevice* device);
         FBVideoDevice* GetDevice() const;
 
+        static void SetBootEDID(const void* edid, size_t size);
+
     protected:
         SizeLimits GetSizeLimits() const override;
         uint32_t GetFormats(FOSV_FormatEntry (&out)[MaxFormats]) const override;
-        void BuildModes(ModeList& list) override;
         int ApplyMode(ModeRequest& request, bool testOnly) override;
         VMM::MemoryObject* CreateFramebufferObject(bool fbdev) override;
         void HideConsole() override;
         void ShowConsole() override;
+
+        bool ReadEDIDBlock(size_t index, uint8_t* out) override;
+        void BuildModes(ModeList& list, const ModeList* monitor) override;
 
         virtual int ProgramScanout(FrameBuffer& geometry, const FOSV_ModeTiming& timing, uint64_t offset, bool testOnly);
 
@@ -99,6 +103,8 @@ namespace Video {
         bool FitsAperture(const FrameBuffer& geometry, uint64_t offset) const;
         bool IsModeUsable(const FOSV_ModeTiming& timing);
         VMM::MemoryObject* CreateApertureObject(VMM::DefaultPager* pager);
+
+        void AddUsableModes(ModeList& list, const FOSV_ModeTiming* modes, uint32_t count);
 
         FrameBuffer m_bootGeometry;
         uint64_t m_bootOffset;

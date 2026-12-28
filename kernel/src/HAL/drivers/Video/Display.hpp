@@ -101,19 +101,25 @@ namespace Video {
         void FBDevAttach();
         void FBDevDetach();
 
+        void LoadEDID(); // once, before Init.
+        int CopyEDID(uint8_t** out, uint32_t* size, uint32_t* generation); // caller frees *out with delete[]
+        int SetPreferredMode();
+
     protected:
         void Lock() const;
         void Unlock() const;
 
         virtual SizeLimits GetSizeLimits() const = 0;
         virtual uint32_t GetFormats(FOSV_FormatEntry (&out)[MaxFormats]) const = 0;
-        virtual void BuildModes(ModeList& list) = 0;
         virtual int ApplyMode(ModeRequest& request, bool testOnly) = 0;
         virtual VMM::MemoryObject* CreateFramebufferObject(bool fbdev);
         virtual void HideConsole();
         virtual void ShowConsole();
 
         void RebuildModes();
+
+        virtual bool ReadEDIDBlock(size_t index, uint8_t* out);
+        virtual void BuildModes(ModeList& list, const ModeList* monitor) = 0;
 
         ModeList m_modes;
         FOSV_ModeTiming m_timing;
@@ -138,6 +144,9 @@ namespace Video {
         uint32_t m_fbdevMappings;
         VMM::MemoryObject* m_masterObj;
         VMM::MemoryObject* m_fbdevObj;
+        uint8_t* m_edid;
+        uint32_t m_edidSize;
+        uint16_t m_widthMM, m_heightMM;
     };
 }
 

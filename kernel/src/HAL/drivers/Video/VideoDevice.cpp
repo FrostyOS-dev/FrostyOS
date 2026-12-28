@@ -100,7 +100,7 @@ namespace Video {
         FBDev_Register(display, devMGRLocked);
         
         char name[32];
-        snprintf(name, 32, "display%lu", id);
+        snprintf(name, 32, "display%u", id);
         
         DeviceManager::CreateParams params{};
         params.info = m_info;
@@ -414,7 +414,13 @@ namespace Video {
                 return -ENODEV;
         }
 
-        return FBConsole_FullInit(display);
+        int rc = FBConsole_FullInit(display);
+        if (rc < 0)
+            return rc;
+
+        rc = display->SetPreferredMode();
+        if (rc < 0)
+            printf("Video: can't switch to the preferred mode (%d)\n", rc);
+        return ESUCCESS;
     }
-    
 }

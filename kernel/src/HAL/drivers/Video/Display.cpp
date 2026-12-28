@@ -16,6 +16,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "Display.hpp"
+#include "EDID.hpp"
 #include "ModeList.hpp"
 #include "VideoDevice.hpp"
 #include "VideoFS.hpp"
@@ -44,7 +45,7 @@ namespace Video {
         }
     }
 
-    Display::Display(uint64_t id) : m_modes(), m_timing(), m_layout(), m_owner(DisplayOwner::Console), m_id(id), m_vnode(nullptr), m_videoDevice(nullptr), m_generation(0), m_consoleMode(), m_fbdevMappings(0), m_masterObj(nullptr), m_fbdevObj(nullptr) {
+    Display::Display(uint64_t id) : m_modes(), m_timing(), m_layout(), m_owner(DisplayOwner::Console), m_id(id), m_vnode(nullptr), m_videoDevice(nullptr), m_generation(0), m_consoleMode(), m_fbdevMappings(0), m_masterObj(nullptr), m_fbdevObj(nullptr), m_edid(nullptr), m_edidSize(0), m_widthMM(0), m_heightMM(0) {
 
     }
 
@@ -53,6 +54,8 @@ namespace Video {
             VMM::ReleaseMemoryObject(m_masterObj);
         if (m_fbdevObj != nullptr)
             VMM::ReleaseMemoryObject(m_fbdevObj);
+        if (m_edid != nullptr)
+            delete[] m_edid;
     }
 
     int Display::Init() {
@@ -132,7 +135,10 @@ namespace Video {
 
         Lock();
         const SizeLimits limits = GetSizeLimits();
-        out->caps = GetCaps();
+        out->caps = GetCaps() | (m_edid != nullptr ? FOSV_DCAP_EDID : 0u);
+        out->edidSize = m_edidSize;
+        out->widthMM = m_widthMM;
+        out->heightMM = m_heightMM;
         out->state = FOSV_DSTATE_CONNECTED;
         out->generation = m_generation;
         out->modeCount = m_modes.Count();
@@ -286,6 +292,77 @@ namespace Video {
         Unlock();
     }
 
+    void Display::LoadEDID() {
+        uint8_t start[2 * EDIDBlockSize];
+        if (!ReadEDIDBlock(0, start) || !EDID_IsBaseBlockValid(start))
+            return;
+
+        size_t blocks = 1;
+        size_t count = EDID_BlockCount(start, EDIDBlockSize);
+        if (count > 1 && ReadEDIDBlock(1, start + EDIDBlockSize) && EDID_IsBlockValid(start + EDIDBlockSize)) {
+            blocks = 2;
+            count = EDID_BlockCount(start, sizeof(start));
+        }
+
+        uint8_t* edid = new uint8_t[count * EDIDBlockSize];
+        if (edid == nullptr)
+            return;
+        memcpy(edid, start, blocks * EDIDBlockSize);
+        for (; blocks < count; blocks++) {
+            uint8_t* next = edid + blocks * EDIDBlockSize;
+            if (!ReadEDIDBlock(blocks, next) || !EDID_IsBlockValid(next))
+                break;
+        }
+
+        m_edid = edid;
+        m_edidSize = static_cast<uint32_t>(blocks * EDIDBlockSize);
+    }
+
+    int Display::CopyEDID(uint8_t** out, uint32_t* size, uint32_t* generation) {
+        *out = nullptr;
+        int rc = ESUCCESS;
+
+        Lock();
+        *size = m_edidSize;
+        *generation = m_generation;
+        if (m_edid != nullptr) {
+            *out = new uint8_t[m_edidSize];
+            if (*out != nullptr)
+                memcpy(*out, m_edid, m_edidSize);
+            else
+                rc = -ENOMEM;
+        }
+        Unlock();
+        return rc;
+    }
+
+    int Display::SetPreferredMode() {
+        Lock();
+        int rc = -ENOENT;
+        const FOSV_ModeTiming* mode = m_modes.Get(0);
+        if (m_owner != DisplayOwner::Console)
+            rc = -EBUSY;
+        else if (mode != nullptr && SameTiming(*mode, m_timing))
+            rc = ESUCCESS;
+        else if (mode != nullptr) {
+            ModeRequest request;
+            FillCurrentMode(&request);
+            request.timing = *mode;
+            request.offset = 0;
+            rc = SetModeLocked(request, false);
+
+            FOSV_FormatEntry formats[MaxFormats];
+            const uint32_t count = GetFormats(formats);
+            for (uint32_t i = 0; i < count && rc < 0; i++) {
+                request.format = formats[i].format;
+                request.modifier = formats[i].modifier;
+                rc = SetModeLocked(request, false);
+            }
+        }
+        Unlock();
+        return rc;
+    }
+
     void Display::Lock() const {
         m_videoDevice->GetLock().Lock();
     }
@@ -305,11 +382,29 @@ namespace Video {
     }
 
     void Display::RebuildModes() {
+        EDIDInfo* edid = nullptr;
+        if (m_edid != nullptr) {
+            edid = new EDIDInfo;
+            if (edid != nullptr && EDID_Parse(m_edid, m_edidSize, edid) < 0) {
+                delete edid;
+                edid = nullptr;
+            }
+        }
+
+        m_widthMM = edid != nullptr ? edid->widthMM : 0;
+        m_heightMM = edid != nullptr ? edid->heightMM : 0;
         m_modes.Clear();
-        BuildModes(m_modes);
+        BuildModes(m_modes, edid != nullptr ? &edid->modes : nullptr);
         m_modes.Sort();
+        if (edid != nullptr)
+            delete edid;
+
         if (++m_generation == 0)
             m_generation = 1;
+    }
+
+    bool Display::ReadEDIDBlock(size_t index, uint8_t* out) {
+        return false;
     }
 
     void Display::FillCurrentMode(ModeRequest* out) {

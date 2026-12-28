@@ -40,6 +40,7 @@ namespace Video {
         SetInfo(info);
         if (m_display == nullptr)
             return -ENODEV;
+        m_display->LoadEDID();
         int rc = m_display->Init();
         if (rc < 0)
             return rc;

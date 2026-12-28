@@ -122,10 +122,15 @@ namespace Video {
         }
 
         int GetEDID(Display* display, DisplayFile*, void* arg, Process* proc) { // no EDID parser yet, so empty for now
-            FOSV_FormatEntry formats[Display::MaxFormats];
+            uint8_t* edid = nullptr;
+            uint32_t size = 0;
             uint32_t generation = 0;
-            display->CopyFormats(formats, &generation); // only for the generation
-            return WriteArray(static_cast<FOSV_ArrayArg*>(arg), nullptr, 0, 1, generation, proc);
+            int rc = display->CopyEDID(&edid, &size, &generation);
+            if (rc < 0)
+                return -rc;
+            rc = WriteArray(static_cast<FOSV_ArrayArg*>(arg), edid, size, 1, generation, proc);
+            delete[] edid;
+            return rc;
         }
 
         int SetMode(Display* display, DisplayFile* file, void* arg, Process*) {

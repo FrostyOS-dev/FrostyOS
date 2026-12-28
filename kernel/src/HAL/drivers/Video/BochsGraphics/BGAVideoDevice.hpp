@@ -52,6 +52,8 @@ namespace Video {
         SizeLimits GetSizeLimits() const { return {64, 64, m_maxWidth, m_maxHeight}; }
         const char* GetDriverName() const override { return "bga"; }
 
+        bool ReadEDIDBlock(size_t index, uint8_t* out);
+
     protected:
         uint16_t m_maxWidth = 0, m_maxHeight = 0;
         uint8_t m_maxBPP = 0;

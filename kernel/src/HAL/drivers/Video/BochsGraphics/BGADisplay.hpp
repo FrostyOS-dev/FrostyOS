@@ -32,6 +32,9 @@ namespace Video {
     protected:
         SizeLimits GetSizeLimits() const override;
         uint32_t GetFormats(FOSV_FormatEntry (&out)[MaxFormats]) const override;
+
+        bool ReadEDIDBlock(size_t index, uint8_t* out) override;
+
         int ProgramScanout(FrameBuffer& geometry, const FOSV_ModeTiming& timing, uint64_t offset, bool testOnly) override;
     };
 }
