@@ -15,6 +15,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include <algorithm>
 #include <memory>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,6 +39,7 @@ int main(int argc, char** argv) {
     const char* socketPath = "/run/wm";
     size_t exitAfter = 0;
     uint32_t timeoutSeconds = 0;
+    unsigned int modeWidth = 0, modeHeight = 0;
 
     for (int i = 1; i < argc; i++) {
         bool hasArg = i + 1 < argc;
@@ -47,6 +49,12 @@ int main(int argc, char** argv) {
             exitAfter = (size_t)atoi(argv[++i]);
         else if (strcmp(argv[i], "--timeout") == 0 && hasArg)
             timeoutSeconds = (uint32_t)atoi(argv[++i]);
+        else if (strcmp(argv[i], "--mode") == 0 && hasArg) {
+            if (sscanf(argv[++i], "%ux%u", &modeWidth, &modeHeight) != 2 || modeWidth == 0 || modeHeight == 0) {
+                fprintf(stderr, "bad mode: %s\n", argv[i]);
+                return 2;
+            }
+        }
         else {
             fprintf(stderr, "bad argument: %s\n", argv[i]);
             return 2;
@@ -74,6 +82,20 @@ int main(int argc, char** argv) {
     if (!backend->Initialise()) {
         fprintf(stderr, "No usable displays\n");
         return 1;
+    }
+
+    for (size_t i = 0; modeWidth != 0 && i < backend->DisplayCount(); i++) {
+        auto& d = backend->GetDisplay(i);
+        if (d.CurrentMode().width == modeWidth && d.CurrentMode().height == modeHeight)
+            continue;
+        const auto& modes = d.Modes();
+        auto it = std::find_if(modes.begin(), modes.end(), [&](const WM::VideoModeInfo& m) {
+            return m.width == modeWidth && m.height == modeHeight;
+        });
+        if (it == modes.end())
+            fprintf(stderr, "%s has no %ux%u mode\n", d.Name().c_str(), modeWidth, modeHeight);
+        else
+            d.SetMode((size_t)(it - modes.begin()));
     }
 
     for (size_t i = 0; i < backend->DisplayCount(); i++) {

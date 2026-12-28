@@ -221,9 +221,12 @@ namespace WM {
             g_quit = 1;
         });
         actions.Register("focus-next", [this]() -> void {
-            const auto& floating = bands.Of(Band::Floating);
-            if (floating.size() > 1)
-                SetFocus(floating.front(), true);
+            for (WindowObj* w : bands.Of(Band::Floating)) {
+                if (w->current == nullptr)
+                    continue;
+                SetFocus(w, true);
+                break;
+            }
         });
 
         DamageCursor();
@@ -551,6 +554,8 @@ namespace WM {
             UpdatePointerFocus();
             if (w.role == Role::Layer)
                 MarkLayoutDirty(w.output);
+            else if (w.current == nullptr && keyboardFocus == &w)
+                SetFocus(TopNormalWindow(), false); // a window that hides itself gives the keyboard back
         }
 
         if (w.role == Role::Layer && (mapStateChanged || keyboardModeChanged))
@@ -717,7 +722,7 @@ namespace WM {
     }
 
     WindowObj* Server::TopNormalWindow() {
-        return bands.FindTopDown([](WindowObj* w) { return w->role == Role::Normal; });
+        return bands.FindTopDown([](WindowObj* w) { return w->role == Role::Normal && w->current != nullptr; });
     }
 
     bool Server::MayCreateLayer(const Client& c, LayerKind kind) const {

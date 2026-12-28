@@ -36,6 +36,12 @@ namespace WM {
         PixelFormat format = PixelFormat::Unknown;
     };
 
+    struct VideoModeInfo {
+        uint32_t width = 0;
+        uint32_t height = 0;
+        uint32_t refreshRate = 0; // 0 = unknown
+    };
+
     class VideoDisplay {
     public:
         virtual ~VideoDisplay() = default;
@@ -46,8 +52,8 @@ namespace WM {
         virtual void Present(const uint32_t* src, size_t srcStride, const Rect& area) = 0;
 
         virtual bool CanSetMode() const { return false; }
-        virtual const std::vector<VideoMode>& Modes() const {
-            static const std::vector<VideoMode> none;
+        virtual const std::vector<VideoModeInfo>& Modes() const {
+            static const std::vector<VideoModeInfo> none;
             return none;
         }
         virtual bool SetMode(size_t index) {
@@ -78,6 +84,7 @@ namespace WM {
     protected:
         bool AttachFramebuffer(void* base, size_t size, const VideoMode& mode);
         void DetachFramebuffer();
+        void Clear();
 
     private:
         uint8_t* m_fb = nullptr;

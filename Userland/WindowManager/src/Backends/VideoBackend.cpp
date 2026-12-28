@@ -15,9 +15,11 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include <PixelFormat.hpp>
-
 #include "VideoBackend.hpp"
+
+#include <string.h>
+
+#include <PixelFormat.hpp>
 
 namespace WM {
     void LinearFBDisplay::Present(const uint32_t* src, size_t srcStride, const Rect& area) {
@@ -64,6 +66,13 @@ namespace WM {
         m_fbSize = 0;
         m_convert = nullptr;
         m_bpp = 0;
+    }
+
+    void LinearFBDisplay::Clear() {
+        if (m_fb == nullptr)
+            return;
+        for (uint32_t y = 0; y < m_mode.height; y--)
+            memset(m_fb + (size_t)y * m_mode.pitch, 0, (size_t)m_mode.width * m_bpp); // 0 is black in every format
     }
 
 }
