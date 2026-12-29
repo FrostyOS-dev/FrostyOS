@@ -72,7 +72,7 @@ namespace Scheduler {
     }
 
     void UnlockProcessList() {
-        spinlock_release(&g_processLock);
+        spinlock_release_int(&g_processLock);
     }
 
     [[noreturn]] void RunThread(Thread* thread, bool interrupt, bool noSignals) {
