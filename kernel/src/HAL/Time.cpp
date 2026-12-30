@@ -18,7 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "Processor.hpp"
 #include "Time.hpp"
 
-#include "drivers/HPET.hpp"
+#include <Drivers/HPET.hpp>
 
 #include <spinlock.h>
 #include <stdint.h>
@@ -29,10 +29,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Scheduling/Thread.hpp>
 
 #ifdef __x86_64__
-#include <arch/x86_64/CMOS.hpp>
-#include <arch/x86_64/Processor.hpp>
+#include <Arch/x86_64/CMOS.hpp>
+#include <Arch/x86_64/Processor.hpp>
 
-#include <arch/x86_64/interrupts/APIC/LocalAPIC.hpp>
+#include <Arch/x86_64/Interrupts/APIC/LocalAPIC.hpp>
 #endif
 
 uint64_t g_halTimerTicks = 0; // in ms

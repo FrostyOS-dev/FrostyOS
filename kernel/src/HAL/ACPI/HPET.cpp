@@ -17,7 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "HPET.hpp"
 
-#include "../drivers/HPET.hpp"
+#include <Drivers/HPET.hpp>
 
 #include <assert.h>
 #include <stdint.h>

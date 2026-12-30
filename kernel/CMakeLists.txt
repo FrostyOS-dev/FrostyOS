@@ -62,71 +62,97 @@ target_compile_options(uacpi
 
 if(FROSTYOS_ARCHITECTURE STREQUAL "x86_64")
     set(kernel_sources
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/interrupts/APIC/IOAPIC.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/interrupts/APIC/IPI.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/interrupts/APIC/LocalAPIC.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/interrupts/IDT.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/interrupts/IDT.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/interrupts/IRQ.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/interrupts/ISR.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/interrupts/ISR.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/interrupts/NMI.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/interrupts/PIC.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Memory/PageFault.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Memory/PageMapper.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Memory/PageTables.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Memory/PagingInit.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Memory/PagingUtil.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Memory/PagingUtil.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Memory/PAT.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Scheduling/Task.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Scheduling/TaskUtil.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/8042PS2Controller.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/APTrampoline.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/ArchDefs.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/CMOS.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/CPUID.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/CPUMask.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/CPUTable.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/E9.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/GDT.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/GDT.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/IO.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/KernelSymbols.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/MSR.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Panic.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Panic.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/PIT.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Processor.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Processor.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Serial.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Stack.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/start.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Syscall.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/Syscall.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/TSC.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/src/arch/x86_64/TSC.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Interrupts/APIC/IOAPIC.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Interrupts/APIC/IPI.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Interrupts/APIC/LocalAPIC.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Interrupts/IDT.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Interrupts/IDT.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Interrupts/IRQ.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Interrupts/ISR.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Interrupts/ISR.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Interrupts/NMI.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Interrupts/PIC.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Memory/PageFault.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Memory/PageMapper.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Memory/PageTables.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Memory/PagingInit.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Memory/PagingUtil.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Memory/PagingUtil.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Memory/PAT.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Scheduling/Task.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Scheduling/TaskUtil.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/8042PS2Controller.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/APTrampoline.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/ArchDefs.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/CMOS.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/CPUID.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/CPUMask.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/CPUTable.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/E9.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/GDT.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/GDT.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/IO.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/KernelSymbols.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/MSR.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Panic.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Panic.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/PIT.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Processor.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Processor.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Serial.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Stack.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/start.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Syscall.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/Syscall.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/TSC.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/src/Arch/x86_64/TSC.cpp
     )
 
     set(kernel_lib_sources
         ${kernel_lib_sources}
-        ${CMAKE_CURRENT_SOURCE_DIR}/lib/src/arch/x86_64/math.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/lib/src/arch/x86_64/spinlock.asm
-        ${CMAKE_CURRENT_SOURCE_DIR}/lib/src/arch/x86_64/util.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/lib/src/Arch/x86_64/math.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/lib/src/Arch/x86_64/spinlock.asm
+        ${CMAKE_CURRENT_SOURCE_DIR}/lib/src/Arch/x86_64/util.asm
     )
 endif()
 
 set(kernel_sources
     ${kernel_sources}
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Exec/ELF.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/fs/DevTempFS/DevTempFS.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/fs/TempFS/TempFS.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/fs/TempFS/TempFSPager.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/fs/FDManager.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/fs/FileDescriptor.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/fs/InitRAMFS.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/fs/Pipe.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/fs/VFS.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FS/DevTempFS/DevTempFS.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FS/TempFS/TempFS.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FS/TempFS/TempFSPager.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FS/FDManager.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FS/FileDescriptor.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FS/InitRAMFS.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FS/Pipe.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/FS/VFS.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/BasicDevices/NullDevice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/BasicDevices/ZeroDevice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/PS2/PS2Controller.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/PS2/PS2Keyboard.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/PS2/PS2Mouse.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/InputClient.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/InputDevice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/InputEvent.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/BochsGraphics/BGADisplay.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/BochsGraphics/BGAVideoDevice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/FBDev/FBDevice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/FBVideo/FBDisplay.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/FBVideo/FBPager.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/FBVideo/FBVideoDevice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/Display.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/EDID.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/ModeList.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/StandardTimings.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/VideoDevice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/VideoFS.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Video/VideoIoctl.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/DeviceManager.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/HPET.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/PCI.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/SerialDevice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/VMTestDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Graphics/Framebuffer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Graphics/VGAFont.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/ACPI/FADT.cpp
@@ -136,32 +162,6 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/ACPI/MCFG.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/ACPI/Sleep.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/ACPI/uACPIAPI.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/BasicDevices/NullDevice.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/BasicDevices/ZeroDevice.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Input/PS2/PS2Controller.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Input/PS2/PS2Keyboard.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Input/PS2/PS2Mouse.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Input/InputClient.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Input/InputDevice.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Input/InputEvent.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/BochsGraphics/BGADisplay.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/BochsGraphics/BGAVideoDevice.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBDev/FBDevice.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBVideo/FBDisplay.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBVideo/FBPager.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/FBVideo/FBVideoDevice.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/Display.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/EDID.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/ModeList.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/StandardTimings.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/VideoDevice.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/VideoFS.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/Video/VideoIoctl.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/DeviceManager.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/HPET.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/PCI.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/SerialDevice.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/drivers/VMTestDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/HAL.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/Power.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/HAL/Time.cpp
@@ -179,8 +179,8 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Memory/VMSelfTest.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Net/Socket.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Net/UnixSocket.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/sanitisers/sanitisers.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/sanitisers/ubsan.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Sanitisers/sanitisers.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Sanitisers/ubsan.c
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Scheduling/Event.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Scheduling/Process.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Scheduling/Scheduler.cpp
@@ -195,17 +195,17 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/SystemCalls/Socket.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/SystemCalls/SystemCall.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/SystemCalls/Time.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/Input/KBDInputSource.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/Input/KBDTranslator.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/PTY/PTMXDevice.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/PTY/PTY.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/CTTYDevice.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/FBConsole.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/GraphicalTTY.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/JobControl.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/SerialTTY.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/Termios.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/src/tty/TTY.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/TTY/Input/KBDInputSource.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/TTY/Input/KBDTranslator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/TTY/PTY/PTMXDevice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/TTY/PTY/PTY.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/TTY/CTTYDevice.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/TTY/FBConsole.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/TTY/GraphicalTTY.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/TTY/JobControl.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/TTY/SerialTTY.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/TTY/Termios.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/TTY/TTY.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/debug.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/kernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/KernelSymbols.cpp

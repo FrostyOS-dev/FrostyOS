@@ -22,32 +22,32 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "ACPI/FADT.hpp"
 #include "ACPI/Init.hpp"
 
-#include "drivers/BasicDevices/NullDevice.hpp"
-#include "drivers/BasicDevices/ZeroDevice.hpp"
+#include <Drivers/BasicDevices/NullDevice.hpp>
+#include <Drivers/BasicDevices/ZeroDevice.hpp>
 
-#include "drivers/Input/PS2/PS2Controller.hpp"
+#include <Drivers/Input/PS2/PS2Controller.hpp>
 
-#include "drivers/Input/InputEvent.hpp"
+#include <Drivers/Input/InputEvent.hpp>
 
-#include "drivers/Video/VideoDevice.hpp"
+#include <Drivers/Video/VideoDevice.hpp>
 
-#include "drivers/DeviceManager.hpp"
-#include "drivers/PCI.hpp"
+#include <Drivers/DeviceManager.hpp>
+#include <Drivers/PCI.hpp>
 
 #ifdef VM_TEST
-#include "drivers/VMTestDevice.hpp"
+#include <Drivers/VMTestDevice.hpp>
 #endif
 
 #ifdef __x86_64__
-#include <arch/x86_64/interrupts/IRQ.hpp>
+#include <Arch/x86_64/Interrupts/IRQ.hpp>
 
-#include <arch/x86_64/interrupts/APIC/IOAPIC.hpp>
+#include <Arch/x86_64/Interrupts/APIC/IOAPIC.hpp>
 #endif
 
-#include <tty/PTY/PTMXDevice.hpp>
+#include <TTY/PTY/PTMXDevice.hpp>
 
-#include <tty/CTTYDevice.hpp>
-#include <tty/TTY.hpp>
+#include <TTY/CTTYDevice.hpp>
+#include <TTY/TTY.hpp>
 
 void HAL_EarlyInit(uint64_t HHDMOffset, MemoryMapEntry** memoryMap, uint64_t memoryMapEntryCount, PagingMode pagingMode, uint64_t kernelVirtual, uint64_t kernelPhysical, void* RSDP) {
     g_BSP->Init(HHDMOffset, memoryMap, memoryMapEntryCount, pagingMode, kernelVirtual, kernelPhysical);

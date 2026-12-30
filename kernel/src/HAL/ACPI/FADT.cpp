@@ -29,7 +29,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #pragma GCC diagnostic pop
 
 #ifdef __x86_64__
-#include <arch/x86_64/CMOS.hpp>
+#include <Arch/x86_64/CMOS.hpp>
 #endif
 
 bool g_ps2ControllerExists = false;

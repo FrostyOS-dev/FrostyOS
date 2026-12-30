@@ -25,11 +25,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <util.h>
 
 #ifdef __x86_64__
-#include <arch/x86_64/ArchDefs.h>
-#include <arch/x86_64/IO.h>
+#include <Arch/x86_64/ArchDefs.h>
+#include <Arch/x86_64/IO.h>
 
-#include <arch/x86_64/Memory/PageTables.hpp>
-#include <arch/x86_64/Memory/PagingInit.hpp>
+#include <Arch/x86_64/Memory/PageTables.hpp>
+#include <Arch/x86_64/Memory/PagingInit.hpp>
 #endif
 
 #pragma GCC diagnostic push

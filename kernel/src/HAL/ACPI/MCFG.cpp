@@ -17,7 +17,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "MCFG.hpp"
 
-#include "../drivers/PCI.hpp"
+#include <Drivers/PCI.hpp>
 
 #include <assert.h>
 #include <stdint.h>

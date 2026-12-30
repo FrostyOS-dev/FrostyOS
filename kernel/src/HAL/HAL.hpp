@@ -23,12 +23,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Memory/MemoryMap.hpp>
 
 #ifdef __x86_64__
-#include <arch/x86_64/interrupts/IRQ.hpp>
+#include <Arch/x86_64/Interrupts/IRQ.hpp>
 
-#include <arch/x86_64/Memory/PagingUtil.hpp>
+#include <Arch/x86_64/Memory/PagingUtil.hpp>
 
-#include <arch/x86_64/ArchDefs.h>
-#include <arch/x86_64/Panic.hpp>
+#include <Arch/x86_64/ArchDefs.h>
+#include <Arch/x86_64/Panic.hpp>
 
 typedef x86_64_PagingMode PagingMode;
 typedef x86_64_Registers CPU_Registers;

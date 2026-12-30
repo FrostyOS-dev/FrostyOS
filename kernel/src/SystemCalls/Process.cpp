@@ -23,8 +23,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <Exec/ELF.hpp>
 
-#include <fs/FDManager.hpp>
-#include <fs/VFS.hpp>
+#include <FS/FDManager.hpp>
+#include <FS/VFS.hpp>
 
 #include <Memory/PageMapper.hpp>
 #include <Memory/VMM.hpp>
@@ -35,10 +35,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Scheduling/Scheduler.hpp>
 #include <Scheduling/Thread.hpp>
 
-#include <tty/JobControl.hpp>
+#include <TTY/JobControl.hpp>
 
 #ifdef __x86_64__
-#include <arch/x86_64/Scheduling/TaskUtil.hpp>
+#include <Arch/x86_64/Scheduling/TaskUtil.hpp>
 #endif
 
 #define WNOHANG 1

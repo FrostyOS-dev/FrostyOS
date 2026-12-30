@@ -22,8 +22,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <string.h>
 #include <util.h>
 
-#include <fs/FileDescriptor.hpp>
-#include <fs/VFS.hpp>
+#include <FS/FileDescriptor.hpp>
+#include <FS/VFS.hpp>
 
 #include <asm/ioctls.h>
 

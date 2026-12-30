@@ -28,16 +28,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <Exec/ELF.hpp>
 
-#include <fs/TempFS/TempFS.hpp>
+#include <FS/TempFS/TempFS.hpp>
 
-#include <fs/InitRAMFS.hpp>
-#include <fs/VFS.hpp>
+#include <FS/InitRAMFS.hpp>
+#include <FS/VFS.hpp>
 
 #include <HAL/HAL.hpp>
 
-#include <HAL/drivers/DeviceManager.hpp>
+#include <Drivers/DeviceManager.hpp>
 
-#include <HAL/drivers/Video/FBVideo/FBDisplay.hpp>
+#include <Drivers/Video/FBVideo/FBDisplay.hpp>
 
 #include <Memory/VMM.hpp>
 
@@ -45,12 +45,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Scheduling/Scheduler.hpp>
 #include <Scheduling/Thread.hpp>
 
-#include <tty/FBConsole.hpp>
-#include <tty/GraphicalTTY.hpp>
-#include <tty/TTY.hpp>
+#include <TTY/FBConsole.hpp>
+#include <TTY/GraphicalTTY.hpp>
+#include <TTY/TTY.hpp>
 
 #ifdef __x86_64__
-#include <arch/x86_64/KernelSymbols.hpp>
+#include <Arch/x86_64/KernelSymbols.hpp>
 #endif
 
 KernelParams g_KernelParams;

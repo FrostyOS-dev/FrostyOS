@@ -32,7 +32,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <Scheduling/Process.hpp>
 
-#include <tty/TTY.hpp>
+#include <TTY/TTY.hpp>
 
 typedef uint64_t (*systemCall_t)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, CPU_Registers*);
 

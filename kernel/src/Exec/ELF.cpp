@@ -22,7 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <string.h>
 #include <util.h>
 
-#include <fs/VFS.hpp>
+#include <FS/VFS.hpp>
 
 #include <DataStructures/LinkedList.hpp>
 

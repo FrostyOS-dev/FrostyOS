@@ -37,14 +37,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <HAL/Processor.hpp>
 #include <HAL/Time.hpp>
 
-#include <tty/JobControl.hpp>
+#include <TTY/JobControl.hpp>
 
 #ifdef __x86_64__
-#include <arch/x86_64/Memory/PageMapper.hpp>
-#include <arch/x86_64/Memory/PagingInit.hpp>
+#include <Arch/x86_64/Memory/PageMapper.hpp>
+#include <Arch/x86_64/Memory/PagingInit.hpp>
 
-#include <arch/x86_64/Scheduling/Task.hpp>
-#include <arch/x86_64/Scheduling/TaskUtil.hpp>
+#include <Arch/x86_64/Scheduling/Task.hpp>
+#include <Arch/x86_64/Scheduling/TaskUtil.hpp>
 #endif
 
 #define MAX_RUN_COUNT 2

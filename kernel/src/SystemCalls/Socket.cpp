@@ -22,9 +22,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <errno.h>
 #include <util.h>
 
-#include <fs/FDManager.hpp>
-#include <fs/FileDescriptor.hpp>
-#include <fs/VFS.hpp>
+#include <FS/FDManager.hpp>
+#include <FS/FileDescriptor.hpp>
+#include <FS/VFS.hpp>
 
 #include <Net/Socket.hpp>
 #include <Net/UnixSocket.hpp>

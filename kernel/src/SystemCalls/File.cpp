@@ -23,10 +23,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stddef.h>
 #include <string.h>
 
-#include <fs/FDManager.hpp>
-#include <fs/FileDescriptor.hpp>
-#include <fs/Pipe.hpp>
-#include <fs/VFS.hpp>
+#include <FS/FDManager.hpp>
+#include <FS/FileDescriptor.hpp>
+#include <FS/Pipe.hpp>
+#include <FS/VFS.hpp>
 
 #include <HAL/Time.hpp>
 

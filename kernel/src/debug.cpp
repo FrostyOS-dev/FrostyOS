@@ -18,7 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "debug.h"
 
 #ifdef __x86_64__
-#include <arch/x86_64/E9.h>
+#include <Arch/x86_64/E9.h>
 #endif
 
 extern "C" {

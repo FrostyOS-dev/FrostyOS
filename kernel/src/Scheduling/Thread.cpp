@@ -36,7 +36,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <SystemCalls/Signal.hpp>
 
 #ifdef __x86_64__
-#include <arch/x86_64/Scheduling/TaskUtil.hpp>
+#include <Arch/x86_64/Scheduling/TaskUtil.hpp>
 #endif
 
 Thread::Thread() : isSleeping(false), eventLock(SPINLOCK_DEFAULT_VALUE), eventWaitActive(false), activeEventNodes(nullptr), blocked(false), m_EntryPoint({nullptr, nullptr}), m_Parent(nullptr), m_TID(UINT64_MAX), m_Stack(0), m_OriginalStack(0), m_KernelStack(0), m_ThreadListData{nullptr, nullptr}, m_ProcThreadListData{nullptr, nullptr}, m_TimeRemaining(0), m_CPUInfo(nullptr, SPINLOCK_DEFAULT_VALUE), m_InSchedList(false), m_InProcList(false), m_deleteProp(false, false, true, false, -1, 0), m_blockedSignals{}, m_pendingSignals{}, m_returnSignals{}, m_hasReturnSignalMask(false), m_signalLock(SPINLOCK_DEFAULT_VALUE) {

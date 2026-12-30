@@ -25,12 +25,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #endif
 
 #ifdef __x86_64__
-#include <arch/x86_64/ArchDefs.h>
-#include <arch/x86_64/CPUTable.hpp>
-#include <arch/x86_64/Panic.hpp>
+#include <Arch/x86_64/ArchDefs.h>
+#include <Arch/x86_64/CPUTable.hpp>
+#include <Arch/x86_64/Panic.hpp>
 
-#include <arch/x86_64/interrupts/APIC/IOAPIC.hpp>
-#include <arch/x86_64/interrupts/APIC/LocalAPIC.hpp>
+#include <Arch/x86_64/Interrupts/APIC/IOAPIC.hpp>
+#include <Arch/x86_64/Interrupts/APIC/LocalAPIC.hpp>
 #endif
 
 #include <DataStructures/LinkedList.hpp>
