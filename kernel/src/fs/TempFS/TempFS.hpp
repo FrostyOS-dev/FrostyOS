@@ -30,7 +30,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "../VFS.hpp"
 
-
 namespace FS {
     class TempFS : public VFS {
     public:
@@ -49,7 +48,6 @@ namespace FS {
     private:
         TempFSPager m_pager;
     };
-
 
     class TempFSVNode : public VNode {
     public:

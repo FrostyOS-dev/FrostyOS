@@ -48,7 +48,7 @@ namespace ACPI {
         g_rsdp = from_HHDM(RSDP);
 
 #ifdef UACPI_BAREBONES_MODE
-        
+
         uacpi_context_set_log_level(UACPI_LOG_INFO);
 
         uacpi_status rc = uacpi_setup_early_table_access(to_HHDM(g_PMM->AllocatePage()), PAGE_SIZE);

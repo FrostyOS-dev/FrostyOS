@@ -27,17 +27,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace VMM {
     DefaultPager::DefaultPager() {
-
     }
 
     DefaultPager::~DefaultPager() {
-
     }
 
     void* DefaultPager::AllocatePage() {
         return g_PMM->AllocatePage();
     }
-
 
     bool DefaultPager::GetPage(MemoryObject* obj, uint64_t offset, uint64_t* outPhys, bool write) {
         (void)write;
@@ -63,10 +60,10 @@ namespace VMM {
         g_PMM->FreePage(page);
     }
 
-    void DefaultPager::OnAttach(void*) {        
+    void DefaultPager::OnAttach(void*) {
     }
 
-    void DefaultPager::OnDetach(void*) {        
+    void DefaultPager::OnDetach(void*) {
     }
 
     DefaultPager* g_DefaultPager = nullptr;

@@ -32,11 +32,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <HAL/drivers/Video/FBVideo/FBVideoDevice.hpp>
 
 FBConsole::FBConsole() : m_display(nullptr), m_frameBuffer(nullptr), m_view(), m_bg(), m_fg(), m_cursorX(0), m_cursorY(0), m_numberOfRows(0), m_numberOfColumns(0), m_buffer(nullptr), m_wrapPending(false), m_scrollTop(0), m_scrollBottom(0), m_cursorVisible(true), m_cursorStyle(FBCursorStyle::Block), m_cursorDrawn(false), m_cursorDrawnRow(0), m_cursorDrawnCol(0), m_ownsBuffer(false), m_suspendDepth(1), m_tty(nullptr) {
-
 }
 
 FBConsole::FBConsole(Video::FBDisplay* display, Colour bg, Colour fg) : m_display(display), m_frameBuffer(nullptr), m_view(), m_bg(bg), m_fg(fg), m_cursorX(0), m_cursorY(0), m_numberOfRows(0), m_numberOfColumns(0), m_buffer(nullptr), m_wrapPending(false), m_scrollTop(0), m_scrollBottom(0), m_cursorVisible(true), m_cursorStyle(FBCursorStyle::Block), m_cursorDrawn(false), m_cursorDrawnRow(0), m_cursorDrawnCol(0), m_ownsBuffer(false), m_suspendDepth(1), m_tty(nullptr) {
-
 }
 
 FBConsole::~FBConsole() {
@@ -735,7 +733,6 @@ void FBConsole::DrawCursor() {
     m_cursorDrawnCol = col;
 }
 
-
 FBConsole* g_KFBConsole = nullptr;
 
 FBConsole KEarlyFBConsole;
@@ -762,9 +759,9 @@ int FBConsole_EarlyInit(FrameBuffer* fb) {
     rc = KEarlyFBConsole.Init(&KEarlyFBDisplay, g_KBackgroundColour, g_KForegroundColour);
     if (rc < 0)
         return rc;
-    
+
     KEarlyFBConsole.SetBuffer(KEarlyFBBuffer, (EARLY_MAX_HEIGHT / CHAR_HEIGHT), (EARLY_MAX_WIDTH / CHAR_WIDTH));
-    
+
     g_KFBConsole = &KEarlyFBConsole;
 
     return 0;

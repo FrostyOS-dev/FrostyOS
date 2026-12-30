@@ -46,7 +46,6 @@ namespace Video {
     }
 
     Display::Display(uint64_t id) : m_modes(), m_timing(), m_layout(), m_owner(DisplayOwner::Console), m_id(id), m_vnode(nullptr), m_videoDevice(nullptr), m_generation(0), m_consoleMode(), m_fbdevMappings(0), m_masterObj(nullptr), m_fbdevObj(nullptr), m_edid(nullptr), m_edidSize(0), m_widthMM(0), m_heightMM(0) {
-
     }
 
     Display::~Display() {
@@ -451,9 +450,9 @@ namespace Video {
     void Display::UpdateOwner() {
         const DisplayOwner old = m_owner;
         const DisplayOwner next = m_videoDevice->HasMaster() ? DisplayOwner::Master
-                                : m_fbdevMappings > 0        ? DisplayOwner::FBDev
+            : m_fbdevMappings > 0                            ? DisplayOwner::FBDev
                                                              : DisplayOwner::Console;
-        
+
         if (next == old)
             return;
 

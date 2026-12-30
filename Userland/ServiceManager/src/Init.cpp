@@ -75,8 +75,8 @@ int main(int argc, char** argv) {
         if (chdir("/root") < 0)
             ERROR2("chdir");
 
-        char const* argv[] = { "bash", "--login", NULL };
-        char const* env[] = { "PATH=/data/bin", "LD_LIBRARY_PATH=/data/lib", "HOME=/root", "TERM=linux", NULL };
+        char const* argv[] = {"bash", "--login", NULL};
+        char const* env[] = {"PATH=/data/bin", "LD_LIBRARY_PATH=/data/lib", "HOME=/root", "TERM=linux", NULL};
         rc = execve("/data/bin/bash", (char**)argv, (char**)env);
         ERROR2("execve");
     } else {

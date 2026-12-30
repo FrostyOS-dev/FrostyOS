@@ -18,8 +18,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef _VMM_PAGE_INDEX_HPP
 #define _VMM_PAGE_INDEX_HPP
 
-#include <stdint.h>
 #include <Function.hpp>
+#include <stdint.h>
 
 namespace VMM {
 
@@ -46,10 +46,10 @@ namespace VMM {
 
         bool FindGE(uint64_t offset, uint64_t* foundOffset, uint64_t* value);
 
-        void ForEachFrom(FunctionRef<bool (uint64_t offset, uint64_t value)> cb, uint64_t startOffset);
-        void ForEach(FunctionRef<bool (uint64_t offset, uint64_t value)> cb);
+        void ForEachFrom(FunctionRef<bool(uint64_t offset, uint64_t value)> cb, uint64_t startOffset);
+        void ForEach(FunctionRef<bool(uint64_t offset, uint64_t value)> cb);
 
-        void Drain(FunctionRef<void (uint64_t offset, uint64_t value)> cb);
+        void Drain(FunctionRef<void(uint64_t offset, uint64_t value)> cb);
 
         bool IsEmpty() const;
 

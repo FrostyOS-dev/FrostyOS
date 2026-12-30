@@ -33,9 +33,9 @@ r9:  e
 */
 
 extern "C" {
-    void x86_64_SyscallEntry();
-    
-    uint64_t x86_64_SyscallHandler(x86_64_Registers* regs);
+void x86_64_SyscallEntry();
+
+uint64_t x86_64_SyscallHandler(x86_64_Registers* regs);
 }
 
 bool x86_64_InitSyscall();

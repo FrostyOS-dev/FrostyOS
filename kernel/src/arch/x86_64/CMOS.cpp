@@ -139,7 +139,7 @@ static void DecodeRawTime(const RawTime& r, TimeOfDay* out) {
 bool x86_64_CMOSGetTimeOfDay(TimeOfDay* out) {
     if (!g_hasCMOS || out == nullptr)
         return false;
-    
+
     RawTime prev, cur;
     if (!WaitForUIPClear())
         return false;

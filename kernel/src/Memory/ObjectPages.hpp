@@ -37,7 +37,7 @@ namespace VMM {
 
     enum PinFlags : uint32_t {
         PIN_CREATE = 1,
-        PIN_WRITE =  2,
+        PIN_WRITE  = 2,
         PIN_NOWAIT = 4
     };
 

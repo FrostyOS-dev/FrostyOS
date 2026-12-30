@@ -26,7 +26,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <HAL/Time.hpp>
 
 Semaphore::Semaphore(uint64_t value, uint64_t maxValue) : m_value(value), m_maxValue(maxValue), m_waitingThreads(), m_lock(SPINLOCK_DEFAULT_VALUE) {
-
 }
 
 Semaphore::~Semaphore() {

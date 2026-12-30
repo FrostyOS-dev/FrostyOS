@@ -28,9 +28,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Function.hpp>
 
 #include <spinlock.h>
-#include <stdlib.h>
-#include <stdint.h>
 #include <stddef.h>
+#include <stdint.h>
+#include <stdlib.h>
 
 #include <Memory/Heap.hpp>
 
@@ -68,7 +68,7 @@ namespace AVLTree {
     RB_PROTOTYPE(raw_wAVLTree, wAVLTreeNode, rb_node, wAVLTree_compare)
 
     template <typename K, typename D>
-    class wAVLTree { // NOTE: No allocations of K (key) or D (data) are performed by this class. 
+    class wAVLTree { // NOTE: No allocations of K (key) or D (data) are performed by this class.
     public:
         wAVLTree(bool vmm = false) : m_vmm(vmm), m_lock() {
             RB_INIT(&m_tree);
@@ -143,7 +143,7 @@ namespace AVLTree {
             return RB_NEXT(raw_wAVLTree, &m_tree, node);
         }
 
-        void forEach(FunctionRef<bool (K, D)> callback) {
+        void forEach(FunctionRef<bool(K, D)> callback) {
             wAVLTreeNode* node;
             RB_FOREACH(node, raw_wAVLTree, &m_tree) {
                 if (!callback((K)node->key, (D)node->value))
@@ -151,7 +151,7 @@ namespace AVLTree {
             }
         }
 
-        void forEach(FunctionRef<bool (K, D)> callback, K start) {
+        void forEach(FunctionRef<bool(K, D)> callback, K start) {
             wAVLTreeNode* startNode = FindNode(start);
             if (startNode == nullptr)
                 return;
@@ -189,12 +189,14 @@ namespace AVLTree {
         mutable Mutex m_lock;
     };
 
-
     struct Node {
         RB_ENTRY(Node) link;
         uint64_t key;
 
-        void Reset() { link = {}; key = 0; }
+        void Reset() {
+            link = {};
+            key = 0;
+        }
     };
 
     int Node_compare(Node* a, Node* b);
@@ -281,7 +283,7 @@ namespace AVLTree {
             return RB_EMPTY(&m_tree);
         }
 
-        void ForEach(FunctionRef<bool (uint64_t, T*)> cb) {
+        void ForEach(FunctionRef<bool(uint64_t, T*)> cb) {
             Node* n;
             RB_FOREACH(n, raw_NodeTree, &m_tree) {
                 if (!cb(n->key, ObjOf(n)))
@@ -289,7 +291,7 @@ namespace AVLTree {
             }
         }
 
-        void ForEachFrom(FunctionRef<bool (uint64_t, T*)> cb, uint64_t startingKey) {
+        void ForEachFrom(FunctionRef<bool(uint64_t, T*)> cb, uint64_t startingKey) {
             Node n;
             n.key = startingKey;
             Node* start = RB_NFIND(raw_NodeTree, &m_tree, &n);
@@ -301,7 +303,7 @@ namespace AVLTree {
         }
 
         // Removal is allowed of the object provided to cb
-        void ForEachFromSafe(FunctionRef<bool (uint64_t, T*)> cb, uint64_t startingKey) {
+        void ForEachFromSafe(FunctionRef<bool(uint64_t, T*)> cb, uint64_t startingKey) {
             Node probe;
             probe.key = startingKey;
             Node* n = RB_NFIND(raw_NodeTree, &m_tree, &probe);
@@ -313,7 +315,7 @@ namespace AVLTree {
             }
         }
 
-        void Drain(FunctionRef<void (T*)> cb) {
+        void Drain(FunctionRef<void(T*)> cb) {
             for (Node* n = RB_MIN(raw_NodeTree, &m_tree); n != nullptr; n = RB_MIN(raw_NodeTree, &m_tree)) {
                 RB_REMOVE(raw_NodeTree, &m_tree, n);
                 cb(ObjOf(n));

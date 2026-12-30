@@ -83,8 +83,7 @@ int main(int argc, char** argv) {
             if ((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
                 stage = Stage::Address;
                 putchar(c);
-            }
-            else {
+            } else {
                 fprintf(stderr, "Error: Expected address, got %c\n", c);
                 return 1;
             }

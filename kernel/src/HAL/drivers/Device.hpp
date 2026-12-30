@@ -45,7 +45,10 @@ public:
     virtual int Isatty() { return -ENOTTY; }
 
     // Per-open-file-description variants. priv is whatever OpenFile stored for this description, and is passed back to every other call on it.
-    virtual int OpenFile(int flags, const Credential& cred, void** priv) { *priv = nullptr; return 0; }
+    virtual int OpenFile(int flags, const Credential& cred, void** priv) {
+        *priv = nullptr;
+        return 0;
+    }
     virtual int CloseFile(void* priv, int flags, const Credential& cred) { return 0; }
     virtual int ReadFile(void* priv, void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential& cred) { return Read(out, size, flags, offset, bytesRead, cred); }
     virtual int WriteFile(void* priv, const void* in, size_t size, int flags, uint64_t offset, size_t* bytesWritten, const Credential& cred) { return Write(in, size, flags, offset, bytesWritten, cred); }

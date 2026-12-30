@@ -86,6 +86,7 @@ static void limine_request_fail(const char* request_name) {
 static PixelFormat BuildPixform(limine_framebuffer* fb) {
 #define PXF_CHECK(_bpp, rshift, rmask, gshift, gmask, bshift, bmask, format) if (fb->bpp == _bpp && fb->red_mask_shift == rshift && fb->red_mask_size == rmask && fb->green_mask_shift == gshift && fb->green_mask_size == gmask && fb->blue_mask_shift == bshift && fb->blue_mask_size == bmask) return format
 
+    // clang-format off
     PXF_CHECK(16, 11, 5,  5, 6,  0, 5, PixelFormat::RGB565);
     PXF_CHECK(32, 16, 8,  8, 8,  0, 8, PixelFormat::XRGB8888);
     PXF_CHECK(32, 16, 8,  8, 8,  0, 8, PixelFormat::ARGB8888);
@@ -93,6 +94,7 @@ static PixelFormat BuildPixform(limine_framebuffer* fb) {
     PXF_CHECK(32,  8, 8, 16, 8, 24, 8, PixelFormat::BGRA8888);
     PXF_CHECK(32, 24, 8, 16, 8,  8, 8, PixelFormat::RGBX8888);
     PXF_CHECK(32, 24, 8, 16, 8,  8, 8, PixelFormat::RGBA8888);
+    // clang-format on
 
 #undef PXF_CHECK
     return PixelFormat::UNKNOWN;

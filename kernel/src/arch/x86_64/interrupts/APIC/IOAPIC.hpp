@@ -21,19 +21,19 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stdint.h>
 
 enum class x86_64_IOAPIC_Register {
-    ID = 0,
-    VER = 1,
-    ARB = 2,
+    ID       = 0,
+    VER      = 1,
+    ARB      = 2,
     REDTBL_0 = 0x10
 };
 
 enum class x86_64_IOAPIC_DeliveryMode {
-    Fixed = 0,
+    Fixed          = 0,
     LowestPriority = 1,
-    SMI = 2,
-    NMI = 4,
-    INIT = 5,
-    ExtINT = 7
+    SMI            = 2,
+    NMI            = 4,
+    INIT           = 5,
+    ExtINT         = 7
 };
 
 struct [[gnu::packed]] x86_64_IOAPIC_RedirectionEntry {
@@ -63,7 +63,6 @@ public:
 
     void SetRedirectionEntry(uint8_t index, x86_64_IOAPIC_RedirectionEntry entry);
     x86_64_IOAPIC_RedirectionEntry GetRedirectionEntry(uint8_t index);
-
 
     uint8_t GetID();
     uint32_t GetGSIBase();

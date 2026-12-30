@@ -15,8 +15,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include "ISR.hpp"
 #include "IDT.hpp"
+#include "ISR.hpp"
 #include "NMI.hpp"
 
 #include "../GDT.hpp"
@@ -166,7 +166,7 @@ extern "C" void x86_64_ISR_Handler(x86_64_ISR_Frame* frame) {
 
     if (in_exception) {
         while (true) {
-            __asm__ volatile ("hlt");
+            __asm__ volatile("hlt");
         }
     }
 
@@ -437,7 +437,6 @@ extern void x86_64_ISR_Handler252();
 extern void x86_64_ISR_Handler253();
 extern void x86_64_ISR_Handler254();
 extern void x86_64_ISR_Handler255();
-
 }
 
 void x86_64_ISR_SetIDTHandlers() {

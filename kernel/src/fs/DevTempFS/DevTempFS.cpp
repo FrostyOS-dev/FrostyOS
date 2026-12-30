@@ -38,11 +38,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace FS {
     DevTempFS::DevTempFS() {
-
     }
 
     DevTempFS::~DevTempFS() {
-
     }
 
     int DevTempFS::Mount(VNode* nodeCovered, int flags, void* backing, const Credential& cred) {
@@ -84,7 +82,6 @@ namespace FS {
         return FSType::DevTempFS;
     }
 
-    
     DevTempFSVNode::DevTempFSVNode(VFS* vfs, Device* dev) : VNode(vfs), m_name(nullptr), m_nameLen(0), m_linkDest(nullptr), m_linkLen(0), m_dev(dev), m_children() {
         if (m_dev != nullptr)
             m_dev->Retain();
@@ -202,7 +199,7 @@ namespace FS {
             size_t end;
             size_t read;
         } d = {buffer, offset + count, 0};
-        
+
         m_children.lock();
         if (offset >= m_children.getCount()) {
             m_children.unlock();

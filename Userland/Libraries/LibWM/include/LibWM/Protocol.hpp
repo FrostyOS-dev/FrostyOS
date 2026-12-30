@@ -41,6 +41,7 @@ namespace LibWM::Proto {
         NotPermitted
     };
 
+    // clang-format off
     namespace Display {
         enum Request : uint16_t { Hello = 0, Sync = 1, CreatePool = 2, CreateWindow = 3, CreateLayerWindow = 4 };
         enum Event   : uint16_t { Welcome = 0, SyncDone = 1, Error = 2 };
@@ -107,6 +108,7 @@ namespace LibWM::Proto {
 
     struct Configure    { uint32_t serial, width, height, flags; };
     struct AckConfigure { uint32_t serial; };
+    // clang-format on
 
     struct CreateLayerWindow {
         uint32_t newID, layer, anchor;

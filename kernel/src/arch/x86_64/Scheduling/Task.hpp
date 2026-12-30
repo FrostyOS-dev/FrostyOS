@@ -38,7 +38,6 @@ extern "C" {
 
 // Similar to x86_64_SwapStack except returning is supported. Restores the original stack.
 void x86_64_SwapStackWithReturn(void (*func)(uint64_t, void*), uint64_t a, void* b, void* stack);
-
 }
 
 #endif /* _x86_64_TASK_HPP */

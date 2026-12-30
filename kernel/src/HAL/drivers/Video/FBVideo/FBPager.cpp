@@ -29,11 +29,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 namespace Video {
 
     FBDisplayPager::FBDisplayPager() {
-
     }
 
     FBDisplayPager::~FBDisplayPager() {
-
     }
 
     void* FBDisplayPager::AllocatePage() {

@@ -54,8 +54,7 @@ int main(int argc, char** argv) {
                 fprintf(stderr, "bad mode: %s\n", argv[i]);
                 return 2;
             }
-        }
-        else {
+        } else {
             fprintf(stderr, "bad argument: %s\n", argv[i]);
             return 2;
         }

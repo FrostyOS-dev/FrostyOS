@@ -56,7 +56,7 @@ void* g_KernelRootPageTable = nullptr;
 
 void x86_64_InitPaging(uint64_t HHDMOffset, MemoryMapEntry** memoryMap, uint64_t memoryMapEntryCount, x86_64_PagingMode pagingMode, uint64_t kernelVirtual, uint64_t kernelPhysical) {
     SetHHDMOffset(HHDMOffset);
-    
+
     KPMM.Init(memoryMap, memoryMapEntryCount);
     g_PMM = &KPMM;
     InitVMMHeap();

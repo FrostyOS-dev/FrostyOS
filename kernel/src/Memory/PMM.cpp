@@ -16,8 +16,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "FrameTable.hpp"
-#include "PMM.hpp"
 #include "PagingUtil.hpp"
+#include "PMM.hpp"
 #include "VMCounters.hpp"
 
 #include <assert.h>
@@ -29,11 +29,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 PMM* g_PMM = nullptr;
 
 PMM::PMM() : m_FreeListStart(nullptr), m_FreeListEnd(nullptr), m_FreeListNodeCount(0), m_FreePageCount(0), m_usedPageCount(0), m_totalPageCount(0), m_lock(SPINLOCK_DEFAULT_VALUE) {
-
 }
 
 PMM::~PMM() {
-    
 }
 
 void PMM::Init(MemoryMapEntry** memoryMap, uint64_t memoryMapEntryCount) {
@@ -54,8 +52,7 @@ void PMM::Init(MemoryMapEntry** memoryMap, uint64_t memoryMapEntryCount) {
                 m_FreeListStart->PageCount = memoryMap[i]->Length >> 12;
                 m_FreeListStart->Next = nullptr;
                 m_FreeListEnd = m_FreeListStart;
-            }
-            else {
+            } else {
                 m_FreeListEnd->Next = (FreeListNode*)to_HHDM(memoryMap[i]->Base);
                 m_FreeListEnd = m_FreeListEnd->Next;
                 m_FreeListEnd->PageCount = memoryMap[i]->Length >> 12;
@@ -80,8 +77,7 @@ void* PMM::AllocatePage() {
         m_FreeListNodeCount--;
         if (node == m_FreeListEnd)
             m_FreeListEnd = nullptr;
-    }
-    else {
+    } else {
         m_FreeListStart = (FreeListNode*)((uint64_t)m_FreeListStart + PAGE_SIZE);
         m_FreeListStart->PageCount = node->PageCount - 1;
         m_FreeListStart->Next = node->Next;
@@ -104,7 +100,7 @@ void PMM::FreePage(void* page) {
 
     Lock();
     FreeListNode* node = (FreeListNode*)to_HHDM(page);
-    
+
     FreeListNode* current = m_FreeListStart;
     FreeListNode* previous = nullptr;
 
@@ -117,21 +113,18 @@ void PMM::FreePage(void* page) {
                     node->Next = current->Next;
                     if (m_FreeListEnd == current)
                         m_FreeListEnd = node;
-                }
-                else {
+                } else {
                     node->PageCount = 1;
                     node->Next = m_FreeListStart;
                     m_FreeListNodeCount++;
                 }
                 m_FreeListStart = node;
-            }
-            else {
+            } else {
                 assert(previous < node);
                 if ((void*)((uint64_t)previous + previous->PageCount * PAGE_SIZE) == node) {
                     previous->PageCount++;
                     node = previous;
-                }
-                else {
+                } else {
                     previous->Next = node;
                     m_FreeListNodeCount++;
                     node->PageCount = 1;
@@ -143,8 +136,7 @@ void PMM::FreePage(void* page) {
                     m_FreeListNodeCount--;
                     if (m_FreeListEnd == current)
                         m_FreeListEnd = node;
-                }
-                else
+                } else
                     node->Next = current;
             }
             m_FreePageCount++;
@@ -161,8 +153,7 @@ void PMM::FreePage(void* page) {
         m_FreeListStart = node;
         m_FreeListEnd = node;
         node->Next = nullptr;
-    }
-    else if ((void*)((uint64_t)m_FreeListEnd + m_FreeListEnd->PageCount * PAGE_SIZE) == node)
+    } else if ((void*)((uint64_t)m_FreeListEnd + m_FreeListEnd->PageCount * PAGE_SIZE) == node)
         m_FreeListEnd->PageCount++;
     else {
         m_FreeListEnd->Next = node;
@@ -197,23 +188,20 @@ void* PMM::AllocatePages(uint64_t pageCount) {
                     m_FreeListNodeCount--;
                     if (current == m_FreeListEnd)
                         m_FreeListEnd = nullptr;
-                }
-                else {
+                } else {
                     previous->Next = current->Next;
                     if (current == m_FreeListEnd)
                         m_FreeListEnd = previous;
                     m_FreeListNodeCount--;
                 }
-            }
-            else {
+            } else {
                 if (previous == nullptr) {
                     m_FreeListStart = (FreeListNode*)((uint64_t)current + PAGE_SIZE * pageCount);
                     m_FreeListStart->PageCount = current->PageCount - pageCount;
                     m_FreeListStart->Next = current->Next;
                     if (current == m_FreeListEnd)
                         m_FreeListEnd = m_FreeListStart;
-                }
-                else {
+                } else {
                     previous->Next = (FreeListNode*)((uint64_t)current + PAGE_SIZE * pageCount);
                     previous->Next->PageCount = current->PageCount - pageCount;
                     previous->Next->Next = current->Next;
@@ -255,7 +243,7 @@ void PMM::ReclaimPages(void* pages, uint64_t pageCount) {
     Lock();
     m_totalPageCount += pageCount;
     m_usedPageCount += pageCount;
-    
+
     FreePagesLocked(pages, pageCount);
     Unlock();
 }
@@ -274,7 +262,7 @@ uint64_t PMM::GetTotalPageCount() {
     return count;
 }
 
-void PMM::ForEachFreeRun(FunctionRef<bool (uint64_t, uint64_t)> cb) {
+void PMM::ForEachFreeRun(FunctionRef<bool(uint64_t, uint64_t)> cb) {
     Lock();
     for (FreeListNode* node = m_FreeListStart; node != nullptr; node = node->Next) {
         if (!cb((uint64_t)from_HHDM(node), node->PageCount))
@@ -297,7 +285,7 @@ void PMM::Unlock() {
 
 void PMM::FreePagesLocked(void* pages, uint64_t pageCount) {
     FreeListNode* node = (FreeListNode*)to_HHDM(pages);
-    
+
     FreeListNode* current = m_FreeListStart;
     FreeListNode* previous = nullptr;
 
@@ -310,21 +298,18 @@ void PMM::FreePagesLocked(void* pages, uint64_t pageCount) {
                     node->Next = current->Next;
                     if (m_FreeListEnd == current)
                         m_FreeListEnd = node;
-                }
-                else {
+                } else {
                     node->PageCount = pageCount;
                     node->Next = m_FreeListStart;
                     m_FreeListNodeCount++;
                 }
                 m_FreeListStart = node;
-            }
-            else {
+            } else {
                 assert(previous < node);
                 if ((void*)((uint64_t)previous + previous->PageCount * PAGE_SIZE) == node) {
                     previous->PageCount += pageCount;
                     node = previous;
-                }
-                else {
+                } else {
                     previous->Next = node;
                     m_FreeListNodeCount++;
                     node->PageCount = pageCount;
@@ -336,8 +321,7 @@ void PMM::FreePagesLocked(void* pages, uint64_t pageCount) {
                     m_FreeListNodeCount--;
                     if (m_FreeListEnd == current)
                         m_FreeListEnd = node;
-                }
-                else
+                } else
                     node->Next = current;
             }
             m_FreePageCount += pageCount;
@@ -353,8 +337,7 @@ void PMM::FreePagesLocked(void* pages, uint64_t pageCount) {
         m_FreeListStart = node;
         m_FreeListEnd = node;
         node->Next = nullptr;
-    }
-    else if ((void*)((uint64_t)m_FreeListEnd + m_FreeListEnd->PageCount * PAGE_SIZE) == node)
+    } else if ((void*)((uint64_t)m_FreeListEnd + m_FreeListEnd->PageCount * PAGE_SIZE) == node)
         m_FreeListEnd->PageCount += pageCount;
     else {
         m_FreeListEnd->Next = node;

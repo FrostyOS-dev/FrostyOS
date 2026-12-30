@@ -15,11 +15,11 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include "Server.hpp"
 #include "Band.hpp"
 #include "Cursor.hpp"
 #include "Keys.hpp"
 #include "LayerArranger.hpp"
+#include "Server.hpp"
 #include "Window.hpp"
 
 #include <algorithm>
@@ -144,7 +144,7 @@ namespace WM {
                 if (waitMS < 0 || ms < waitMS)
                     waitMS = ms;
             };
-            
+
             if (AnyLayoutDirty())
                 wakeIn(0);
             if (NeedsFrame())
@@ -273,7 +273,8 @@ namespace WM {
         }
         clients.erase(std::remove_if(clients.begin(), clients.end(), [](auto& c) {
             return c->dead;
-        }), clients.end());
+        }),
+            clients.end());
     }
 
     void Server::Dispatch(Client& c, const Message& m) {
@@ -409,10 +410,7 @@ namespace WM {
                 return c.Error(id, P::BadSize);
             if (!IDOk(c, b.newID))
                 return c.Error(id, P::IdInUse);
-            bool ok = (b.format == P::ARGB8888 || b.format == P::XRGB8888) &&
-                      b.width > 0 && b.height > 0 && b.width <= 8192 && b.height <= 8192 &&
-                      b.stride >= b.width * 4 && b.stride % 4 == 0 && b.offset % 4 == 0 &&
-                      BufferInBounds(o.pool->Size(), b.offset, b.height, b.stride);
+            bool ok = (b.format == P::ARGB8888 || b.format == P::XRGB8888) && b.width > 0 && b.height > 0 && b.width <= 8192 && b.height <= 8192 && b.stride >= b.width * 4 && b.stride % 4 == 0 && b.offset % 4 == 0 && BufferInBounds(o.pool->Size(), b.offset, b.height, b.stride);
             if (!ok)
                 return c.Error(id, P::BadBuffer);
             auto buf = std::make_shared<BufferObj>(BufferObj{b.newID, o.pool, b.offset, b.width, b.height, b.stride, b.format});
@@ -639,7 +637,7 @@ namespace WM {
                     continue;
                 }
                 letterbox(y, r.x0, covered.x0);
-                const uint32_t* src = (const uint32_t*)(base + (size_t)(y - content.y0) * b.stride) +  (covered.x0 - content.x0);
+                const uint32_t* src = (const uint32_t*)(base + (size_t)(y - content.y0) * b.stride) + (covered.x0 - content.x0);
                 uint32_t* dst = row(y, covered.x0);
                 for (int x = 0; x < covered.Width(); x++)
                     dst[x] = opaque ? (src[x] | 0xFF000000) : BlendPreMul(src[x], dst[x]);
@@ -657,7 +655,7 @@ namespace WM {
                 }
             }
         }
-        
+
         // Back buffer -> screen
         o.display->Present(o.back.data(), stride, d.Moved(-o.rect.x0, -o.rect.y0));
     }

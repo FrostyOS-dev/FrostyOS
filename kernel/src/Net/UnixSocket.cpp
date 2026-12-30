@@ -38,7 +38,7 @@ namespace Net {
     static constexpr size_t STREAM_MAX_ENTRY = 16384;
     static constexpr size_t MAX_BACKLOG = 128;
     static constexpr uint32_t ALL_EVENTS = POLLIN | POLLPRI | POLLOUT | POLLERR | POLLHUP | POLLRDNORM | POLLRDBAND | POLLWRNORM | POLLRDHUP;
-    
+
     static int WaitOnQueue(EventWaitQueue& queue, Mutex& heldLock) {
         EventWaitNode node{};
         node.queue = &queue;
@@ -139,7 +139,7 @@ namespace Net {
         }
     };
 
-    static void ShutdownSide(UnixConnection* c, int side , bool shutRead, bool shutWrite) {
+    static void ShutdownSide(UnixConnection* c, int side, bool shutRead, bool shutWrite) {
         if (shutWrite) {
             UnixDirection& out = c->dir[side];
             out.lock.Lock();
@@ -241,7 +241,7 @@ namespace Net {
     int UnixSocket::Bind(const void* addr, size_t addrLen, const CallerInfo& caller) {
         char path[UNIX_PATH_MAX + 1];
         size_t pathLen;
-        int rc = ParseSockAddr(addr,  addrLen, path, &pathLen);
+        int rc = ParseSockAddr(addr, addrLen, path, &pathLen);
         if (rc != 0)
             return rc;
 
@@ -261,7 +261,7 @@ namespace Net {
         char parent[UNIX_PATH_MAX + 1];
         const char* name;
         const char* slash = strrchr(path, '/');
-        if (slash == nullptr ) {
+        if (slash == nullptr) {
             strcpy(parent, ".");
             name = path;
         } else if (slash == path) {
@@ -340,7 +340,7 @@ namespace Net {
                 m_lock.Unlock();
                 return EAGAIN;
             }
-            
+
             if (0 != WaitOnQueue(m_listenQueue, m_lock)) {
                 m_lock.Unlock();
                 return EINTR;
@@ -575,7 +575,7 @@ namespace Net {
             src += consumed;
             remaining -= consumed;
             first = false;
-        } while(remaining > 0);
+        } while (remaining > 0);
 
         if (pending != nullptr)
             FreeMessageList(pending);
@@ -807,7 +807,7 @@ namespace Net {
         m_lock.Unlock();
 
         uint32_t mask = 0;
-        
+
         if (state == State::Listening) {
             if (pendingConnections > 0)
                 mask |= POLLIN | POLLRDNORM;

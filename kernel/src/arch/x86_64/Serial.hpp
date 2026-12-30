@@ -49,7 +49,7 @@ public:
 
     bool ReadByte(uint8_t& out, bool block = true) override;
     bool WriteByte(uint8_t byte, bool block = true) override;
-    
+
 private:
     bool HasData();
     bool CanTransmit();
@@ -62,7 +62,7 @@ private:
     uint16_t m_ioBase;
     x86_64_SerialIRQ* m_irq;
     TTY* m_TTY;
-    
+
     uint16_t m_currentDivisor;
 };
 

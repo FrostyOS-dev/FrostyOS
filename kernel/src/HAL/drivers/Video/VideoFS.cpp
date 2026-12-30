@@ -31,11 +31,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace Video {
     DisplayVNode::DisplayVNode(FS::VFS* vfs, Display* display) : FS::DevTempFSVNode(vfs, nullptr), m_display(display) {
-
     }
 
     DisplayVNode::~DisplayVNode() {
-
     }
 
     int DisplayVNode::Open(int flags, const Credential& cred) {
@@ -76,7 +74,6 @@ namespace Video {
     }
 
     CardVNode::CardVNode(FS::VFS* vfs, VideoDevice* device) : FS::DevTempFSVNode(vfs, nullptr), m_device(device) {
-
     }
 
     int CardVNode::Open(int flags, const Credential& cred) {

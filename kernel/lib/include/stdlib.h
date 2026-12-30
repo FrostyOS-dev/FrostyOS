@@ -22,7 +22,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 extern "C" {
 #endif
 
-
 #define EXIT_FAILURE 1
 #define EXIT_SUCCESS 0
 
@@ -30,13 +29,10 @@ extern "C" {
 #define NULL ((void*)0)
 #endif
 
-
 typedef unsigned long size_t;
-
 
 int atoi(const char* str);
 long atol(const char* str);
-
 
 // FIXME: strtol and strtoul are not ISO C compliant
 

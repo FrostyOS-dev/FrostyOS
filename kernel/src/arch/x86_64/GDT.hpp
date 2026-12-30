@@ -49,9 +49,9 @@ enum class x86_64_GDTAccess : uint8_t {
 
 enum class x86_64_GDTFlags : uint8_t {
     Granularity = 1 << 3,
-    Size = 1 << 2,
-    LongMode = 1 << 1,
-    Available = 1 << 0
+    Size        = 1 << 2,
+    LongMode    = 1 << 1,
+    Available   = 1 << 0
 };
 
 struct [[gnu::packed]] x86_64_GDTEntry {

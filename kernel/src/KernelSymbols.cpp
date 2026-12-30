@@ -50,21 +50,17 @@ void SymbolTable::FillFromRawStringData(const char* data, size_t size) {
                 stage = Stage::Name;
                 current_name = &data[i + 1];
                 current_name_length = 0;
-            }
-            else if (data[i] >= '0' && data[i] <= '9') {
+            } else if (data[i] >= '0' && data[i] <= '9') {
                 current_address *= 16;
                 current_address += data[i] - '0';
-            }
-            else if (data[i] >= 'a' && data[i] <= 'f') {
+            } else if (data[i] >= 'a' && data[i] <= 'f') {
                 current_address *= 16;
                 current_address += data[i] - 'a' + 10;
-            }
-            else if (data[i] >= 'A' && data[i] <= 'F') {
+            } else if (data[i] >= 'A' && data[i] <= 'F') {
                 current_address *= 16;
                 current_address += data[i] - 'A' + 10;
             }
-        }
-        else if (stage == Stage::Name) {
+        } else if (stage == Stage::Name) {
             if (data[i] == '\n') {
                 void* addr = reinterpret_cast<void*>(current_address);
                 if (addr >= m_regionStart && addr <= m_regionEnd) {
@@ -77,8 +73,7 @@ void SymbolTable::FillFromRawStringData(const char* data, size_t size) {
                 current_name = nullptr;
                 current_name_length = 0;
                 current_address = 0;
-            }
-            else
+            } else
                 current_name_length++;
         }
     }

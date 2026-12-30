@@ -18,13 +18,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef _FROSTYOS_ASM_TYPES_H
 #define _FROSTYOS_ASM_TYPES_H
 
-typedef   signed       char _i8;
-typedef unsigned       char _u8;
-typedef   signed short int  _i16;
-typedef unsigned short int  _u16;
-typedef   signed       int  _i32;
-typedef unsigned       int  _u32;
-typedef   signed long  int  _i64;
-typedef unsigned long  int  _u64;
+typedef signed char _i8;
+typedef unsigned char _u8;
+typedef signed short int _i16;
+typedef unsigned short int _u16;
+typedef signed int _i32;
+typedef unsigned int _u32;
+typedef signed long int _i64;
+typedef unsigned long int _u64;
 
 #endif /* _FROSTYOS_ASM_TYPES_H */

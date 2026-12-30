@@ -119,9 +119,9 @@ struct Stat {
 #define UTIME_OMIT ((1l << 30) - 2l)
 
 struct PollFD {
-	int fd;
-	short events;
-	short revents;
+    int fd;
+    short events;
+    short revents;
 };
 
 struct UGIDs {

@@ -27,16 +27,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ZeroDevice* g_ZeroDevice = nullptr;
 
 ZeroDevice::ZeroDevice() : Device(), m_isOpen(false), m_info(nullptr) {
-
 }
 
 ZeroDevice::~ZeroDevice() {
-
 }
 
 int ZeroDevice::Init(DeviceManager::DeviceInfo* info) {
     m_info = info;
-    
+
     if (info->manager == nullptr)
         return -EINVAL;
 

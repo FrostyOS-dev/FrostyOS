@@ -175,7 +175,7 @@ size_t KBDTranslator::HandleKey(Key key, KeyAction action, char* out) {
     if (!KeyToChar(key, c))
         return 0;
     if (Ctrl())
-        c= ApplyCtrl(c);
+        c = ApplyCtrl(c);
 
     size_t n = 0;
     if (Alt())

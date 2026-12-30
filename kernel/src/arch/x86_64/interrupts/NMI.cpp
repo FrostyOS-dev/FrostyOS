@@ -80,7 +80,7 @@ namespace x86_64_GlobalNMI {
         int flags = Processor::DisableInterrupts();
 
         while (__atomic_load_n(&g_nmiData.cpuCount, __ATOMIC_SEQ_CST) < count)
-            __asm__ volatile ("pause" ::: "memory");
+            __asm__ volatile("pause" ::: "memory");
 
         Processor::EnableInterrupts(flags);
     }
@@ -114,7 +114,7 @@ namespace x86_64_LocalNMI { // for NMIs on a specific CPU
         if (proc == nullptr)
             return;
 
-        proc->NMIData = new LocalNMIData {x86_64_NMIType::NONE, {0, 0}, false, SPINLOCK_DEFAULT_VALUE, 0};
+        proc->NMIData = new LocalNMIData{x86_64_NMIType::NONE, {0, 0}, false, SPINLOCK_DEFAULT_VALUE, 0};
     }
 
     void Raise(x86_64_Processor* current, Scheduler::ProcessorState* target, x86_64_NMIType type, void* data, bool wait) {
@@ -143,13 +143,13 @@ namespace x86_64_LocalNMI { // for NMIs on a specific CPU
         x86_64_LAPIC* targetLAPIC = target->GetLAPIC();
         if (targetLAPIC == nullptr) {
             spinlock_release_int(&x86_64_GlobalNMI::g_nmiData.raiseLock);
-            return; 
+            return;
         }
 
         LocalNMIData* NMIData = static_cast<LocalNMIData*>(target->NMIData);
         if (NMIData == nullptr) {
             spinlock_release_int(&x86_64_GlobalNMI::g_nmiData.raiseLock);
-            return; 
+            return;
         }
 
         spinlock_acquire(&NMIData->lock);
@@ -168,12 +168,12 @@ namespace x86_64_LocalNMI { // for NMIs on a specific CPU
         spinlock_release(&NMIData->lock);
 
         x86_64_IPI::RaiseIPI(currentLAPIC, targetLAPIC->GetID(), 0, x86_64_IPI::DeliveryMode::NMI, x86_64_IPI::TriggerMode::Edge, x86_64_IPI::DestMode::Physical, x86_64_IPI::DestShort::None);
-        
+
         if (wait) {
             int flags = Processor::DisableInterrupts();
 
             while (__atomic_load_n(&NMIData->handled, __ATOMIC_SEQ_CST) == 0)
-                __asm__ volatile ("pause" ::: "memory");
+                __asm__ volatile("pause" ::: "memory");
 
             Processor::EnableInterrupts(flags);
         }
@@ -320,7 +320,7 @@ bool x86_64_HandleNMI(x86_64_ISR_Frame* frame) {
                 }
                 spinlock_release(&g_nmiData.lock);
                 while (true)
-                    __asm__ volatile ("hlt");
+                    __asm__ volatile("hlt");
             }
             x86_64_CreateHaltISRFrame(frame);
             break;
@@ -355,7 +355,7 @@ bool x86_64_HandleNMI(x86_64_ISR_Frame* frame) {
                         __atomic_store_n(&data->handled, 1, __ATOMIC_SEQ_CST);
                         spinlock_release(&data->lock);
                         while (true)
-                            __asm__ volatile ("hlt");
+                            __asm__ volatile("hlt");
                     }
                     x86_64_CreateHaltISRFrame(frame);
                     break;

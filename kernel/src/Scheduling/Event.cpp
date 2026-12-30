@@ -32,18 +32,18 @@ EventWaitQueue::~EventWaitQueue() {
 void EventWaitQueue::AddListener(EventWaitNode* node) {
     int state = Processor::DisableInterrupts();
     spinlock_acquire(&m_lock);
-    
+
     node->queue = this;
     node->prev = m_tail;
     node->next = nullptr;
-    
+
     if (m_tail != nullptr)
         m_tail->next = node;
     else
         m_head = node;
-        
+
     m_tail = node;
-    
+
     spinlock_release(&m_lock);
     Processor::EnableInterrupts(state);
 }
@@ -51,21 +51,21 @@ void EventWaitQueue::AddListener(EventWaitNode* node) {
 void EventWaitQueue::RemoveListener(EventWaitNode* node) {
     int state = Processor::DisableInterrupts();
     spinlock_acquire(&m_lock);
-    
+
     if (node->queue == this) {
         if (node->prev != nullptr)
             node->prev->next = node->next;
         else
             m_head = node->next;
-        
+
         if (node->next != nullptr)
             node->next->prev = node->prev;
         else
             m_tail = node->prev;
-        
+
         node->queue = nullptr;
     }
-    
+
     spinlock_release(&m_lock);
     Processor::EnableInterrupts(state);
 }
@@ -73,22 +73,22 @@ void EventWaitQueue::RemoveListener(EventWaitNode* node) {
 void EventWaitQueue::Trigger(uint32_t events, void* data) {
     int state = Processor::DisableInterrupts();
     spinlock_acquire(&m_lock);
-    
+
     EventWaitNode* current = m_head;
     while (current != nullptr) {
         if ((current->requestedEvents & events) != 0) {
             current->triggeredEvents |= (current->requestedEvents & events);
             current->eventData = data;
-            
+
             Thread* thread = current->thread;
-            
+
             spinlock_acquire(&thread->eventLock);
             thread->WakeFromEventWait();
             spinlock_release(&thread->eventLock);
         }
         current = current->next;
     }
-    
+
     spinlock_release(&m_lock);
     Processor::EnableInterrupts(state);
 }
@@ -153,8 +153,8 @@ namespace Event {
         currentThread->sleepRemainingTime = timeoutMS;
         currentThread->yieldCallback = {
             [](Thread* t, void* data) {
-                spinlock_release(static_cast<spinlock_t*>(data));
-            }, &currentThread->eventLock
+            spinlock_release(static_cast<spinlock_t*>(data));
+        }, &currentThread->eventLock
         };
 
         Scheduler_SaveAndYield(currentThread);
@@ -188,9 +188,9 @@ namespace Event {
 
         for (size_t i = 0; i < count; i++) {
             if (nodes[i]->queue != nullptr)
-            nodes[i]->queue->RemoveListener(nodes[i]);
+                nodes[i]->queue->RemoveListener(nodes[i]);
         }
-    
+
         spinlock_acquire(&currentThread->eventLock);
         currentThread->eventWaitActive = false;
         currentThread->activeEventNodes = nullptr;

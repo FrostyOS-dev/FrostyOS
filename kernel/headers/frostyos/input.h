@@ -54,12 +54,12 @@ enum FOSI_REL_EventCode {
 };
 
 enum FOSI_SYN_Code {
-    FOSI_SYN_REPORT = 0,
+    FOSI_SYN_REPORT  = 0,
     FOSI_SYN_DROPPED = 1
 };
 
 enum FOSI_Clock {
-    FOSI_CLOCK_REALTIME = 0, // default. Wall clock, tv_sec/tv_nsec since unix epoch.
+    FOSI_CLOCK_REALTIME  = 0, // default. Wall clock, tv_sec/tv_nsec since unix epoch.
     FOSI_CLOCK_MONOTONIC = 1 // time since boot
 };
 

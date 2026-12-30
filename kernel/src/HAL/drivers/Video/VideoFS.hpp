@@ -51,7 +51,7 @@ namespace Video {
     class CardVNode final : public FS::DevTempFSVNode {
     public:
         CardVNode(FS::VFS* vfs, VideoDevice* device);
-        
+
         int Open(int flags, const Credential& cred) override;
         int Close(int flags, const Credential& cred) override;
 

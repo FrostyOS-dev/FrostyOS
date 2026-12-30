@@ -43,9 +43,9 @@ namespace AVLTree {
             return g_wAVLNodeCache == nullptr;
         }
     }
-    
+
     RB_GENERATE(raw_wAVLTree, wAVLTreeNode, rb_node, wAVLTree_compare)
-    
+
     int wAVLTree_compare(wAVLTreeNode* lhs, wAVLTreeNode* rhs) {
         if (lhs->key < rhs->key)
             return -1;

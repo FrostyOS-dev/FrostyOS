@@ -35,7 +35,6 @@ namespace VMM {
 
         virtual void OnAttach(void* pagerData);
         virtual void OnDetach(void* pagerData);
-
     };
 
     extern DefaultPager* g_DefaultPager;

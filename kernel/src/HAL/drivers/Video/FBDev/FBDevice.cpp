@@ -43,6 +43,7 @@ namespace Video {
     namespace {
         constexpr int FB_FORMAT_COUNT = 7;
 
+        // clang-format off
         constexpr struct {
             uint32_t fmt;
             uint8_t bpp;
@@ -56,6 +57,7 @@ namespace Video {
             {FOSV_FORMAT_RGBX8888, 32, {24, 8, 0}, {16, 8, 0}, { 8, 8, 0}, { 0, 0, 0}},
             {FOSV_FORMAT_RGBA8888, 32, {24, 8, 0}, {16, 8, 0}, { 8, 8, 0}, { 0, 8, 0}}
         };
+        // clang-format on
 
         bool SameField(const fb_bitfield& a, const fb_bitfield& b) {
             return a.offset == b.offset && a.length == b.length;
@@ -139,11 +141,9 @@ namespace Video {
     }
 
     FBDevice::FBDevice(Display* display, uint32_t index) : m_info(nullptr), m_display(display), m_index(index) {
-
     }
 
     FBDevice::~FBDevice() {
-
     }
 
     int FBDevice::Init(DeviceManager::DeviceInfo* info) {

@@ -27,9 +27,9 @@ extern "C" {
 atexit_func_entry_t __atexit_funcs[ATEXIT_MAX_FUNCS];
 uarch_t __atexit_func_count = 0;
 
-void *__dso_handle = 0;
+void* __dso_handle = 0;
 
-int __cxa_atexit(cxa_destructor_t func, void *arg, void *dso) {
+int __cxa_atexit(cxa_destructor_t func, void* arg, void* dso) {
     if (__atexit_func_count >= ATEXIT_MAX_FUNCS) {
         return -1;
     }
@@ -49,8 +49,7 @@ void __cxa_finalize(void* f) {
                 __atexit_funcs[i - 1].dtor = nullptr;
             }
         }
-    }
-    else {
+    } else {
         for (uarch_t i = __atexit_func_count; i > 0; i--) {
             if (__atexit_funcs[i - 1].dtor == (cxa_destructor_t)f) {
                 (*__atexit_funcs[i - 1].dtor)(__atexit_funcs[i - 1].obj_ptr);
@@ -86,6 +85,5 @@ namespace __cxxabiv1 {
     }
 
     extern "C" void __cxa_guard_abort(__guard*) {
-
     }
 }

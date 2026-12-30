@@ -64,7 +64,7 @@ enum class x86_64_SIMDSaveMethod {
     FXSAVE,
     XSAVE
 };
- 
+
 struct x86_64_CPUInfo {
     uint8_t vendor;
     char vendorStr[12];

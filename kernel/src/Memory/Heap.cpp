@@ -22,9 +22,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <assert.h>
 #include <spinlock.h>
-#include <stdio.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <util.h>
 
 #include <HAL/HAL.hpp>
@@ -384,7 +384,7 @@ void SlabHeap::ComputeLayout(KMemCache* cache) {
     cache->isLarge = true;
     cache->bufSize = ALIGN_UP_BASE2(cache->objSize, a);
     cache->linkOffset = 0;
-    for (size_t pages = 1; ; pages++) {
+    for (size_t pages = 1;; pages++) {
         size_t size = pages * PAGE_SIZE;
         size_t n = size / cache->bufSize;
         if (n == 0)
@@ -683,24 +683,24 @@ KMemCache* SlabHeap::AlignedCache(int classIdx, size_t align, bool create) {
 
 static KMemBackend g_vmmBackend = {
     [](size_t size) -> void* {
-        void* p = g_PMM->AllocatePages(DIV_ROUNDUP(size, PAGE_SIZE));
-        if (p == nullptr)
-            return nullptr;
-        return to_HHDM(p);
-    },
+    void* p = g_PMM->AllocatePages(DIV_ROUNDUP(size, PAGE_SIZE));
+    if (p == nullptr)
+        return nullptr;
+    return to_HHDM(p);
+},
     [](void* ptr, size_t size) {
-        g_PMM->FreePages(from_HHDM(ptr), DIV_ROUNDUP(size, PAGE_SIZE));
-    }
+    g_PMM->FreePages(from_HHDM(ptr), DIV_ROUNDUP(size, PAGE_SIZE));
+}
 };
 
 static KMemBackend g_kBackend = {
     [](size_t size) -> void* {
-        return VMM::g_KVMM->AllocateAnonPages(DIV_ROUNDUP(size, PAGE_SIZE), {VMM::Protection::READ_WRITE, VMM::CacheType::DEFAULT, false, true, false, true, true, false});
-    },
+    return VMM::g_KVMM->AllocateAnonPages(DIV_ROUNDUP(size, PAGE_SIZE), {VMM::Protection::READ_WRITE, VMM::CacheType::DEFAULT, false, true, false, true, true, false});
+},
     [](void* ptr, size_t) {
-        if (!VMM::g_KVMM->FreePages(ptr))
-            PANIC("Kernel heap failed to free section");
-    }
+    if (!VMM::g_KVMM->FreePages(ptr))
+        PANIC("Kernel heap failed to free section");
+}
 };
 
 SlabHeap g_VMMHeap;
@@ -742,7 +742,7 @@ void kfree(void* ptr) {
 
 void* kcalloc(size_t num, size_t size) {
     size_t total;
-    if (__builtin_mul_overflow(num, size, &total))  
+    if (__builtin_mul_overflow(num, size, &total))
         return nullptr;
     void* ptr = g_KHeap.AllocTagged(total);
     if (ptr == nullptr)
@@ -779,7 +779,7 @@ void kfree_vmm(void* ptr, size_t size) {
 
 void* kcalloc_vmm(size_t num, size_t size) {
     size_t total;
-    if (__builtin_mul_overflow(num, size, &total))  
+    if (__builtin_mul_overflow(num, size, &total))
         return nullptr;
     void* ptr = g_VMMHeap.Alloc(total);
     if (ptr == nullptr)
@@ -787,5 +787,4 @@ void* kcalloc_vmm(size_t num, size_t size) {
     memset(ptr, 0, total);
     return ptr;
 }
-
 }

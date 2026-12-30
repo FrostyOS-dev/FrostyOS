@@ -42,7 +42,6 @@ public:
 
     bool GetChannel() const { return m_channel; }
 
-    
 protected:
     bool DataAvailable();
     bool ReadData(uint8_t* out);

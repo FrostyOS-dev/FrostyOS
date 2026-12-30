@@ -53,7 +53,7 @@ namespace WM {
         virtual ~SeatDelegate() = default;
         virtual void OnKey(const KeyEvent& e) = 0;
         virtual void OnModifiers(uint32_t mods) = 0;
-        
+
         virtual void OnPointerMotion(double x, double y, uint64_t timeNS) = 0;
         virtual void OnPointerButton(const ButtonEvent& e) = 0;
         virtual void OnPointerAxis(const AxisEvent& e) = 0;

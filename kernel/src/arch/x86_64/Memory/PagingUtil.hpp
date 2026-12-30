@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2024-2025  Frosty515
+Copyright (©) 2024-2026  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -39,7 +39,6 @@ bool x86_64_Ensure1GiBPageSupport();
 void x86_64_LoadCR3(uint64_t cr3);
 void x86_64_InvalidatePage(uint64_t virtualAddress);
 void x86_64_FlushTLB();
-
 }
 
 // C++ functions, intended to be called directly

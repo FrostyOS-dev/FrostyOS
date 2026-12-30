@@ -52,6 +52,7 @@ namespace Video {
             bool reduced;
         };
 
+        // clang-format off
         constexpr ModeID g_established[16] = {
             {   0,    0,  0, false}, {   0,    0,  0, false}, { 640,  480, 60, false}, {   0,    0,  0, false},
             { 640,  480, 72, false}, { 640,  480, 75, false}, { 800,  600, 56, false}, { 800,  600, 60, false},
@@ -72,6 +73,7 @@ namespace Video {
             {1856, 1392, 60, false}, {1856, 1392, 75, false}, {1920, 1200, 60, true }, {1920, 1200, 60, false},
             {1920, 1200, 75, false}, {1920, 1200, 85, false}, {1920, 1440, 60, false}, {1920, 1440, 75, false},
         };
+        // clang-format on
 
         uint32_t Read16(const uint8_t* p) {
             return p[0] | static_cast<uint32_t>(p[1]) << 8;
@@ -141,7 +143,7 @@ namespace Video {
             const Axis h = {Read16(d + 4) + 1, Read16(d + 6) + 1, (Read16(d + 8) & 0x7FFF) + 1, Read16(d + 10) + 1};
             const Axis v = {Read16(d + 12) + 1, Read16(d + 14) + 1, (Read16(d + 16) & 0x7FFF) + 1, Read16(d + 18) + 1};
             const uint32_t flags = ((d[9] & 0x80) != 0 ? FOSV_MODE_PHSYNC : FOSV_MODE_NHSYNC)
-                                 | ((d[17] & 0x80) != 0 ? FOSV_MODE_PVSYNC : FOSV_MODE_NVSYNC);
+                | ((d[17] & 0x80) != 0 ? FOSV_MODE_PVSYNC : FOSV_MODE_NVSYNC);
             return MakeTiming(clock * clockUnitKHz, h, v, flags, out);
         }
 
@@ -238,7 +240,6 @@ namespace Video {
                         UseDetailedSize(d);
                     preferred = false;
                 }
-
             }
 
             void UseDetailedSize(const uint8_t* d) {

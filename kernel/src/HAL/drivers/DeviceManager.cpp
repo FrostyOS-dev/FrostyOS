@@ -27,15 +27,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <fs/DevTempFS/DevTempFS.hpp>
 
 extern "C" {
-    extern PCIDriver* __pci_drivers_start;
-    extern PCIDriver* __pci_drivers_end;
+extern PCIDriver* __pci_drivers_start;
+extern PCIDriver* __pci_drivers_end;
 }
 
 DeviceManager deviceManager;
 DeviceManager* g_DeviceManager = &deviceManager;
 
 DeviceManager::DeviceManager() : m_fs(0), m_cred(), m_lastID(0), m_devices() {
-
 }
 
 void DeviceManager::ProbeDevices() {
@@ -62,7 +61,7 @@ void DeviceManager::ProbeDevices() {
                 info->parent = nullptr;
 
                 info->id = __atomic_fetch_add(&m_lastID, 1, __ATOMIC_RELAXED);
-                
+
                 m_devices.lock();
                 m_devices.insert(info);
                 m_devices.unlock();
@@ -91,7 +90,7 @@ int DeviceManager::AddDevice(Device* dev, DeviceInfo** outInfo) {
     info->parent = nullptr;
 
     info->id = __atomic_fetch_add(&m_lastID, 1, __ATOMIC_RELAXED);
-    
+
     m_devices.lock();
     m_devices.insert(info);
     m_devices.unlock();
@@ -116,7 +115,7 @@ int DeviceManager::AddDeviceLocked(Device* dev, DeviceInfo** outInfo) {
     info->parent = nullptr;
 
     info->id = __atomic_fetch_add(&m_lastID, 1, __ATOMIC_RELAXED);
-    
+
     m_devices.insert(info);
 
     if (outInfo != nullptr)
@@ -198,7 +197,7 @@ int DeviceManager::CreateRootItem(const CreateParams& params) {
     info->hasVNode = true;
     info->rootVNode = static_cast<FS::DevTempFSVNode*>(vnode);
     info->VNodeType = (params.type == FS::VType::DIR);
-    
+
     if (params.setDevice)
         info->rootVNode->SetDevice(info->dev);
     if (params.outVNode != nullptr)

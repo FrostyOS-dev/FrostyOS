@@ -19,8 +19,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define _WM_WINDOW_HPP
 
 #include <bitset>
-#include <stdint.h>
 #include <memory>
+#include <stdint.h>
 #include <vector>
 
 #include <LibWM/Protocol.hpp>

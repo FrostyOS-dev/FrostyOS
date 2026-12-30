@@ -107,7 +107,7 @@ bool x86_64_RegisterGSIHandler(uint32_t GSI, x86_64_GSIHandler_t handler, void* 
             x86_64_LAPIC* lapic = proc->GetLAPIC();
             if (lapic == nullptr)
                 return false; // not initialised yet
-            
+
             // fill the redirection entry, ensuring it is masked
             uint64_t index = GSI - ioapic->GetGSIBase();
             x86_64_IOAPIC_RedirectionEntry entry = ioapic->GetRedirectionEntry(index);
@@ -132,7 +132,7 @@ bool x86_64_RegisterGSIHandler(uint32_t GSI, x86_64_GSIHandler_t handler, void* 
             data->handlerMap.insert(i, handlerData);
 
             x86_64_ISR_RegisterHandler(i, x86_64_IRQHandler);
-            
+
             data->usedInterrupts.Set(i, true);
             return true;
         }

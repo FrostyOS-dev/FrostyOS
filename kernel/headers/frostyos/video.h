@@ -45,7 +45,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #define FOSV_DSTATE_CONNECTED   (1u << 0)
 
-
 #define FOSV_MODE_PREFERRED   (1u << 0)
 #define FOSV_MODE_SYNTHESIZED (1u << 1)
 #define FOSV_MODE_CUSTOM      (1u << 2)
@@ -113,7 +112,6 @@ typedef struct FOSV_ArrayArg { // 16 bytes
     _u32 generation;
     _u64 ptr;
 } FOSV_ArrayArg;
-
 
 #define FOSV_SET_TEST_ONLY     (1u << 0)
 #define FOSV_SET_CUSTOM_TIMING (1u << 1)

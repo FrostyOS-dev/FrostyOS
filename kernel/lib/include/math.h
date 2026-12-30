@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2022-2024  Frosty515
+Copyright (©) 2022-2026  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -23,8 +23,8 @@ extern "C" {
 #endif
 
 typedef struct {
-  int quot;
-  int rem;
+    int quot;
+    int rem;
 } div_t;
 
 typedef struct {
@@ -33,13 +33,13 @@ typedef struct {
 } udiv_t;
 
 typedef struct {
-  long quot;
-  long rem;
+    long quot;
+    long rem;
 } ldiv_t;
 
 typedef struct {
-  unsigned long quot;
-  unsigned long rem;
+    unsigned long quot;
+    unsigned long rem;
 } uldiv_t;
 
 int max(int a, int b);
@@ -56,7 +56,6 @@ int abs(int n);
 unsigned uabs(unsigned n);
 long labs(long n);
 unsigned long ulabs(unsigned long n);
-
 
 /* Implemented in architecture-specific assembly */
 

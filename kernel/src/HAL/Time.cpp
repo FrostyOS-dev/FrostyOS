@@ -43,7 +43,7 @@ void HAL_InitTime() {
     g_halTimeReady = true;
 }
 
-void HAL_TimerTick(Processor* proc, uint64_t ticks, void *data) {
+void HAL_TimerTick(Processor* proc, uint64_t ticks, void* data) {
     if (proc->isBSP())
         g_halTimerTicks += ticks;
     Scheduler_PrepForTimerTick(ticks, data);

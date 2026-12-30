@@ -55,7 +55,7 @@ public:
     virtual void CopyExtraContext(CPU_ExtraContext* dst, const CPU_ExtraContext* src) = 0;
 
     // Following functions are implemented in arch-specific code
-    
+
     static int DisableInterrupts(); // return value is an arch-specific state
     static void EnableInterrupts(int prevState = -1);
 
@@ -63,7 +63,7 @@ public:
     static void SwapStackWithReturn(void (*func)(uint64_t, void*), uint64_t a, void* b, void* stack);
 
     static void ForkRegisters(CPU_Registers* regs, CPU_Registers* old, uint64_t newReturnValue, void* pageTable);
-    
+
 protected:
     bool m_BSP;
 };

@@ -81,7 +81,7 @@ namespace LinkedList {
     // print the Linked list
     void fprint(fd_t file, Node* head);
 
-    template<typename T>
+    template <typename T>
     class SimpleLinkedList {
     public:
         SimpleLinkedList(bool vmm = false)
@@ -166,7 +166,7 @@ namespace LinkedList {
             return UINT64_MAX;
         }
         void remove(uint64_t index) {
-            if(deleteNode(m_start, (uint64_t)get(index), m_vmm))
+            if (deleteNode(m_start, (uint64_t)get(index), m_vmm))
                 m_count--;
         }
         void remove(const T* obj) {
@@ -236,7 +236,7 @@ namespace LinkedList {
         bool m_vmm;
     };
 
-    template<typename T>
+    template <typename T>
     class RearInsertLinkedList {
     public:
         RearInsertLinkedList(bool vmm = false)
@@ -432,7 +432,7 @@ namespace LinkedList {
         }
 
         // Enumerate with possibility of deleting current node. func return 0 to continue, 1 to quit, 2 to delete current node, 3 to delete current node and exit
-        void EnumerateDelete(FunctionRef<IteratorDecision (T* obj, uint64_t index)> func, uint64_t start = 0) {
+        void EnumerateDelete(FunctionRef<IteratorDecision(T* obj, uint64_t index)> func, uint64_t start = 0) {
             if (m_start == nullptr)
                 return;
             Node* temp = m_start;
@@ -506,7 +506,7 @@ namespace LinkedList {
         mutable Mutex m_lock;
     };
 
-    template<typename T>
+    template <typename T>
     class LockableLinkedList { // has a internal SimpleLinkedList and a spinlock. We do not lock automatically, so the user must lock the list before using it.
     public:
         LockableLinkedList()

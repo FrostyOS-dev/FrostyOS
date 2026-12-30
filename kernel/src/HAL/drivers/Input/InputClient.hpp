@@ -18,9 +18,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef _DRIVERS_INPUT_CLIENT_HPP
 #define _DRIVERS_INPUT_CLIENT_HPP
 
+#include <spinlock.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <spinlock.h>
 
 #include <frostyos/input.h>
 

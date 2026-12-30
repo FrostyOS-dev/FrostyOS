@@ -38,7 +38,6 @@ struct GIDs {
     gid_t sgid;
 };
 
-
 [[noreturn]] void sys_exit(uint64_t code);
 
 int sys_settcb(void* base);

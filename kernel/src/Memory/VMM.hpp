@@ -41,12 +41,12 @@ namespace VMM {
     };
 
     enum class Protection : uint8_t {
-        NONE = 0,
-        READ = 1 << 0,
-        WRITE = 1 << 1,
-        EXECUTE = 1 << 2,
-        READ_WRITE = READ | WRITE,
-        READ_EXECUTE = READ | EXECUTE,
+        NONE               = 0,
+        READ               = 1 << 0,
+        WRITE              = 1 << 1,
+        EXECUTE            = 1 << 2,
+        READ_WRITE         = READ | WRITE,
+        READ_EXECUTE       = READ | EXECUTE,
         READ_WRITE_EXECUTE = READ | WRITE | EXECUTE
     };
 
@@ -91,7 +91,7 @@ namespace VMM {
 
         MemoryObject* object;
         uint64_t objectOffset; // bytes
-        
+
         MemoryObject* anon;
         uint64_t anonOffset; // bytes
 
@@ -127,7 +127,6 @@ namespace VMM {
     constexpr AllocFlags DEFAULT_KALLOC_PHYS_FLAGS = {Protection::READ_WRITE, CacheType::DEFAULT, false, true, true, true, false, false};
     constexpr AllocFlags DEFAULT_ALLOC_FLAGS = {Protection::READ_WRITE, CacheType::DEFAULT, true, true, true, false, false, false};
 
-
     // The core VMM.
     // It uses the same region that its VMRegionAllocator uses.
     class VMM {
@@ -143,7 +142,7 @@ namespace VMM {
         void* AllocateAnonPages(uint64_t count, void* addr = nullptr, AllocFlags allocFlags = DEFAULT_KALLOC_FLAGS);
 
         void* AllocateBackedPages(uint64_t count, MemoryObject* obj, uint64_t offset = 0, void* addr = nullptr, AllocFlags allocFlags = DEFAULT_KALLOC_FLAGS); // offset will be aligned down to the nearest page
-        
+
         // For both FreePages and RemapPages, specifying a count of 0 (full region), and multipleRegions = true is invalid
         bool FreePages(void* virtAddr, uint64_t count = 0, bool multipleRegions = false);
         bool RemapPages(void* virtAddr, uint64_t count = 0, Protection prot = Protection::READ_WRITE, bool user = false, CacheType cacheType = CacheType::DEFAULT, bool multipleRegions = false);

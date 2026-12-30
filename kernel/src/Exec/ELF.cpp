@@ -100,7 +100,6 @@ int LoadELFFile(const char* path, void* base, Process* proc, const Credential& c
     Elf64_Phdr interpPhdr;
     bool hasInterp = false;
 
-    
     for (uint64_t i = 0; i < header.e_phnum; i++) {
         Elf64_Phdr phdr;
         rc = ReadExact(vnode, &phdr, sizeof(Elf64_Phdr), header.e_phoff + i * header.e_phentsize, cred);
@@ -123,7 +122,7 @@ int LoadELFFile(const char* path, void* base, Process* proc, const Credential& c
 
             VMM::Protection prot = VMM::Protection::NONE;
 
-            switch(phdr.p_flags) {
+            switch (phdr.p_flags) {
             case PF_X:
                 prot = VMM::Protection::EXECUTE;
                 break;
@@ -182,7 +181,6 @@ int LoadELFFile(const char* path, void* base, Process* proc, const Credential& c
 
                 // no need to do any zeroing as the page is already zeroed by the VMM
 
-
                 if (!vmm->RemapPages(ALIGN_DOWN_ADDRESS(pages, PAGE_SIZE), 0, prot, true, VMM::CacheType::DEFAULT)) {
                     vnode->Unlock();
                     FS::VFS_Close(vnode, cred);
@@ -199,7 +197,7 @@ int LoadELFFile(const char* path, void* base, Process* proc, const Credential& c
                     FS::VFS_Close(vnode, cred);
                     return rc < 0 ? rc : -ENOSYS;
                 }
-            
+
                 if (phdr.p_type == PT_TLS)
                     phdr.p_vaddr = (uint64_t)mem;
 
@@ -327,7 +325,7 @@ void* PrepareELFStack(void* stackTop, auxv64list_t* auxv64, char** argv, char** 
 
     auxv64->execfn.a_type = AT_EXECFN;
     auxv64->execfn.a_val = (uint64_t)pathDataStart;
-    
+
     // TODO: user access begin?
     memcpy(pathDataStart, path, pathSize);
 

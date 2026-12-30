@@ -26,7 +26,7 @@ public:
     virtual ~SerialDevice() {}
 
     virtual int Init() = 0;
-    
+
     virtual bool ReadByte(uint8_t& out, bool block = true) = 0;
     virtual bool WriteByte(uint8_t byte, bool block = true) = 0;
 };

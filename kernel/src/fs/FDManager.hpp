@@ -21,8 +21,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stddef.h>
 #include <stdint.h>
 
-#include <DataStructures/Bitmap.hpp>
 #include <DataStructures/AVLTree.hpp>
+#include <DataStructures/Bitmap.hpp>
 
 #include <Scheduling/Mutex.hpp>
 

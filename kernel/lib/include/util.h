@@ -18,8 +18,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef _KERNEL_UTIL_H
 #define _KERNEL_UTIL_H
 
-#include <stdint.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #define KiB(x) ((uint64_t)x * (uint64_t)1024)
 #define MiB(x) (KiB(x) * (uint64_t)1024)

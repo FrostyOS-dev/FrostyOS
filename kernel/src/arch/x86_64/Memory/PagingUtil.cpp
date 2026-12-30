@@ -58,7 +58,7 @@ bool x86_64_Is1GiBPageSupported() {
 
 void x86_64_MapRegionWithLargestPages(void* pageTable, uint64_t virtualAddress, uint64_t physicalAddress, uint64_t size, uint32_t flags) {
     uint32_t largeFlags = x86_64_ConvertToLargePageFlags(flags);
-    
+
     // first test if no large pages are supported, or the size is less than 2MiB, or 2MiB pages are not supported, and the size is less than 1GiB
     if ((!x86_64_Is2MiBPageSupported() && !x86_64_Is1GiBPageSupported()) || size < LARGE_PAGE_SIZE || (size < HUGE_PAGE_SIZE && !x86_64_Is2MiBPageSupported())) {
         size_t PageCount = DIV_ROUNDUP(size, PAGE_SIZE);
@@ -101,7 +101,7 @@ void x86_64_MapRegionWithLargestPages(void* pageTable, uint64_t virtualAddress, 
         // map remaining pages
         for (size_t i = EndOf1GiBAlignment; i < (physicalAddress + size); i += PAGE_SIZE)
             x86_64_MapPage(pageTable, i - physicalAddress + virtualAddress, i, flags);
-        
+
         return;
     }
 
@@ -138,7 +138,7 @@ uint32_t x86_64_ConvertToLargePageFlags(uint32_t flags) {
 
 void x86_64_InvalidatePages(uint64_t virtualAddress, uint64_t size) {
     uint64_t pageCount = DIV_ROUNDUP(size, PAGE_SIZE);
-    
+
     if (pageCount >= FULL_FLUSH_THRESHOLD) {
         x86_64_FlushTLB();
         return;

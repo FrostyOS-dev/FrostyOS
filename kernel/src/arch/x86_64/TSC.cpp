@@ -57,7 +57,6 @@ uint64_t x86_64_TSCNativeGetFrequency(x86_64_Processor* proc) {
     if (lapic != nullptr)
         lapic->SetTimerPeriod(1'000'000'000'000 / crystalFreq); // set period in picoseconds. when the cystral frequency is known, it is also the lapic timer frequency
 
-
     return crystalFreq * result.EBX / result.EAX;
 }
 

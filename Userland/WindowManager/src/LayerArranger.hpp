@@ -25,10 +25,21 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace WM {
     namespace LayerAnchor {
-        enum : uint32_t { Top = 1, Bottom = 2, Left = 4, Right = 8, All = 15 };
+        enum : uint32_t {
+            Top    = 1,
+            Bottom = 2,
+            Left   = 4,
+            Right  = 8,
+            All    = 15
+        };
     }
 
-    enum class LayerKind : uint8_t { Background, Bottom, Top, Overlay }; // back to front
+    enum class LayerKind : uint8_t {
+        Background,
+        Bottom,
+        Top,
+        Overlay
+    }; // back to front
 
     constexpr int MaxLayerSize = 8192;
     constexpr int MinUsableSize = 64;
@@ -50,7 +61,11 @@ namespace WM {
     };
 
     namespace LayerKeyboard {
-        enum : uint32_t { None = 0, OnDemand = 1, Exclusive = 2 };
+        enum : uint32_t {
+            None      = 0,
+            OnDemand  = 1,
+            Exclusive = 2
+        };
     }
 
     uint32_t LayerExclusiveEdge(uint32_t anchor);

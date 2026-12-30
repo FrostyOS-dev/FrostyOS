@@ -29,7 +29,6 @@ SerialTTY::SerialTTY(SerialDevice* dev) : TTY(TTYType::Serial), m_dev(dev), m_id
 }
 
 SerialTTY::~SerialTTY() {
-
 }
 
 void SerialTTY::SetSerialDevice(SerialDevice* dev) {

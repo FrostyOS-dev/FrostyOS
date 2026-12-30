@@ -99,11 +99,9 @@ namespace FS {
     }
 
     VFS::VFS() : m_next(nullptr), m_nodeCovered(nullptr), m_root(nullptr), m_flags(0), m_nextInodeNum(1), m_devNum(0) {
-
     }
 
     VFS::~VFS() {
-
     }
 
     VFS* VFS::GetNext() {
@@ -142,13 +140,10 @@ namespace FS {
         m_lock.Unlock();
     }
 
-
     VNode::VNode(VFS* vfs) : m_attr{VType::BAD, 0, 0, 0, FSType::Invalid, -1, 0, 0, 0, {0, 0}, {0, 0}, {0, 0}, 0}, m_lock(), m_refCount(0), m_vfs(vfs), m_vfsMounted(nullptr), m_parent(nullptr), m_unlinked(false), m_boundSocket(nullptr) {
-
     }
 
     VNode::~VNode() {
-
     }
 
     int VNode::Access(int mode, const Credential& cred, bool lock) {
@@ -230,7 +225,6 @@ namespace FS {
     Net::Socket* VNode::GetBoundSocket() {
         return m_boundSocket;
     }
-
 
     // Increment refCount of a VNode
     void RefVNode(VNode* node) {
@@ -470,7 +464,7 @@ namespace FS {
         return ESUCCESS;
     }
 
-    int VFS_LookupPath(const char *path, VNode** vnode, VFS** vfs, VNode* cwd, const Credential& cred, bool followSymlink) {
+    int VFS_LookupPath(const char* path, VNode** vnode, VFS** vfs, VNode* cwd, const Credential& cred, bool followSymlink) {
         g_nsLock.Lock();
         int rc = LookupPathLocked(path, vnode, vfs, cwd, cred, followSymlink);
         if (rc == ESUCCESS)
@@ -829,7 +823,7 @@ namespace FS {
         size_t ups = 0;
         VNode* x = a;
         VNode* y = b;
-        
+
         while (da > db) {
             x = ParentNode(x);
             da--;
@@ -1079,7 +1073,6 @@ namespace FS {
         if (len == 0)
             return -EINVAL;
 
-
         for (size_t i = 0; i < len;) {
             while (i < len && buf[i] == '/')
                 i++;
@@ -1168,7 +1161,7 @@ namespace FS {
     int VFS_Truncate(VNode* vnode, uint64_t size, const Credential& cred, bool clearSID) {
         if (vnode == nullptr)
             return -EINVAL;
-    
+
         vnode->Lock();
         if (VType type = vnode->GetType(); type != VType::REG) {
             vnode->Unlock();

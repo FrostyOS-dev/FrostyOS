@@ -22,11 +22,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 namespace Net {
 
     Socket::Socket(SocketFamily family, SocketType type) : m_family(family), m_type(type), m_refCount(1) {
-
     }
 
     Socket::~Socket() {
-
     }
 
     void Socket::Ref() {

@@ -245,7 +245,7 @@ private:
     struct ProducerGuard {
         spinlock_t* lock;
         int intState;
-        
+
         explicit ProducerGuard(spinlock_t* l) : lock(l) {
             intState = Processor::DisableInterrupts();
             spinlock_acquire(lock);

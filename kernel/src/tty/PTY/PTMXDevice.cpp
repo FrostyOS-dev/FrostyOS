@@ -37,7 +37,6 @@ static void IndexName(uint32_t index, char* buf, size_t size) {
 }
 
 PTSDirDevice::PTSDirDevice() : m_info(nullptr), m_lock(SPINLOCK_DEFAULT_VALUE), m_bitmap() {
-
 }
 
 PTSDirDevice* PTSDirDevice::Create() {
@@ -112,7 +111,6 @@ int PTSDirDevice::RemoveNode(uint32_t index) {
     IndexName(index, name, sizeof(name));
     return g_DeviceManager->RemoveSubItem(name, m_info);
 }
-
 
 PTMXDevice* PTMXDevice::Create() {
     if (g_DeviceManager == nullptr)

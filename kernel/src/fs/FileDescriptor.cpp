@@ -38,19 +38,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <tty/TTY.hpp>
 
 FileDescriptor::FileDescriptor() : m_proc(nullptr), m_type(FDType::Invalid), m_offset(0), m_open(false), m_vnode(nullptr), m_refCount(1), m_cred(), m_flags(0), m_canRead(false), m_canWrite(false), m_pipe(nullptr), m_pipeWriteEnd(false), m_socket(nullptr), m_devPriv(nullptr), m_devOpened(false) {
-
 }
 
 FileDescriptor::FileDescriptor(Process* proc, FDType type, FS::VNode* vnode) : m_proc(proc), m_type(type), m_offset(0), m_open(false), m_vnode(vnode), m_refCount(1), m_cred(), m_flags(0), m_canRead(false), m_canWrite(false), m_pipe(nullptr), m_pipeWriteEnd(false), m_socket(nullptr), m_devPriv(nullptr), m_devOpened(false) {
-
 }
 
 FileDescriptor::FileDescriptor(Process* proc, Pipe* pipe, bool writeEnd) : m_proc(proc), m_type(FDType::Pipe), m_offset(0), m_open(false), m_vnode(nullptr), m_refCount(1), m_cred(), m_flags(0), m_canRead(false), m_canWrite(false), m_pipe(pipe), m_pipeWriteEnd(writeEnd), m_socket(nullptr), m_devPriv(nullptr), m_devOpened(false) {
-
 }
 
 FileDescriptor::FileDescriptor(Process* proc, Net::Socket* socket) : m_proc(proc), m_type(FDType::Socket), m_offset(0), m_open(false), m_vnode(nullptr), m_refCount(1), m_cred(), m_flags(0), m_canRead(false), m_canWrite(false), m_pipe(nullptr), m_pipeWriteEnd(false), m_socket(socket), m_devPriv(nullptr), m_devOpened(false) {
-
 }
 
 FileDescriptor::~FileDescriptor() {
@@ -70,7 +66,6 @@ FileDescriptor::~FileDescriptor() {
 }
 
 void FileDescriptor::Init(Process* proc, FDType type, FS::VNode* vnode) {
-
 }
 
 int FileDescriptor::Open(int flags) {
@@ -161,7 +156,7 @@ int FileDescriptor::Read(void* buf, size_t count, int64_t offset, size_t* realCo
     if (m_type == FDType::Socket) {
         if (!m_open || !m_canRead)
             return -EBADF;
-        Net::RecvParams p = { buf, count, nullptr, 0, (GetFlags() & O_NONBLOCK) > 0};
+        Net::RecvParams p = {buf, count, nullptr, 0, (GetFlags() & O_NONBLOCK) > 0};
         Net::RecvResult r{};
         int rc = m_socket->Recv(p, &r);
         *realCount = r.bytes;
@@ -191,7 +186,7 @@ int FileDescriptor::Read(void* buf, size_t count, int64_t offset, size_t* realCo
 
     int rc = -ENOSYS;
 
-    switch(m_type) {
+    switch (m_type) {
     case FDType::File: {
         if (m_vnode == nullptr) {
             m_mutex.Unlock();
@@ -269,7 +264,7 @@ int FileDescriptor::Write(const void* buf, size_t count, int64_t offset, size_t*
 
     int rc = -ENOSYS;
 
-    switch(m_type) {
+    switch (m_type) {
     case FDType::File: {
         if (m_vnode == nullptr) {
             m_mutex.Unlock();

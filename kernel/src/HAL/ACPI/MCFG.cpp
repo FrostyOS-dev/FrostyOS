@@ -86,7 +86,7 @@ acpi_mcfg_allocation* GetMCFGAlloc(uint16_t segment, uint8_t bus) {
     g_mcfgAllocations.unlock();
     if (!valid)
         return nullptr;
-    
+
     acpi_mcfg_allocation* alloc = reinterpret_cast<acpi_mcfg_allocation*>(node->value);
     return bus >= alloc->start_bus && bus <= alloc->end_bus ? alloc : nullptr;
 }
@@ -197,7 +197,7 @@ bool MCFG_Read32(uint32_t* out, void* allocPtr, uint8_t bus, uint8_t device, uin
     acpi_mcfg_allocation* alloc = static_cast<acpi_mcfg_allocation*>(allocPtr);
     if (alloc == nullptr)
         return false;
-    
+
     uint64_t base = to_HHDM(alloc->address);
     *out = volatile_addr_read32(base + (((bus - alloc->start_bus) << 20) | (device << 15) | (function << 12) | offset));
     return true;
@@ -207,7 +207,7 @@ bool MCFG_Write8(uint8_t data, void* allocPtr, uint8_t bus, uint8_t device, uint
     acpi_mcfg_allocation* alloc = static_cast<acpi_mcfg_allocation*>(allocPtr);
     if (alloc == nullptr)
         return false;
-    
+
     uint64_t base = to_HHDM(alloc->address);
     volatile_addr_write8(base + (((bus - alloc->start_bus) << 20) | (device << 15) | (function << 12) | offset), data);
     return true;
@@ -227,7 +227,7 @@ bool MCFG_Write32(uint32_t data, void* allocPtr, uint8_t bus, uint8_t device, ui
     acpi_mcfg_allocation* alloc = static_cast<acpi_mcfg_allocation*>(allocPtr);
     if (alloc == nullptr)
         return false;
-    
+
     uint64_t base = to_HHDM(alloc->address);
     volatile_addr_write32(base + (((bus - alloc->start_bus) << 20) | (device << 15) | (function << 12) | offset), data);
     return true;

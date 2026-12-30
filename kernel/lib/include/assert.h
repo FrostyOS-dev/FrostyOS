@@ -22,16 +22,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define assert(expr) (void)(expr)
 #else
 
-    #define __ASSERT_FUNCTION __extension__ __PRETTY_FUNCTION__
+#define __ASSERT_FUNCTION __extension__ __PRETTY_FUNCTION__
 
 #ifdef __cplusplus
-    extern "C" {
+extern "C" {
 #endif
-    [[noreturn]] void __assert_fail(const char* assertion, const char* file, unsigned int line, const char* function);
+[[noreturn]] void __assert_fail(const char* assertion, const char* file, unsigned int line, const char* function);
 #ifdef __cplusplus
-    }
+}
 #endif
-    #define assert(expr) do { if (!(expr)) __assert_fail(#expr, __FILE__, __LINE__, __ASSERT_FUNCTION); } while (0)
+#define assert(expr) do { if (!(expr)) __assert_fail(#expr, __FILE__, __LINE__, __ASSERT_FUNCTION); } while (0)
 #endif
 
 #endif /* _ASSERT_H */

@@ -99,7 +99,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define AT_SECURE 23
 #define AT_EXECFN 31
 
-
 struct Elf64_Ehdr {
     uint8_t e_ident[EI_NIDENT];
     uint16_t e_type;

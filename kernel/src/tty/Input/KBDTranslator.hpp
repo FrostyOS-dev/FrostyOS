@@ -43,10 +43,10 @@ public:
 
 private:
     enum : uint8_t {
-        M_LSHIFT =  1,
-        M_RSHIFT =  2,
-        M_LCTRL  =  4,
-        M_RCTRL  =  8,
+        M_LSHIFT = 1,
+        M_RSHIFT = 2,
+        M_LCTRL  = 4,
+        M_RCTRL  = 8,
         M_LALT   = 16,
         M_RALT   = 32,
     };

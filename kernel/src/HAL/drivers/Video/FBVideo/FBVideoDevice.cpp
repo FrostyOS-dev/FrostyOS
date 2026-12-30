@@ -23,11 +23,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 namespace Video {
 
     FBVideoDevice::FBVideoDevice() : VideoDevice(), m_display(nullptr) {
-
     }
 
     FBVideoDevice::~FBVideoDevice() {
-
     }
 
     int FBVideoDevice::Init() {

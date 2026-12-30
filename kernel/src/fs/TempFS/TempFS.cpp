@@ -39,15 +39,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #define ROOT_DIR_MODE 0755
 
-
 namespace FS {
 
     TempFS::TempFS() : m_pager() {
-
     }
 
     TempFS::~TempFS() {
-
     }
 
     int TempFS::Mount(VNode* nodeCovered, int flags, void* backing, const Credential& cred) {
@@ -91,9 +88,7 @@ namespace FS {
         return &m_pager;
     }
 
-    
     TempFSVNode::TempFSVNode(VFS* vfs) : VNode(vfs), m_name(nullptr), m_nameLen(0), m_linkDest(nullptr), m_linkLen(0), m_memObj(nullptr), m_defaultProt(VMM::Protection::READ_WRITE), m_children() {
-
     }
 
     TempFSVNode::~TempFSVNode() {
@@ -260,7 +255,7 @@ namespace FS {
             size_t end;
             size_t read;
         } d = {buffer, offset + count, 0};
-        
+
         m_children.lock();
         if (offset >= m_children.getCount()) {
             m_children.unlock();

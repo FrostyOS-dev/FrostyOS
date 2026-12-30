@@ -46,7 +46,6 @@ PTYSlave::PTYSlave(PTYPair* pair, uint32_t index) : TTY(TTYType::PTY), m_pair(pa
 }
 
 PTYSlave::~PTYSlave() {
-
 }
 
 const char* PTYSlave::GetName() {
@@ -398,7 +397,6 @@ void PTYPair::MasterClose() {
 }
 
 PTYPair::PTYPair(uint32_t index) : m_refs(1), m_index(index), m_stateLock(SPINLOCK_DEFAULT_VALUE), m_locked(true), m_masterOpen(true), m_masterTCOStopped(false), m_otherClosed(false), m_slaveOpens(0), m_slave(this, index) {
-
 }
 
 int PTYPair::SlaveOpened() {

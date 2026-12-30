@@ -46,7 +46,7 @@ namespace WM {
     };
 
     typedef std::bitset<KeyCount> KeyBits;
-    
+
     enum class ClaimResult {
         Ok,
         Busy,

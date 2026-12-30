@@ -87,6 +87,8 @@ unsigned int rand() {
     unsigned int t;
 
     t = x ^ (x << 11);
-    x = y; y = z; z = w;
+    x = y;
+    y = z;
+    z = w;
     return w = w ^ (w >> 19) ^ t ^ (t >> 8);
 }

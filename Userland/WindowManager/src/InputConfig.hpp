@@ -55,7 +55,7 @@ namespace WM {
         std::vector<Binding> bindings;
 
         static InputConfig Defaults();
-        
+
         bool AddBinding(const std::string& combo, const std::string& action, std::string* error = nullptr);
     };
 

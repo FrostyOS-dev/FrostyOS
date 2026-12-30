@@ -30,15 +30,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Memory/PhysMap.hpp>
 
 namespace Video {
-    
+
     class BGAVideoDevice final : public FBVideoDevice, public PCIDevice {
     public:
         BGAVideoDevice(PCIItem* item);
         ~BGAVideoDevice() override;
-        
+
         int Init() override;
         int Init(DeviceManager::DeviceInfo* info) override;
-        
+
         int Open(int flags, const Credential& cred) override { return -ENOTSUP; };
         int Close(int flags, const Credential& cred) override { return -ENOTSUP; };
         int Read(void* out, size_t size, int flags, uint64_t offset, size_t* bytesRead, const Credential& cred) override { return -ENOTSUP; };

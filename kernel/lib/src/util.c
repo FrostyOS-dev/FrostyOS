@@ -48,7 +48,7 @@ void* memcpy(void* dst, const void* src, const size_t n) {
 
 #ifndef __x86_64__
 
-__attribute__((no_sanitize("address","kernel-address"))) bool memcmp_b(const void* s, uint8_t b, const size_t n) {
+__attribute__((no_sanitize("address", "kernel-address"))) bool memcmp_b(const void* s, uint8_t b, const size_t n) {
     const uint8_t* src = (const uint8_t*)s;
 
     for (size_t i = 0; i < n; i++) {
@@ -59,7 +59,6 @@ __attribute__((no_sanitize("address","kernel-address"))) bool memcmp_b(const voi
     return true;
 }
 
-
 #endif /* __x86_64__ */
 
 void* memmove(void* dst, const void* src, const size_t n) {
@@ -68,8 +67,8 @@ void* memmove(void* dst, const void* src, const size_t n) {
         return memcpy(dst, src, n);
     }
 
-    uint8_t *d = (uint8_t*) dst;
-    const uint8_t *s = (const uint8_t*) src;
+    uint8_t* d = (uint8_t*)dst;
+    const uint8_t* s = (const uint8_t*)src;
 
     for (size_t i = n; i > 0; i--) {
         d[i - 1] = s[i - 1];
@@ -124,7 +123,7 @@ void* fast_memmove(void* dst, const void* src, const size_t n) {
     uint64_t* d = (uint64_t*)((uint8_t*)dst);
     const uint64_t* s = (const uint64_t*)((const uint8_t*)src);
 
-    for (size_t i = (n/8); i > 0; i--) {
+    for (size_t i = (n / 8); i > 0; i--) {
         d[i - 1] = s[i - 1];
     }
 

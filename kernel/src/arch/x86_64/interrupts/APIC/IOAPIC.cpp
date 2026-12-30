@@ -36,7 +36,6 @@ LinkedList::LockableLinkedList<x86_64_IOAPIC> g_ioapics;
 LinkedList::LockableLinkedList<x86_64_IRQRedirectionEntry> g_irqRedirections;
 
 x86_64_IOAPIC::x86_64_IOAPIC(uint64_t address, uint32_t GSIBase) : m_ID(0xFF), m_baseAddress(address), m_GSIBase(GSIBase) {
-
 }
 
 void x86_64_IOAPIC::Init() {
@@ -123,7 +122,6 @@ uint32_t x86_64_IOAPIC::GetMaxGSI() {
     return m_GSIBase + m_maxRedirectionEntries - 1;
 }
 
-
 x86_64_IOAPIC* x86_64_GetIOAPICForGSI(uint32_t GSI) {
     struct Data {
         uint32_t GSI;
@@ -147,7 +145,6 @@ void x86_64_IOAPIC_SetRedirection(uint8_t source, uint32_t GSI, bool activeLow, 
     if (ioapic == nullptr)
         return;
 
-    
     uint8_t index = GSI - ioapic->GetGSIBase();
     x86_64_IOAPIC_RedirectionEntry entry = ioapic->GetRedirectionEntry(index);
     entry.IntPolarity = activeLow ? 1 : 0;

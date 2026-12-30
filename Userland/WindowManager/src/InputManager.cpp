@@ -34,7 +34,6 @@ namespace WM {
     }
 
     InputManager::InputManager(InputBackend& backend, Seat& seat) : m_backend(backend), m_seat(seat) {
-
     }
 
     InputManager::~InputManager() {
@@ -88,7 +87,8 @@ namespace WM {
             m_seat.RemoveDevice(dev);
             m_entries.erase(std::remove_if(m_entries.begin(), m_entries.end(), [&](const Entry& e) -> bool {
                 return e.dev == dev;
-            }), m_entries.end());
+            }),
+                m_entries.end());
         }
     }
 

@@ -46,17 +46,17 @@ namespace Video {
 
     namespace {
         constexpr uint16_t BGADisplayDisabled = 0x00;
-        constexpr uint16_t BGADisplayEnabled  = 0x01;
-        constexpr uint16_t BGAGetCaps         = 0x02;
+        constexpr uint16_t BGADisplayEnabled = 0x01;
+        constexpr uint16_t BGAGetCaps = 0x02;
         constexpr uint16_t BGALinearFBEnabled = 0x40;
-        constexpr uint16_t BGANoClearMem      = 0x80;
+        constexpr uint16_t BGANoClearMem = 0x80;
 
         constexpr uint16_t BGAIDMask = 0xFFF0;
-        constexpr uint16_t BGAID0    = 0xB0C0;
+        constexpr uint16_t BGAID0 = 0xB0C0;
 
-        constexpr uint64_t BGAMMIOSize        = 0x1000;
+        constexpr uint64_t BGAMMIOSize = 0x1000;
         constexpr uint64_t BGAMMIODispiOffset = 0x0500;
-        constexpr size_t   BGAMMIOEDIDSize    = 0x0400;
+        constexpr size_t BGAMMIOEDIDSize = 0x0400;
 
         PixelFormat FormatForBPP(uint8_t bpp, uint64_t& bytesPerPixel) {
             switch (bpp) {
@@ -140,9 +140,7 @@ namespace Video {
         VRAM64K     = 0xA
     };
 
-
     BGAVideoDevice::BGAVideoDevice(PCIItem* item) : FBVideoDevice(), PCIDevice(item) {
-
     }
 
     BGAVideoDevice::~BGAVideoDevice() {
@@ -403,7 +401,6 @@ namespace Video {
             && ReadRegister(BGAReg::BPP) == s.bpp && ReadRegister(BGAReg::VIRT_WIDTH) == s.virtWidth
             && ReadRegister(BGAReg::X_OFFSET) == s.xOffset && ReadRegister(BGAReg::Y_OFFSET) == s.yOffset;
     }
-
 
     static const PCIDeviceID bgaIDTable[] = {
         {0x1234, 0x1111, 0x03, 0x00, INT_MAX},

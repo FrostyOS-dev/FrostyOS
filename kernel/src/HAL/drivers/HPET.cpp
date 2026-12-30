@@ -29,11 +29,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 HPET* g_HPET = nullptr;
 
 HPET::HPET(uint64_t address) : m_address(to_HHDM(address)), m_period(0), m_nsperiod(0), m_freq(0) {
-
 }
 
 HPET::~HPET() {
-
 }
 
 bool HPET::Init() {

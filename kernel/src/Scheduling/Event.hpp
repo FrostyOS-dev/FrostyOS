@@ -18,9 +18,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef _SCHED_EVENT_HPP
 #define _SCHED_EVENT_HPP
 
-#include <stdint.h>
-#include <stddef.h>
 #include <spinlock.h>
+#include <stddef.h>
+#include <stdint.h>
 
 #define PROCESS_EXIT_EVENT 0x10000
 #define PROCESS_CONTINUE_EVENT 0x20000
@@ -77,6 +77,5 @@ namespace Event {
     // Wrapper around the 3 above functions
     int WaitOnEvents(EventWaitNode** nodes, size_t count, uint64_t timeoutMS);
 }
-
 
 #endif /* _SCHED_EVENT_HPP */

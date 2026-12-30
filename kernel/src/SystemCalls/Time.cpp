@@ -15,8 +15,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include "Time.hpp"
 #include "SystemCall.hpp"
+#include "Time.hpp"
 
 #include <errno.h>
 #include <stdint.h>
@@ -35,7 +35,7 @@ int sys_clockget(int clock, timespec* time) {
     Process* proc = current->GetParent();
 
     timespec t;
-    
+
     switch (clock) {
     case CLOCK_REALTIME:
         t = HAL_GetUnixEpochTime();
@@ -89,7 +89,7 @@ int sys_sleep(timespec* time) {
             if (now >= deadline)
                 return ESUCCESS;
             uint64_t left = deadline - now;
-            timespec rem = { static_cast<int64_t>(left / NS), static_cast<int64_t>(left % NS) };
+            timespec rem = {static_cast<int64_t>(left / NS), static_cast<int64_t>(left % NS)};
             if (!UserWrite(time, &rem, sizeof(timespec), proc))
                 return -EFAULT;
             return -EINTR;

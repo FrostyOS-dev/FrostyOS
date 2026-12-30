@@ -50,7 +50,7 @@ namespace WM {
             km.Set(letters[i], 'a' + i, 'A' + i, true);
 
         static const KeyCode digits[10] = {FOSI_KEY_ONE, FOSI_KEY_TWO, FOSI_KEY_THREE, FOSI_KEY_FOUR, FOSI_KEY_FIVE,
-                                           FOSI_KEY_SIX, FOSI_KEY_SEVEN, FOSI_KEY_EIGHT, FOSI_KEY_NINE, FOSI_KEY_ZERO};
+            FOSI_KEY_SIX, FOSI_KEY_SEVEN, FOSI_KEY_EIGHT, FOSI_KEY_NINE, FOSI_KEY_ZERO};
         static const char plain[] = "1234567890";
         static const char shifted[] = "!@#$%^&*()";
         for (int i = 0; i < 10; i++)
@@ -78,7 +78,7 @@ namespace WM {
         }
         km.Set(FOSI_KEY_NP_DOT, '.', '.');
         km.m_entries[FOSI_KEY_NP_DOT].numpad = true;
-        
+
         return km;
     }
 

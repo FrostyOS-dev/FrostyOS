@@ -29,7 +29,6 @@ namespace WM {
 
     class BandStack {
     public:
-
         void Add(WindowObj* win, Band b);
         void Remove(WindowObj* win);
 
@@ -37,7 +36,7 @@ namespace WM {
 
         bool Contains(const WindowObj* win) const;
         const std::vector<WindowObj*>& Of(Band b) const;
-        
+
         template <class F>
         void ForEachBottomUp(F f) const {
             for (size_t b = 0; b < BandCount; b++) {

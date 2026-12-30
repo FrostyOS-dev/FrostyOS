@@ -101,7 +101,7 @@ namespace WM {
         bool Listen(const char* path);
 
         bool Start(VideoBackend& backend);
-        
+
         void Run();
 
         void SetExitAfter(size_t n) { clientCount = n; }
@@ -130,7 +130,7 @@ namespace WM {
             for (Output& o : outputs)
                 o.damage.Add(r.Interset(o.rect));
         }
-        bool NeedsFrame() const  {
+        bool NeedsFrame() const {
             return frameScheduled || std::any_of(outputs.begin(), outputs.end(), [](const Output& o) { return !o.damage.Empty(); });
         }
         void Repaint();
@@ -184,7 +184,7 @@ namespace WM {
         std::vector<Output> outputs;
         bool frameScheduled = false;
         uint64_t frameIntervalMS = 16;
-        
+
         size_t clientCount = 0;
 
         uint32_t timeoutSeconds = 0;

@@ -50,7 +50,6 @@ extern const void* _ctors_start_addr;
 extern const void* _ctors_end_addr;
 extern const void* _dtors_start_addr;
 extern const void* _dtors_end_addr;
- 
 }
 
 #endif /* _x86_64_KERNEL_SYMBOLS_HPP */

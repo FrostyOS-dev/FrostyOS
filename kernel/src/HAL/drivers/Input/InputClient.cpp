@@ -53,7 +53,6 @@ InputClient::InputClient() : m_source(nullptr), m_prev(nullptr), m_next(nullptr)
 }
 
 InputClient::~InputClient() {
-
 }
 
 int InputClient::Read(void* out, size_t size, int flags, size_t* bytesRead) {
@@ -212,7 +211,6 @@ bool InputClient::HasDataOrHangup() {
     bool r = m_head != m_tail || m_hangup;
     spinlock_release_int(&m_qLock);
     return r;
-
 }
 
 void InputClient::Wake(uint32_t events) {

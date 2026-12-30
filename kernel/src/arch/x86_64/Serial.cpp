@@ -93,7 +93,6 @@ void x86_64_SerialIRQHandler(x86_64_ISR_Frame* frame, void* ctx) {
 }
 
 x86_64_SerialPort::x86_64_SerialPort(uint8_t id) : m_id(id), m_ioBase(0), m_irq(nullptr), m_TTY(nullptr), m_currentDivisor(0) {
-
 }
 
 x86_64_SerialPort::~x86_64_SerialPort() {
@@ -213,7 +212,7 @@ uacpi_iteration_decision x86_64_SetSerialResource(void* data, uacpi_resource* re
     default:
         break;
     }
-    
+
     return UACPI_ITERATION_DECISION_CONTINUE;
 }
 

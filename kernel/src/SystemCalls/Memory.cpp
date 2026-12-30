@@ -44,8 +44,8 @@ bool ValidateMmapFlags(int flags) {
 
 void* sys_mmap(void* addr, size_t length, int prot, int flags, sys_mmapExtraArgs* args) {
     if ((addr == nullptr && (flags & MAP_FIXED) > 0) || length == 0
-            || prot > (PROT_READ | PROT_WRITE | PROT_EXEC)
-            || !ValidateMmapFlags(flags))
+        || prot > (PROT_READ | PROT_WRITE | PROT_EXEC)
+        || !ValidateMmapFlags(flags))
         return (void*)-EINVAL;
 
     if (prot == (PROT_WRITE | PROT_EXEC))

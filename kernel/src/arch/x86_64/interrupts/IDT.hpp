@@ -22,7 +22,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 enum class x86_64_IDTGateType : uint8_t {
     Interrupt = 0xE,
-    Trap = 0xF
+    Trap      = 0xF
 };
 
 struct [[gnu::packed]] x86_64_IDTEntry {

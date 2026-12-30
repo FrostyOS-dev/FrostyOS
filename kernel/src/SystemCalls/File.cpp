@@ -106,7 +106,7 @@ int sys_openat(int dirFD, const char* path, size_t pathLen, int flags, mode_t mo
             const char* parent;
             const char* name;
             SplitPath(realPath, &parent, &name);
-            
+
             bool open = false;
             mode_t createMode = mode & ~proc->GetUMask() & S_PERMMASK;
             rc = FS::VFS_Create(parent, name, FS::VType::REG, createMode, dirVNode, proc->GetCred(), nullptr, &vnode);
@@ -182,7 +182,7 @@ int sys_openat(int dirFD, const char* path, size_t pathLen, int flags, mode_t mo
     fd_t fd = manager->Allocate(desc, (flags & O_CLOEXEC) > 0 ? FD_CLOEXEC : 0);
     if (fd < 0)
         delete desc;
-    
+
     return fd;
 }
 
@@ -231,7 +231,7 @@ ssize_t sys_read(int fd, void* buf, size_t count) {
     desc->Unref();
 
     UserWrite(buf, kBuf, realCount, proc);
-    
+
     delete[] kBuf;
     return result;
 }
@@ -266,7 +266,7 @@ ssize_t sys_write(int fd, const void* buf, size_t count) {
     ssize_t result = rc < 0 ? rc : realCount;
 
     desc->Unref();
-    
+
     delete[] kBuf;
     return result;
 }
@@ -301,7 +301,7 @@ ssize_t sys_pread(int fd, void* buf, size_t count, off_t offset) {
     desc->Unref();
 
     UserWrite(buf, kBuf, realCount, proc);
-    
+
     delete[] kBuf;
     return result;
 }
@@ -336,7 +336,7 @@ ssize_t sys_pwrite(int fd, const void* buf, size_t count, off_t offset) {
     ssize_t result = rc < 0 ? rc : realCount;
 
     desc->Unref();
-    
+
     delete[] kBuf;
     return result;
 }
@@ -427,7 +427,7 @@ int sys_getdents(int fd, void* buf, size_t maxRead, size_t* bytesRead) {
         desc->Unref();
         return -EINVAL;
     }
-    
+
     FS::Dentry* kBuf = new FS::Dentry[count];
     if (kBuf == nullptr) {
         desc->Unref();
@@ -587,7 +587,7 @@ int sys_chdir(const char* path, size_t pathLen) {
     FS::VFS* vfs = nullptr;
     int rc = FS::VFS_LookupPath(kPath, &vnode, &vfs, proc->GetCWD(), proc->GetCred());
     delete[] kPath;
-    
+
     if (rc == 0) {
         if (vnode->GetType() != FS::VType::DIR) {
             FS::UnrefVNode(vnode);
@@ -1011,11 +1011,11 @@ int doPoll(PollFD* fds, nfds_t nfds, const timespec* ts, Thread* thread) {
 
 int sys_poll(PollFD* fds, nfds_t nfds, int timeout) {
     Thread* current = Thread::GetCurrentThread();
-    
+
     timespec ts;
     const timespec* p = nullptr;
     if (timeout >= 0) {
-        ts = { timeout / 1000, (timeout % 1000) * 1000000};
+        ts = {timeout / 1000, (timeout % 1000) * 1000000};
         p = &ts;
     }
     return doPoll(fds, nfds, p, current);
@@ -1259,7 +1259,7 @@ int sys_truncate(const char* path, size_t pathLen, off_t size) {
         return -EINVAL;
 
     Process* proc = Thread::GetCurrentThread()->GetParent();
-    
+
     FS::VNode* vnode = nullptr;
     int rc = ResolveVNodeAt(proc, AT_FDCWD, path, pathLen, 0, &vnode);
     if (rc < 0)
@@ -1361,7 +1361,7 @@ int sys_pipe(int* fds, int flags) {
         return (int)w;
     }
 
-    int kFDs[2] = { (int)r, (int)w };
+    int kFDs[2] = {(int)r, (int)w};
     if (!UserWrite(fds, kFDs, sizeof(kFDs), proc)) {
         manager->Free(r);
         manager->Free(w);
@@ -1477,7 +1477,7 @@ int sys_renameat(uint64_t fds, const char* oldPath, size_t oldPathLen, const cha
     SplitPath(kNewPath, &newParent, &newName);
 
     FS::RenameEnd from = {oldParent, oldName, vnodes[0], oldTrailing};
-    FS::RenameEnd to   = {newParent, newName, vnodes[1], newTrailing};
+    FS::RenameEnd to = {newParent, newName, vnodes[1], newTrailing};
     int rc = VFS_Rename(from, to, proc->GetCred());
 
     for (int i = 0; i < 2; i++)

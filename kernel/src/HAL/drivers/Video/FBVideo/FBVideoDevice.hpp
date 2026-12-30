@@ -36,7 +36,7 @@ namespace Video {
         virtual int Init(DeviceManager::DeviceInfo* info) override;
 
         virtual FBDisplay* GetFBDisplay() override;
-        
+
         void SetDisplay(FBDisplay* display);
         FBDisplay* GetDisplay();
 

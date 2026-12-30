@@ -306,7 +306,7 @@ namespace WM {
             }
             return false;
         }
-        
+
         std::shared_ptr<FrostyOSCard> m_card;
         int m_fd;
         std::string m_name;

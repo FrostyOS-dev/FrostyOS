@@ -28,10 +28,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Memory/PMM.hpp>
 
 namespace {
-    constexpr uint64_t PTE_PRESENT  = UINT64_C(1) << 0;
+    constexpr uint64_t PTE_PRESENT = UINT64_C(1) << 0;
     constexpr uint64_t PTE_ACCESSED = UINT64_C(1) << 5;
-    constexpr uint64_t PTE_DIRTY    = UINT64_C(1) << 6;
-    constexpr uint64_t PTE_ADDR     = 0x000F'FFFF'FFFF'F000;
+    constexpr uint64_t PTE_DIRTY = UINT64_C(1) << 6;
+    constexpr uint64_t PTE_ADDR = 0x000F'FFFF'FFFF'F000;
 
     inline FrameDesc* CountedFrame(uint64_t phys) {
         FrameDesc* d = FrameTable::Lookup(phys);
@@ -96,7 +96,6 @@ void* x86_64_GetNextPageTable(void* pageTableEntry, uint64_t index) {
 
     if (index == 2 && ((x86_64_PML2Entry*)pageTableEntry)->PageSize == 1)
         return nullptr;
-
 
     // no need to cast to a specific entry as the important part of the structure is the same
 
@@ -177,8 +176,7 @@ void x86_64_MapPage(void* pageTable, uint64_t virtualAddress, uint64_t physicalA
             uint64_t* entry = (uint64_t*)pageTableEntry;
             *entry = (uint64_t)from_HHDM(data) | ((uint64_t)flags & 0x0000'0F67) | 1;
             newPageTable = data;
-        }
-        else {
+        } else {
             uint64_t* entry = (uint64_t*)pageTableEntry;
             uint64_t raw = *entry;
             raw = (raw & 0x000F'FFFF'FFFF'FFFF) | ((uint64_t)flags & 0x0000'0F67);
@@ -381,8 +379,7 @@ void x86_64_Map2MiBPage(void* pageTable, uint64_t virtualAddress, uint64_t physi
             uint64_t* entry = (uint64_t*)pageTableEntry;
             *entry = (uint64_t)from_HHDM(data) | ((uint64_t)flags & 0x0000'0F67) | 1;
             newPageTable = data;
-        }
-        else {
+        } else {
             uint64_t* entry = (uint64_t*)pageTableEntry;
             uint64_t raw = *entry;
             raw = (raw & 0x000F'FFFF'FFFF'FFFF) | ((uint64_t)flags & 0x0000'0F67);
@@ -410,8 +407,7 @@ void x86_64_Remap2MiBPage(void* pageTable, uint64_t virtualAddress, uint32_t fla
                 *entry = raw_entry;
             }
             return;
-        }
-        else {
+        } else {
             uint64_t* entry = (uint64_t*)pageTableEntry;
             uint64_t raw = *entry;
             raw = (raw & 0x000F'FFFF'FFFF'FFFF) | ((uint64_t)flags & 0x0000'0F67);
@@ -482,8 +478,7 @@ void x86_64_Map1GiBPage(void* pageTable, uint64_t virtualAddress, uint64_t physi
             uint64_t* entry = (uint64_t*)pageTableEntry;
             *entry = (uint64_t)from_HHDM(data) | ((uint64_t)flags & 0x0000'0F67) | 1;
             newPageTable = data;
-        }
-        else {
+        } else {
             uint64_t* entry = (uint64_t*)pageTableEntry;
             uint64_t raw = *entry;
             raw = (raw & 0x000F'FFFF'FFFF'FFFF) | ((uint64_t)flags & 0x0000'0F67);
@@ -511,8 +506,7 @@ void x86_64_Remap1GiBPage(void* pageTable, uint64_t virtualAddress, uint64_t phy
                 *entry = raw_entry;
             }
             return;
-        }
-        else {
+        } else {
             uint64_t* entry = (uint64_t*)pageTableEntry;
             uint64_t raw = *entry;
             raw = (raw & 0x000F'FFFF'FFFF'FFFF) | ((uint64_t)flags & 0x0000'0F67);

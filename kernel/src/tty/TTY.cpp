@@ -68,7 +68,6 @@ TTY::TTY(TTYType type) : m_debugMirroring(DEBUG_MIRRORING_DEFAULT_ENABLED), m_te
 }
 
 TTY::~TTY() {
-
 }
 
 void TTY::Init() {
@@ -375,7 +374,7 @@ bool TTY::HandleInputLocked(char c) {
             while (EraseBufferedChar()) {} // visually erase pending line
             return true;
         }
-        
+
         bool commit = false;
         if (IsSpecialChar(c, m_termios.c_cc[VEOF]))
             commit = true;
@@ -1176,4 +1175,3 @@ void TTY::StartLocked() {
     FlushEchoesLocked();
     m_waitQueue.Trigger(TTY_POLL_OUT);
 }
-

@@ -23,7 +23,7 @@ template <typename T>
 class Ref {
 public:
     Ref() : m_ptr(nullptr) {}
-    Ref(decltype(nullptr) ) : m_ptr(nullptr) {}
+    Ref(decltype(nullptr)) : m_ptr(nullptr) {}
     explicit Ref(T* ptr) : m_ptr(ptr) {
         if (m_ptr != nullptr)
             m_ptr->Retain();
@@ -83,7 +83,7 @@ public:
     T* operator->() const { return m_ptr; }
     T& operator*() const { return *m_ptr; }
     explicit operator bool() const { return m_ptr != nullptr; }
-    
+
 private:
     T* m_ptr;
 };

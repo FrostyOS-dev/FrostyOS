@@ -15,8 +15,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include "ThreadList.hpp"
 #include "Thread.hpp"
+#include "ThreadList.hpp"
 
 #include <spinlock.h>
 #include <stdint.h>
@@ -205,7 +205,6 @@ void ThreadList::unlock() const {
 ThreadListItemInternalData& ThreadList::GetDataFromThread(Thread* thread) const {
     return thread->GetThreadListData();
 }
-
 
 ThreadListItemInternalData& ProcThreadList::GetDataFromThread(Thread* thread) const {
     return thread->GetProcThreadListData();

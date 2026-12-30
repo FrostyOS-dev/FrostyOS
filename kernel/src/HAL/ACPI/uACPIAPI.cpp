@@ -19,9 +19,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "MCFG.hpp"
 
 #include <spinlock.h>
-#include <stdlib.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <util.h>
 
 #ifdef __x86_64__
@@ -102,7 +102,7 @@ void uacpi_kernel_log(uacpi_log_level level, const uacpi_char* format, ...) {
 
 #ifndef UACPI_BAREBONES_MODE
 
-uacpi_status uacpi_kernel_pci_device_open(uacpi_pci_address address, uacpi_handle *out_handle) {
+uacpi_status uacpi_kernel_pci_device_open(uacpi_pci_address address, uacpi_handle* out_handle) {
     if (!MCFG_Validate(address.segment, address.bus))
         return UACPI_STATUS_NOT_FOUND;
     uacpi_pci_address* addr = new uacpi_pci_address(address);
@@ -114,17 +114,17 @@ void uacpi_kernel_pci_device_close(uacpi_handle handle) {
     delete static_cast<uacpi_pci_address*>(handle);
 }
 
-uacpi_status uacpi_kernel_pci_read8(uacpi_handle device, uacpi_size offset, uacpi_u8 *value) {
+uacpi_status uacpi_kernel_pci_read8(uacpi_handle device, uacpi_size offset, uacpi_u8* value) {
     uacpi_pci_address* addr = static_cast<uacpi_pci_address*>(device);
     return MCFG_Read8(value, addr->segment, addr->bus, addr->device, addr->function, offset) ? UACPI_STATUS_OK : UACPI_STATUS_INVALID_ARGUMENT;
 }
 
-uacpi_status uacpi_kernel_pci_read16(uacpi_handle device, uacpi_size offset, uacpi_u16 *value) {
+uacpi_status uacpi_kernel_pci_read16(uacpi_handle device, uacpi_size offset, uacpi_u16* value) {
     uacpi_pci_address* addr = static_cast<uacpi_pci_address*>(device);
     return MCFG_Read16(value, addr->segment, addr->bus, addr->device, addr->function, offset) ? UACPI_STATUS_OK : UACPI_STATUS_INVALID_ARGUMENT;
 }
 
-uacpi_status uacpi_kernel_pci_read32(uacpi_handle device, uacpi_size offset, uacpi_u32 *value) {
+uacpi_status uacpi_kernel_pci_read32(uacpi_handle device, uacpi_size offset, uacpi_u32* value) {
     uacpi_pci_address* addr = static_cast<uacpi_pci_address*>(device);
     return MCFG_Read32(value, addr->segment, addr->bus, addr->device, addr->function, offset) ? UACPI_STATUS_OK : UACPI_STATUS_INVALID_ARGUMENT;
 }

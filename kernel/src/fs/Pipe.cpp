@@ -30,7 +30,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <SystemCalls/File.hpp>
 
 Pipe::Pipe() : m_buf(nullptr), m_head(0), m_count(0), m_readOpen(true), m_writeOpen(true), m_refCount(2) {
-
 }
 
 Pipe::~Pipe() {
@@ -130,7 +129,7 @@ int Pipe::WaitLoop(uint32_t events, bool nonBlock, F tryOp) {
     EventWaitNode node{};
     node.queue = &m_queue;
     node.requestedEvents = events | POLLERR | POLLHUP;
-    EventWaitNode* nodes[1] = { &node };
+    EventWaitNode* nodes[1] = {&node};
 
     Event::RegisterWaitNodes(nodes, 1);
     int rc;

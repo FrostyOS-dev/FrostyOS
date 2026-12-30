@@ -116,5 +116,4 @@ namespace Video {
     };
 }
 
-
 #endif /* _HAL_FBVIDEO_DISPLAY_HPP */

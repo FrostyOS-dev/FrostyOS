@@ -15,10 +15,10 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include "Panic.hpp"
 #include "ArchDefs.h"
-#include "Stack.hpp"
+#include "Panic.hpp"
 #include "Processor.hpp"
+#include "Stack.hpp"
 
 #include "interrupts/ISR.hpp"
 #include "interrupts/NMI.hpp"
@@ -56,8 +56,7 @@ extern "C" [[noreturn]] void __attribute__((no_sanitize("undefined"))) x86_64_Pa
     if (type) {
         x86_64_Convert_ISRRegs_To_StandardRegs((x86_64_ISR_Frame*)registers, &g_x86_64_panicRegisters);
         regs = &g_x86_64_panicRegisters;
-    }
-    else
+    } else
         regs = (x86_64_Registers*)registers;
 
     if (message == nullptr)
@@ -78,7 +77,7 @@ extern "C" [[noreturn]] void __attribute__((no_sanitize("undefined"))) x86_64_Pa
 
     dbgprintf("RAX=%016lx  RBX=%016lx  RCX=%016lx  RDX=%016lx\n", regs->RAX, regs->RBX, regs->RCX, regs->RDX);
     dbgprintf("RSI=%016lx  RDI=%016lx  RSP=%016lx  RBP=%016lx\n", regs->RSI, regs->RDI, regs->RSP, regs->RBP);
-    dbgprintf("R8 =%016lx  R9 =%016lx  R10=%016lx  R11=%016lx\n", regs->R8 , regs->R9 , regs->R10, regs->R11);
+    dbgprintf("R8 =%016lx  R9 =%016lx  R10=%016lx  R11=%016lx\n", regs->R8, regs->R9, regs->R10, regs->R11);
     dbgprintf("R12=%016lx  R13=%016lx  R14=%016lx  R15=%016lx\n", regs->R12, regs->R13, regs->R14, regs->R15);
     dbgprintf("RIP=%016lx  RFL=%016lx\n", regs->RIP, regs->RFLAGS);
     dbgprintf("CS=%04x  SS=%04x\n", regs->CS, regs->SS);
@@ -110,8 +109,7 @@ extern "C" [[noreturn]] void __attribute__((no_sanitize("undefined"))) x86_64_Pa
         } else
             dbgputc('\n');
     });
-    
-    
+
     // now to stdout
     puts("KERNEL PANIC!\n");
     if (type)
@@ -120,7 +118,7 @@ extern "C" [[noreturn]] void __attribute__((no_sanitize("undefined"))) x86_64_Pa
 
     printf("RAX=%016lx  RBX=%016lx  RCX=%016lx  RDX=%016lx\n", regs->RAX, regs->RBX, regs->RCX, regs->RDX);
     printf("RSI=%016lx  RDI=%016lx  RSP=%016lx  RBP=%016lx\n", regs->RSI, regs->RDI, regs->RSP, regs->RBP);
-    printf("R8 =%016lx  R9 =%016lx  R10=%016lx  R11=%016lx\n", regs->R8 , regs->R9 , regs->R10, regs->R11);
+    printf("R8 =%016lx  R9 =%016lx  R10=%016lx  R11=%016lx\n", regs->R8, regs->R9, regs->R10, regs->R11);
     printf("R12=%016lx  R13=%016lx  R14=%016lx  R15=%016lx\n", regs->R12, regs->R13, regs->R14, regs->R15);
     printf("RIP=%016lx  RFL=%016lx\n", regs->RIP, regs->RFLAGS);
     printf("CS=%04x  SS=%04x\n", regs->CS, regs->SS);
@@ -154,6 +152,6 @@ extern "C" [[noreturn]] void __attribute__((no_sanitize("undefined"))) x86_64_Pa
     });
 
     while (true) {
-        __asm__ volatile ("hlt");
+        __asm__ volatile("hlt");
     }
 }

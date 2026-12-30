@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2024  Frosty515
+Copyright (©) 2024-2026  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -18,11 +18,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <DataStructures/Bitmap.hpp>
 
 RawBitmap::RawBitmap() : m_Buffer(nullptr), m_Size(0) {
-
 }
 
 RawBitmap::RawBitmap(uint8_t* buffer, uint64_t size) : m_Buffer(buffer), m_Size(size) {
-
 }
 
 void RawBitmap::Set(uint64_t index, bool value) {

@@ -87,7 +87,7 @@ namespace VMM {
             return false;
         }
 
-        void DrainNode(PageIndexNode* n, uint32_t level, uint64_t base, FunctionRef<void (uint64_t, uint64_t)> cb) {
+        void DrainNode(PageIndexNode* n, uint32_t level, uint64_t base, FunctionRef<void(uint64_t, uint64_t)> cb) {
             const uint32_t shift = PI_BITS * (level - 1);
             uint64_t mask = n->bitmap;
             while (mask != 0) {
@@ -104,7 +104,6 @@ namespace VMM {
     }
 
     PageIndex::PageIndex() : m_root(nullptr), m_height(0) {
-
     }
 
     PageIndex::~PageIndex() {
@@ -274,7 +273,7 @@ namespace VMM {
         return true;
     }
 
-    void PageIndex::ForEachFrom(FunctionRef<bool (uint64_t offset, uint64_t value)> cb, uint64_t startOffset) {
+    void PageIndex::ForEachFrom(FunctionRef<bool(uint64_t offset, uint64_t value)> cb, uint64_t startOffset) {
         uint64_t next = startOffset;
         uint64_t off = 0;
         uint64_t val = 0;
@@ -288,11 +287,11 @@ namespace VMM {
         }
     }
 
-    void PageIndex::ForEach(FunctionRef<bool (uint64_t offset, uint64_t value)> cb) {
+    void PageIndex::ForEach(FunctionRef<bool(uint64_t offset, uint64_t value)> cb) {
         ForEachFrom(cb, 0);
     }
 
-    void PageIndex::Drain(FunctionRef<void (uint64_t offset, uint64_t value)> cb) {
+    void PageIndex::Drain(FunctionRef<void(uint64_t offset, uint64_t value)> cb) {
         PageIndexNode* root = m_root;
         uint32_t height = m_height;
         m_root = nullptr;
@@ -309,6 +308,5 @@ namespace VMM {
         g_nodeCache = g_VMMHeap.CacheCreate("VMM::PageIndexNode", sizeof(PageIndexNode), 8, InitNode, nullptr, nullptr, 0);
         return g_nodeCache != nullptr;
     }
-
 
 }

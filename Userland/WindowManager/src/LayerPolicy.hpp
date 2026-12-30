@@ -28,7 +28,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 namespace WM {
     struct LayerPolicy {
         bool allowAll = true; // development mode: any client can create any layer
-        
+
         std::vector<uint32_t> layerUIDs; // uids allowed to create Background, Bottom and Top layers
         std::vector<uint32_t> overlayUIDs; // uids allowed to create Overlay layers
 

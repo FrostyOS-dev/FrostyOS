@@ -22,9 +22,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "ThreadList.hpp"
 
 #include <errno.h>
+#include <spinlock.h>
 #include <stdint.h>
 #include <string.h>
-#include <spinlock.h>
 
 #include <DataStructures/LinkedList.hpp>
 
@@ -44,9 +44,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <tty/JobControl.hpp>
 #include <tty/TTY.hpp>
 
-
 Process::Process(ProcessMode mode, VMM::VMM* vmm, uint8_t nice) : m_Mode(mode), m_VMM(vmm), m_Nice(nice), m_PID(-1), m_PPID(-1), m_nextTID(0), m_MainThread(nullptr), m_Threads(), m_cred({0, 0, 0, 0, 0, 0}), m_FDManager(nullptr), m_cwd(nullptr), m_state(ProcessState::ACTIVE), m_exitStatus(0), m_sigActions{}, m_pendingSignals{}, m_signalLock(SPINLOCK_DEFAULT_VALUE), m_stopSignal(0), m_waitEvents(0), m_continueNotify(0), m_exiting(false), m_PGID(-1), m_SID(-1), m_ctty(nullptr), m_ttyOldPGRP(-1), m_hasExeced(false), m_umask(0022) {
-
 }
 
 Process::~Process() {
@@ -163,7 +161,7 @@ uint64_t Process::AddThread(Thread* thread) {
 Thread* Process::GetThread(uint64_t tid) const {
     if (tid == 0)
         return m_MainThread;
-    
+
     struct Data {
         Thread* thread;
         uint64_t tid;
@@ -398,7 +396,7 @@ int Process::RaiseSignal(int signal) {
     }
 
     if (signal == SIGSTOP || signal == SIGTSTP || signal == SIGTTIN || signal == SIGTTOU) {
-        const int cont[] = { SIGCONT };
+        const int cont[] = {SIGCONT};
         DiscardPendingSignals(cont, 1); // stop cancels pending SIGCONT
     }
 
@@ -468,7 +466,7 @@ void Process::ReleaseSignalLock() {
     spinlock_release(&m_signalLock);
 }
 
-static const int s_stopSignals[] = { SIGSTOP, SIGTSTP, SIGTTIN, SIGTTOU };
+static const int s_stopSignals[] = {SIGSTOP, SIGTSTP, SIGTTIN, SIGTTOU};
 
 static void ClearThreadPending(Thread* t, const int* sigs, size_t count) {
     t->AcquireSignalLock();

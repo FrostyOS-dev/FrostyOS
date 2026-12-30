@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2022-2024  Frosty515
+Copyright (©) 2022-2026  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -15,8 +15,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include <string.h>
 #include <errno.h>
+#include <string.h>
 
 size_t strlen(const char* str) {
     size_t len = 0;
@@ -74,7 +74,8 @@ int strcmp(const char* str1, const char* str2) {
         if (str1[i] != str2[i]) {
             return str1[i] > str2[i] ? 1 : -1;
         }
-        if (str1[i] == 0) break; // at this point we can safely assume str1[i] and str2[i] are the same so we only need to check one.
+        if (str1[i] == 0)
+            break; // at this point we can safely assume str1[i] and str2[i] are the same so we only need to check one.
         i++;
     }
     return 0;
@@ -126,10 +127,10 @@ char* strrchr(const char* str, int character) {
 }
 
 char* strerror(int errnum) {
-    #define _STRERROR_CASE(i, n) case i: return n;
+#define _STRERROR_CASE(i, n) case i: return n;
     switch (errnum) {
         ENUMERATE_ERRNO_CODES(_STRERROR_CASE)
     }
-    #undef _STRERROR_CASE
+#undef _STRERROR_CASE
     return "Unknown error";
 }

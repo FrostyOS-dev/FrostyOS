@@ -31,10 +31,9 @@ class FunctionRef<ReturnType(Args...)> {
 
 public:
     template <typename F>
-        requires (!std::is_same_v<std::remove_cvref_t<F>, FunctionRef>) &&
-            requires(F& f, Args... args) {
-                { f(std::forward<Args>(args)...) };
-            }
+        requires(!std::is_same_v<std::remove_cvref_t<F>, FunctionRef>) && requires(F& f, Args... args) {
+            { f(std::forward<Args>(args)...) };
+        }
     FunctionRef(F&& callable) : instance_(const_cast<void*>(static_cast<const void*>(&callable))) {
         callback_ = [](void* inst, Args... args) -> ReturnType {
             auto* ptr = static_cast<std::remove_reference_t<F>*>(inst);

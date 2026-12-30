@@ -44,5 +44,4 @@ int64_t debug_write(const char* buf, size_t n) {
         debug_putc(buf[i]);
     return n;
 }
-
 }

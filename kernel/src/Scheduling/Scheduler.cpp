@@ -40,8 +40,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <tty/JobControl.hpp>
 
 #ifdef __x86_64__
-#include <arch/x86_64/Memory/PagingInit.hpp>
 #include <arch/x86_64/Memory/PageMapper.hpp>
+#include <arch/x86_64/Memory/PagingInit.hpp>
 
 #include <arch/x86_64/Scheduling/Task.hpp>
 #include <arch/x86_64/Scheduling/TaskUtil.hpp>
@@ -105,7 +105,6 @@ namespace Scheduler {
         x86_64_CopyFromISRFrame((x86_64_ISR_Frame*)data, &(thread->GetMutableRegisters()));
 #endif
     }
-
 
     void AddProcessor(ProcessorState* processor) {
         // use BSP state as a list head
@@ -330,7 +329,7 @@ namespace Scheduler {
                 if (out[i].pgid == pgid)
                     return;
             if (n < max)
-                out[n++] = { pgid, sid, false };
+                out[n++] = {pgid, sid, false};
         };
 
         LockProcessList();
@@ -561,7 +560,7 @@ namespace Scheduler {
         state->sleepingThreads.unlock();
 
         int oldNice = -1;
-        
+
         Thread* oldThread = state->currentThread;
         if (oldThread != nullptr) {
             SaveThreadFromINT(oldThread, data);
@@ -595,7 +594,7 @@ namespace Scheduler {
         RunThread(state->currentThread, true);
     }
 
-    bool SaveOnInt(void *data) {
+    bool SaveOnInt(void* data) {
         ProcessorState* state = GetCurrentProcessorState();
         if (state == nullptr || state->currentThread == nullptr)
             return false;
@@ -629,7 +628,7 @@ namespace Scheduler {
         Thread* oldThread = d->oldThread;
         void* data = d->data;
 
-        __asm__ volatile ("" ::: "memory");
+        __asm__ volatile("" ::: "memory");
 
         spinlock_acquire(&state->lock);
 
@@ -682,7 +681,7 @@ namespace Scheduler {
         Thread* thread = nullptr;
         int nice = -1;
         int lastNice = -1;
-        
+
         // go forwards through nice levels
         for (int i = 0; i < NICE_LEVELS; i++) {
             ThreadList& list = state->threads[i];
@@ -691,7 +690,7 @@ namespace Scheduler {
                 list.unlock();
                 continue;
             }
-            
+
             if (thread != nullptr)
                 state->threads[nice].unlock();
             else if (state->runCounts[i] >= MAX_RUN_COUNT)
@@ -719,7 +718,7 @@ namespace Scheduler {
                 PANIC("Scheduler: Nothing to run on current CPU");
             normal = false;
         }
-        
+
         if (!idle && nice >= 0)
             state->runCounts[nice]++;
         if (normal)
@@ -749,10 +748,10 @@ namespace Scheduler {
         for (state = &g_BSPState; state != nullptr; state = state->next) {
             if (state->id == current->id)
                 continue;
-            
+
             Thread* thread = nullptr;
             int nice = -1;
-            
+
             // go forwards through nice levels
             for (int i = 0; i < NICE_LEVELS; i++) {
                 ThreadList& list = state->threads[i];
@@ -761,7 +760,7 @@ namespace Scheduler {
                     list.unlock();
                     continue;
                 }
-                
+
                 if (thread != nullptr)
                     state->threads[nice].unlock();
                 else if (current->runCounts[i] >= MAX_RUN_COUNT)
@@ -824,7 +823,6 @@ namespace Scheduler {
 
                 state->startAllowed = 1;
             }
-
         }
 
         RunThread(current->currentThread, false);
@@ -849,11 +847,11 @@ namespace Scheduler {
                 g_deadThreads.lock();
                 thread = g_deadThreads.popFront();
                 g_deadThreads.unlock();
-                
+
                 if (thread == nullptr)
                     break;
 
-                Process* proc = thread->GetParent(); 
+                Process* proc = thread->GetParent();
                 bool shouldDeleteParent = thread->ShouldDeleteParent();
                 bool shouldRemoveProc = thread->ShouldRemoveProc();
                 bool shouldDelete = thread->ShouldDelete();

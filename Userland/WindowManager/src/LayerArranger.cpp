@@ -96,7 +96,7 @@ namespace WM {
             return false;
         if (s.keyboard > LayerKeyboard::Exclusive)
             return false;
-        
+
         if (s.keyboard == LayerKeyboard::Exclusive && s.kind != LayerKind::Top && s.kind != LayerKind::Overlay)
             return false;
         return true;

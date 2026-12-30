@@ -44,8 +44,7 @@ void x86_64_PageFaultHandler(x86_64_ISR_Frame* frame) {
         if (Scheduler::isRunning()) {
             thread = Thread::GetCurrentThread();
             process = thread != nullptr ? thread->GetParent() : nullptr;
-        }
-        else
+        } else
             process = g_KProcess;
 
         if (process != nullptr) {
@@ -71,11 +70,10 @@ void x86_64_PageFaultHandler(x86_64_ISR_Frame* frame) {
         }
     }
 
-
     // not returning to normal code from here, prevent recursive page faults
     if (inPageFault) {
         while (true)
-            __asm__ volatile ("hlt");
+            __asm__ volatile("hlt");
     }
 
     inPageFault = true;
@@ -92,6 +90,6 @@ void x86_64_PageFaultHandler(x86_64_ISR_Frame* frame) {
 
     char buffer[192]; // more than enough just to be safe, max size is around 130 bytes
     snprintf(buffer, 191, "Page fault in %s-mode while trying to %s a %s page at address %p", code.user ? "user" : "kernel", operation, code.present ? "present" : "non-present", frame->CR2);
-    
+
     x86_64_Panic(buffer, frame, true);
 }

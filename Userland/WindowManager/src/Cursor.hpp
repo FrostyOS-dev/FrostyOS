@@ -29,13 +29,15 @@ namespace WM {
         static const char* const art[CursorHeight] = {
             "X           ", "XX          ", "X.X         ", "X..X        ", "X...X       ", "X....X      ", "X.....X     ",
             "X......X    ", "X.......X   ", "X........X  ", "X.....XXXXX ", "X..X..X     ", "X.X X..X    ", "XX  X..X    ",
-            "X    X..X   ", "     X..X   ", "      X..X  ", "      X..X  ", "       XX   "};
+            "X    X..X   ", "     X..X   ", "      X..X  ", "      X..X  ", "       XX   "
+        };
 
         std::vector<uint32_t> px(CursorWidth * CursorHeight, 0);
         for (int y = 0; y < CursorHeight; y++) {
             for (int x = 0; x < CursorWidth; x++) {
                 char c = art[y][x];
-                px[y * CursorWidth + x] = c == 'X' ? 0xFF000000u : c == '.' ? 0xFFFFFFFFu : 0u; // premultiplied ARGB
+                px[y * CursorWidth + x] = c == 'X' ? 0xFF000000u : c == '.' ? 0xFFFFFFFFu
+                                                                            : 0u; // premultiplied ARGB
             }
         }
         return px;

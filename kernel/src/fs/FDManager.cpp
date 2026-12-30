@@ -22,19 +22,17 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <string.h>
 #include <util.h>
 
-#include <DataStructures/Bitmap.hpp>
 #include <DataStructures/AVLTree.hpp>
+#include <DataStructures/Bitmap.hpp>
 
 #include <Scheduling/Mutex.hpp>
 
 #include <SystemCalls/File.hpp>
 
 FileDescriptorManager::FileDescriptorManager() {
-
 }
 
 FileDescriptorManager::~FileDescriptorManager() {
-
 }
 
 bool FileDescriptorManager::Init() {

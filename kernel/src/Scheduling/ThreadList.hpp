@@ -78,5 +78,4 @@ protected:
     bool IsProcList() const override;
 };
 
-
 #endif /* _THREAD_LIST_HPP */

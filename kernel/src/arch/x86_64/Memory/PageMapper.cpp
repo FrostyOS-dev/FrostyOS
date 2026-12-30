@@ -39,15 +39,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Scheduling/Scheduler.hpp>
 
 x86_64_PageMapper::x86_64_PageMapper() : m_pageTable(nullptr), m_lock(SPINLOCK_DEFAULT_VALUE), m_hasMask(false) {
-    
 }
 
 x86_64_PageMapper::x86_64_PageMapper(void* pageTable) : m_pageTable(pageTable), m_lock(SPINLOCK_DEFAULT_VALUE), m_hasMask(false) {
-
 }
 
 x86_64_PageMapper::~x86_64_PageMapper() {
-
 }
 
 bool x86_64_PageMapper::MapPage(uint64_t virt, uint64_t phys, VMM::Protection prot, bool user, VMM::CacheType cacheType) {
@@ -224,7 +221,7 @@ void x86_64_PageMapper::InvalidatePages(uint64_t virt, size_t count, bool shootd
     int flags = Processor::DisableInterrupts();
 
     x86_64_InvalidatePages(virt, count * PAGE_SIZE);
-    
+
     if (shootdown)
         x86_64_Shootdown::Perform(m_hasMask ? &m_activeCPUs : nullptr, virt, count);
 
@@ -287,7 +284,7 @@ void x86_64_PageMapper::Activate(x86_64_PageMapper* next, uint64_t root) {
         next->m_activeCPUs.Set(cpu);
 
     uint64_t current;
-    __asm__ volatile ("mov %%cr3, %0" : "=r"(current));
+    __asm__ volatile("mov %%cr3, %0" : "=r"(current));
     if (current != root)
         x86_64_LoadCR3(root);
 

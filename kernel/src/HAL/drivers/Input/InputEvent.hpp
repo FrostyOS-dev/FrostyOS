@@ -78,7 +78,9 @@ namespace Input {
         uint8_t bits[FOSI_KEY_BITMAP_BYTES];
 
         KeyView() { Reset(); }
-        void Reset() { for (size_t i = 0; i < sizeof(bits); i++) bits[i] = 0; }
+        void Reset() {
+            for (size_t i = 0; i < sizeof(bits); i++) bits[i] = 0;
+        }
         bool Test(uint32_t k) const { return (bits[k >> 3] >> (k & 7)) & 1; }
         void Set(uint32_t k) { bits[k >> 3] |= static_cast<uint8_t>(1u << (k & 7)); }
         void Clear(uint32_t k) { bits[k >> 3] &= static_cast<uint8_t>(~(1u << (k & 7))); }
@@ -116,6 +118,7 @@ namespace Input {
         EventListener(FrameHandlerFunc fn, void* ctx) : m_fn(fn), m_ctx(ctx) {}
         EventListener(const EventListener&) = delete;
         EventListener& operator=(const EventListener&) = delete;
+
     private:
         friend class EventManager;
 

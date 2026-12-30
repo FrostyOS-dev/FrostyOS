@@ -180,7 +180,7 @@ private:
     ProcessState m_state;
     int m_exitStatus;
     EventWaitQueue m_childWaitQueue;
-    
+
     sigaction_t m_sigActions[NSIG];
     sigset_t m_pendingSignals;
     spinlock_t m_signalLock;

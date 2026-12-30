@@ -250,7 +250,7 @@ namespace VMM {
 
     MemoryObject* CreateMemObj() {
         MemoryObject* obj = static_cast<MemoryObject*>(g_VMMHeap.CacheAlloc(g_memObjCache, 0));
-        if(obj != nullptr) {
+        if (obj != nullptr) {
             obj->size = 0;
             obj->refCount = 0;
             obj->pager = nullptr;
@@ -261,15 +261,12 @@ namespace VMM {
     }
 
     VMM::VMM() : m_pageMapper(nullptr), m_vmRegionAllocator(nullptr), m_mapEntries() {
-
     }
 
     VMM::VMM(PageMapper* pageMapper, VMRegionAllocator* vmRegionAllocator) : m_pageMapper(pageMapper), m_vmRegionAllocator(vmRegionAllocator), m_mapEntries() {
-
     }
 
     VMM::~VMM() {
-
     }
 
     void VMM::Init(PageMapper* pageMapper, VMRegionAllocator* vmRegionAllocator) {
@@ -338,7 +335,6 @@ namespace VMM {
             m_vmRegionAllocator->FreePages(pages, count);
             return nullptr;
         }
-
 
         // Step 3: Allocate physical addresses if requested
         if (allocFlags.allocPhys) {
@@ -462,7 +458,7 @@ namespace VMM {
         entry->flags.isPrivate = allocFlags.isPrivate;
         entry->flags.zero = false;
         entry->mapper = m_pageMapper;
-        
+
         // Step 5: Allocate physical addresses if requested
         obj->lock.Lock();
         entry->flags.cacheType = allocFlags.cacheType == CacheType::DEFAULT ? obj->defaultCache : allocFlags.cacheType;
@@ -518,10 +514,10 @@ namespace VMM {
             if (multipleRegions)
                 return false;
         }
-        
+
         if (m_vmRegionAllocator == nullptr || virt < m_vmRegionAllocator->GetStart() || (virt + totalCount * PAGE_SIZE) > m_vmRegionAllocator->GetEnd())
             return false; // outside the region
-        
+
         bool first = true;
         uint64_t currentCount = 0;
         bool shootdown = false;
@@ -552,7 +548,10 @@ namespace VMM {
                 uint64_t end = entry->endVirt;
                 bool needLower = entry->startVirt < virt;
                 bool needUpper = entry->endVirt > virt + count * PAGE_SIZE;
-                MapEntry* spares[2] = {needLower ? CreateEntry() : nullptr, needUpper ? CreateEntry() : nullptr,};
+                MapEntry* spares[2] = {
+                    needLower ? CreateEntry() : nullptr,
+                    needUpper ? CreateEntry() : nullptr,
+                };
                 if ((needLower && spares[0] == nullptr) || (needUpper && spares[1] == nullptr)) {
                     m_mapEntriesLock.Unlock();
                     return false;
@@ -626,7 +625,7 @@ namespace VMM {
 
             m_mapEntriesLock.Unlock(); // need to hold the lock for the whole function to ensure it can't be unmapped on us part way through
 
-            shootdown |= (user ^ wasUser ) || !isLessOrEqualProt(oldProt, prot);
+            shootdown |= (user ^ wasUser) || !isLessOrEqualProt(oldProt, prot);
 
             currentCount += count;
             first = false;
@@ -671,9 +670,9 @@ namespace VMM {
         }
 
         anon->lock.Unlock();
-        
+
         m_mapEntriesLock.Unlock();
-        
+
         m_pageMapper->InvalidatePages((uint64_t)virtAddr, count, false); // Not a permission reduction, shootdown is not required
         return true;
     }
@@ -846,7 +845,7 @@ namespace VMM {
             if (PageIsReady(virt, write))
                 continue;
             // Simulate a page fault to force the memory to be paged in
-            PageFaultCode code = { .present = false, .write = write, .user = user, .execute = false };
+            PageFaultCode code = {.present = false, .write = write, .user = user, .execute = false};
             if (!HandlePageFault(code, virt))
                 return false;
         }
@@ -957,7 +956,7 @@ namespace VMM {
                 // Memory is mapped but frame isn't in RAM yet (e.g., pager needs to load it).
                 // Unlock m_mapEntries, trigger Page Fault to bring frame into RAM, then retry.
                 m_mapEntriesLock.Unlock();
-                PageFaultCode code = { .present = false, .write = false, .user = user, .execute = false };
+                PageFaultCode code = {.present = false, .write = false, .user = user, .execute = false};
                 if (!HandlePageFault(code, virtAddr)) {
                     if (outSize != nullptr)
                         *outSize = totalCopied;
@@ -1187,7 +1186,10 @@ namespace VMM {
             if (!full && (entry->startVirt != virt || entry->endVirt != virt + count * PAGE_SIZE)) {
                 bool needLower = entry->startVirt < virt;
                 bool needUpper = entry->endVirt > virt + count * PAGE_SIZE;
-                MapEntry* spares[2] = {needLower ? CreateEntry() : nullptr, needUpper ? CreateEntry() : nullptr,};
+                MapEntry* spares[2] = {
+                    needLower ? CreateEntry() : nullptr,
+                    needUpper ? CreateEntry() : nullptr,
+                };
                 if ((needLower && spares[0] == nullptr) || (needUpper && spares[1] == nullptr)) {
                     if (lock)
                         m_mapEntriesLock.Unlock();
@@ -1312,7 +1314,7 @@ namespace VMM {
             }
             return true;
         }, oldOffset);
-        
+
         if (!ok) {
             old->lock.Unlock();
             DestroyUnpublishedMemoryObject(fresh);
@@ -1401,7 +1403,6 @@ namespace VMM {
         if (hookPager != nullptr)
             hookPager->OnDetach(hookData);
     }
-
 
     void ReleaseMemoryObject(MemoryObject* obj) {
         if (UnrefMemObj(obj))

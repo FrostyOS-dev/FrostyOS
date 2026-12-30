@@ -63,7 +63,7 @@ public:
     Colour GetForegroundColour() const;
 
     void PrintChar(char c);
-    
+
     void Backspace();
     void NewLine();
 

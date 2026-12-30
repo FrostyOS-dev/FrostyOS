@@ -71,7 +71,7 @@ public:
     inline void SetEventSourceID(Input::EventSourceID id) {
         m_eventSourceID = id;
     }
-    
+
 protected:
     DeviceManager::DeviceInfo* m_info;
     InputDeviceType m_deviceType;

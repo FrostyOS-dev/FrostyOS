@@ -30,7 +30,7 @@ public:
     GraphicalTTY();
     GraphicalTTY(FBConsole* console);
     ~GraphicalTTY() override;
-    
+
     void SetConsole(FBConsole* console);
     void SetConsoleLocked(FBConsole* console);
     FBConsole* GetConsole();

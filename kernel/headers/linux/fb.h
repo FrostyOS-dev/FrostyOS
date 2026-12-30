@@ -39,7 +39,7 @@ struct fb_var_screeninfo {          /* 40 x u32 = 160 bytes */
 };
 
 struct fb_fix_screeninfo {
-    char  id[16];
+    char id[16];
     unsigned long smem_start;
     __u32 smem_len, type, type_aux, visual;
     __u16 xpanstep, ypanstep, ywrapstep;
@@ -49,6 +49,9 @@ struct fb_fix_screeninfo {
     __u16 capabilities, reserved[2];
 };
 
-struct fb_cmap { __u32 start, len; __u16 *red, *green, *blue, *transp; };
+struct fb_cmap {
+    __u32 start, len;
+    __u16 *red, *green, *blue, *transp;
+};
 
 #endif /* _LINUX_FB_H */

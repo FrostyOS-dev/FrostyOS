@@ -171,7 +171,7 @@ bool x86_64_LAPIC::InitTimer() {
         uint64_t HPETEnd = HPETStart + HPET_WAIT_NS * 1'000'000UL / HPETPeriod;
         *initial = UINT32_MAX;
         while (volatile_addr_read64(HPETCounter) < HPETEnd)
-            __asm__ volatile ("pause" ::: "memory");
+            __asm__ volatile("pause" ::: "memory");
         uint32_t end = *current;
         *initial = 0; // stop counting down
 
@@ -218,7 +218,7 @@ bool x86_64_LAPIC::InitTimer() {
     WriteRegister(x86_64_LAPIC_Register::LVT_Timer, value);
 
     WriteRegister(x86_64_LAPIC_Register::InitialCount, m_timerTicks);
-    
+
     return true;
 }
 
@@ -277,7 +277,6 @@ void x86_64_LAPIC::StartCPU() {
         HAL_SleepNS(200 * 1000); // 200us
         RaiseIPI(this, m_ID, 0, DeliveryMode::Startup);
         HAL_SleepNS(200 * 1000); // 200us
-
     }
     spinlock_acquire(&proc->apLock);
 

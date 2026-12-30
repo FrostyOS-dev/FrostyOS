@@ -138,11 +138,11 @@ namespace Video {
         }
 
         constexpr IoctlEntry<Display, DisplayFile> g_displayIoctls[] = {
-            {FOSV_GET_DISPLAY_INFO, sizeof(FOSV_DisplayInfo), ArgOut,   GetDisplayInfo},
-            {FOSV_GET_MODES,        sizeof(FOSV_ArrayArg),    ArgInOut, GetModes},
-            {FOSV_GET_FORMATS,      sizeof(FOSV_ArrayArg),    ArgInOut, GetFormats},
-            {FOSV_GET_EDID,         sizeof(FOSV_ArrayArg),    ArgInOut, GetEDID},
-            {FOSV_SET_MODE,         sizeof(FOSV_SetModeArg),  ArgInOut, SetMode},
+            {FOSV_GET_DISPLAY_INFO, sizeof(FOSV_DisplayInfo), ArgOut, GetDisplayInfo},
+            {FOSV_GET_MODES, sizeof(FOSV_ArrayArg), ArgInOut, GetModes},
+            {FOSV_GET_FORMATS, sizeof(FOSV_ArrayArg), ArgInOut, GetFormats},
+            {FOSV_GET_EDID, sizeof(FOSV_ArrayArg), ArgInOut, GetEDID},
+            {FOSV_SET_MODE, sizeof(FOSV_SetModeArg), ArgInOut, SetMode},
         };
         static_assert(ArgsFit(g_displayIoctls));
 
@@ -182,10 +182,10 @@ namespace Video {
         }
 
         constexpr IoctlEntry<VideoDevice, CardFile> g_cardIoctls[] = {
-            {FOSV_CARD_GET_INFO,      sizeof(FOSV_CardInfo), ArgOut,  CardGetInfo},
-            {FOSV_CARD_SET_MASTER,    0,                     ArgNone, CardSetMaster},
-            {FOSV_CARD_DROP_MASTER,   0,                     ArgNone, CardDropMaster},
-            {FOSV_CARD_GRANT_DISPLAY, sizeof(FOSV_GrantArg), ArgIn,   CardGrantDisplay},
+            {FOSV_CARD_GET_INFO, sizeof(FOSV_CardInfo), ArgOut, CardGetInfo},
+            {FOSV_CARD_SET_MASTER, 0, ArgNone, CardSetMaster},
+            {FOSV_CARD_DROP_MASTER, 0, ArgNone, CardDropMaster},
+            {FOSV_CARD_GRANT_DISPLAY, sizeof(FOSV_GrantArg), ArgIn, CardGrantDisplay},
         };
         static_assert(ArgsFit(g_cardIoctls));
     }

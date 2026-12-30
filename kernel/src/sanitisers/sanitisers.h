@@ -27,7 +27,7 @@ extern "C" {
 struct SanitiserErrorData {
     const char* filename;
     uint32_t line;
-	uint32_t column;
+    uint32_t column;
     const char* violation;
 };
 

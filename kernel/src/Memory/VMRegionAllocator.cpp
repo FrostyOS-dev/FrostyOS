@@ -26,11 +26,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <util.h>
 
 VMRegionAllocator::VMRegionAllocator() : m_start(UINT64_MAX), m_end(0), m_allPagesTree(true), m_freePagesTree(true), m_freePageCount(0), m_usedPageCount(0), m_reservedPageCount(0), m_totalPageCount(0), m_lock() {
-
 }
 
 VMRegionAllocator::~VMRegionAllocator() {
-
 }
 
 void VMRegionAllocator::Init(uint64_t start, uint64_t end) {
@@ -95,7 +93,7 @@ void* VMRegionAllocator::AllocatePages(uint64_t numPages) {
         // remove the node from the free pages tree
         LinkedList::Node* freeNode = (LinkedList::Node*)node->value;
         start = freeNode->data;
-        
+
         LinkedList::deleteNode(freeNode, freeNode, true);
         if (freeNode == nullptr)
             m_freePagesTree.RemoveNode(node);
@@ -108,11 +106,10 @@ void* VMRegionAllocator::AllocatePages(uint64_t numPages) {
             newNode = m_freePagesTree.Insert(newNodePageCount, nullptr);
 
         LinkedList::insertNode((LinkedList::Node*&)newNode->value, start + (numPages << PAGE_SIZE_SHIFT), true);
-    }
-    else {
+    } else {
         LinkedList::Node* freeNode = (LinkedList::Node*)node->value;
         start = freeNode->data;
-        
+
         LinkedList::deleteNode(freeNode, freeNode, true);
         if (freeNode == nullptr)
             m_freePagesTree.RemoveNode(node);
@@ -268,7 +265,7 @@ void VMRegionAllocator::FreePages(void* ptr, uint64_t numPages, bool exact, bool
             allPagesNode = SplitAPTNode(allPagesNode, ((uint64_t)ptr - allPagesNode->key) >> PAGE_SIZE_SHIFT);
             nodeData = std::bit_cast<CompleteTreeNodeData>(allPagesNode->value);
         }
-        
+
         if (nodeData.size != numPages) {
             SplitAPTNode(allPagesNode, numPages);
             nodeData = std::bit_cast<CompleteTreeNodeData>(allPagesNode->value);
@@ -328,7 +325,7 @@ void VMRegionAllocator::FreePages(void* ptr, uint64_t numPages, bool exact, bool
 
     // Step 3: If we merged with at least one neighbour, we need to insert the new node
     if (regionCount >= 1) {
-        CompleteTreeNodeData newNodeData = { regionToInsert.size, 1, 0 };
+        CompleteTreeNodeData newNodeData = {regionToInsert.size, 1, 0};
         allPagesNode = m_allPagesTree.Insert((uint64_t)regionToInsert.start, std::bit_cast<uint64_t>(newNodeData));
     }
 
@@ -395,7 +392,7 @@ bool VMRegionAllocator::ResizeAllocatedRegion(void* ptr, uint64_t numPages, void
         allPagesNode = SplitAPTNode(allPagesNode, ((uint64_t)newStart - (uint64_t)ptr) >> PAGE_SIZE_SHIFT);
         nodeData = std::bit_cast<CompleteTreeNodeData>(allPagesNode->value);
     }
-    
+
     if (nodeData.size != newNumPages)
         SplitAPTNode(allPagesNode, newNumPages);
 
@@ -474,7 +471,7 @@ void VMRegionAllocator::Verify() {
     m_allPagesTree.forEach([this](uint64_t key, uint64_t value) -> bool {
         CompleteTreeNodeData nodeData = std::bit_cast<CompleteTreeNodeData>(value);
         assert(nodeData.size > 0);
-        
+
         // find the node in the free pages tree
         if (nodeData.isFree == 1) {
             AVLTree::wAVLTreeNode* node = m_freePagesTree.FindNode(nodeData.size);

@@ -34,7 +34,7 @@ namespace WM {
     class Keymap {
     public:
         static const Keymap* Builtin(const std::string& name);
-        
+
         uint32_t Lookup(KeyCode key, uint32_t mods, bool altGr) const;
 
     private:

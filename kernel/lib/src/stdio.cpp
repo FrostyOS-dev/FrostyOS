@@ -208,8 +208,7 @@ int fprintf_uint(fd_t file, int min_length, int min_digits, uint64_t num, int ra
                         internal_fputc(file, ' ', false, false);
                     chars_printed++;
                 }
-            }
-            else {
+            } else {
                 bool print_zero = false;
                 if (min_digits != 0) {
                     print_zero = true;
@@ -220,8 +219,7 @@ int fprintf_uint(fd_t file, int min_length, int min_digits, uint64_t num, int ra
                     if (padding_type || min_digits > 0) {
                         internal_fputc(file, '0', false, false);
                         min_digits--;
-                    }
-                    else
+                    } else
                         internal_fputc(file, ' ', false, false);
                     chars_printed++;
                 }
@@ -230,8 +228,7 @@ int fprintf_uint(fd_t file, int min_length, int min_digits, uint64_t num, int ra
                     chars_printed++;
                 }
             }
-        }
-        else {   
+        } else {
             if (min_digits != 0) {
                 internal_fputc(file, '0', false, false);
                 chars_printed++;
@@ -250,7 +247,6 @@ int fprintf_uint(fd_t file, int min_length, int min_digits, uint64_t num, int ra
         else
             buffer[pos++] = g_hexCharsLOWER[rem];
     } while (num > 0);
-
 
     if (min_length > pos) {
         if (padding_orientation) {
@@ -272,16 +268,14 @@ int fprintf_uint(fd_t file, int min_length, int min_digits, uint64_t num, int ra
                     internal_fputc(file, ' ', false, false);
                 chars_printed++;
             }
-        }
-        else {
+        } else {
             min_length -= pos;
             min_digits -= pos;
             for (int i = 0; i < min_length; i++) {
                 if (padding_type || min_digits > 0) {
                     internal_fputc(file, '0', false, false);
                     min_digits--;
-                }
-                else
+                } else
                     internal_fputc(file, ' ', false, false);
                 chars_printed++;
             }
@@ -290,8 +284,7 @@ int fprintf_uint(fd_t file, int min_length, int min_digits, uint64_t num, int ra
                 chars_printed++;
             }
         }
-    }
-    else {
+    } else {
         pos--;
         for (; pos >= 0; pos--) {
             internal_fputc(file, buffer[pos], false, false);
@@ -308,13 +301,11 @@ int fprintf_int(fd_t file, int64_t num, bool force_sign, bool pad_sign, int min_
         chars_printed++;
         min_length--;
         num *= -1;
-    }
-    else if (force_sign) {
+    } else if (force_sign) {
         internal_fputc(file, '+', false, false);
         chars_printed++;
         min_length--;
-    }
-    else if (pad_sign) {
+    } else if (pad_sign) {
         internal_fputc(file, ' ', false, false);
         chars_printed++;
         min_length--;
@@ -395,14 +386,12 @@ extern "C" int vfprintf(fd_t file, const char* format, va_list args) {
                 mode = (int)PRINTF_MODES::LEN;
                 gotoNextChar = true;
                 break;
-            }
-            else if (c >= '0' && c <= '9') {
+            } else if (c >= '0' && c <= '9') {
                 width *= 10;
                 width += c - '0';
                 gotoNextChar = true;
                 break;
-            }
-            else {
+            } else {
                 mode = (int)PRINTF_MODES::LEN;
                 gotoNextChar = false;
                 break;
@@ -413,14 +402,12 @@ extern "C" int vfprintf(fd_t file, const char* format, va_list args) {
                 mode = (int)PRINTF_MODES::LEN;
                 gotoNextChar = true;
                 break;
-            }
-            else if (c >= '0' && c <= '9') {
+            } else if (c >= '0' && c <= '9') {
                 precision *= 10;
                 precision += c - '0';
                 gotoNextChar = true;
                 break;
-            }
-            else {
+            } else {
                 mode = (int)PRINTF_MODES::LEN;
                 gotoNextChar = false;
                 break;
@@ -656,15 +643,13 @@ extern "C" int vfprintf(fd_t file, const char* format, va_list args) {
                 }
             }
 
-
             // actually do the printing
             if (number) {
                 if (floating) {
                     (void)use_shortest;
                     (void)scientific;
                     assert(false);
-                }
-                else {
+                } else {
                     if (sign) {
                         int64_t num = 0;
                         switch (len) {
@@ -692,8 +677,7 @@ extern "C" int vfprintf(fd_t file, const char* format, va_list args) {
                             break;
                         }
                         symbols_printed += fprintf_int(file, num, force_sign, add_blank, max(width, precision), precision, radix, zero_pad, left_justify, upper);
-                    }
-                    else {
+                    } else {
                         uint64_t num = 0;
                         switch (len) {
                         case (int)PRINTF_LENGTH::L_CHAR:
@@ -752,7 +736,6 @@ extern "C" int vfprintf(fd_t file, const char* format, va_list args) {
         }
     }
 
-
     internal_unlock(file);
 
     return symbols_printed;
@@ -791,8 +774,7 @@ int snprintf_uint(char* s, size_t max_size, size_t* current_size, int min_length
                         snputc(s, max_size, current_size, ' ');
                     chars_printed++;
                 }
-            }
-            else {
+            } else {
                 bool print_zero = false;
                 if (min_digits != 0) {
                     print_zero = true;
@@ -803,8 +785,7 @@ int snprintf_uint(char* s, size_t max_size, size_t* current_size, int min_length
                     if (padding_type || min_digits > 0) {
                         snputc(s, max_size, current_size, '0');
                         min_digits--;
-                    }
-                    else
+                    } else
                         snputc(s, max_size, current_size, ' ');
                     chars_printed++;
                 }
@@ -813,8 +794,7 @@ int snprintf_uint(char* s, size_t max_size, size_t* current_size, int min_length
                     chars_printed++;
                 }
             }
-        }
-        else {   
+        } else {
             if (min_digits != 0) {
                 snputc(s, max_size, current_size, '0');
                 chars_printed++;
@@ -833,7 +813,6 @@ int snprintf_uint(char* s, size_t max_size, size_t* current_size, int min_length
         else
             buffer[pos++] = g_hexCharsLOWER[rem];
     } while (num > 0);
-
 
     if (min_length > pos) {
         if (padding_orientation) {
@@ -855,16 +834,14 @@ int snprintf_uint(char* s, size_t max_size, size_t* current_size, int min_length
                     snputc(s, max_size, current_size, ' ');
                 chars_printed++;
             }
-        }
-        else {
+        } else {
             min_length -= pos;
             min_digits -= pos;
             for (int i = 0; i < min_length; i++) {
                 if (padding_type || min_digits > 0) {
                     snputc(s, max_size, current_size, '0');
                     min_digits--;
-                }
-                else
+                } else
                     snputc(s, max_size, current_size, ' ');
                 chars_printed++;
             }
@@ -873,8 +850,7 @@ int snprintf_uint(char* s, size_t max_size, size_t* current_size, int min_length
                 chars_printed++;
             }
         }
-    }
-    else {
+    } else {
         pos--;
         for (; pos >= 0; pos--) {
             snputc(s, max_size, current_size, buffer[pos]);
@@ -891,13 +867,11 @@ int snprintf_int(char* s, size_t max_size, size_t* current_size, int64_t num, bo
         chars_printed++;
         min_length--;
         num *= -1;
-    }
-    else if (force_sign) {
+    } else if (force_sign) {
         snputc(s, max_size, current_size, '+');
         chars_printed++;
         min_length--;
-    }
-    else if (pad_sign) {
+    } else if (pad_sign) {
         snputc(s, max_size, current_size, ' ');
         chars_printed++;
         min_length--;
@@ -980,14 +954,12 @@ extern "C" int vsnprintf(char* s, size_t n, const char* format, va_list args) {
                 mode = (int)PRINTF_MODES::LEN;
                 gotoNextChar = true;
                 break;
-            }
-            else if (c >= '0' && c <= '9') {
+            } else if (c >= '0' && c <= '9') {
                 width *= 10;
                 width += c - '0';
                 gotoNextChar = true;
                 break;
-            }
-            else {
+            } else {
                 mode = (int)PRINTF_MODES::LEN;
                 gotoNextChar = false;
                 break;
@@ -998,14 +970,12 @@ extern "C" int vsnprintf(char* s, size_t n, const char* format, va_list args) {
                 mode = (int)PRINTF_MODES::LEN;
                 gotoNextChar = true;
                 break;
-            }
-            else if (c >= '0' && c <= '9') {
+            } else if (c >= '0' && c <= '9') {
                 precision *= 10;
                 precision += c - '0';
                 gotoNextChar = true;
                 break;
-            }
-            else {
+            } else {
                 mode = (int)PRINTF_MODES::LEN;
                 gotoNextChar = false;
                 break;
@@ -1241,15 +1211,13 @@ extern "C" int vsnprintf(char* s, size_t n, const char* format, va_list args) {
                 }
             }
 
-
             // actually do the printing
             if (number) {
                 if (floating) {
                     (void)use_shortest;
                     (void)scientific;
                     assert(false);
-                }
-                else {
+                } else {
                     if (sign) {
                         int64_t num = 0;
                         switch (len) {
@@ -1277,8 +1245,7 @@ extern "C" int vsnprintf(char* s, size_t n, const char* format, va_list args) {
                             break;
                         }
                         symbols_printed += snprintf_int(s, n, &current_size, num, force_sign, add_blank, max(width, precision), precision, radix, zero_pad, left_justify, upper);
-                    }
-                    else {
+                    } else {
                         uint64_t num = 0;
                         switch (len) {
                         case (int)PRINTF_LENGTH::L_CHAR:
@@ -1436,14 +1403,13 @@ extern "C" int fclose(const fd_t file) {
 extern "C" int fseek(const fd_t file, long int offset, int origin) {
     if (origin != SEEK_SET)
         return -EINVAL;
-    
+
     return internal_seek(file, offset);
 }
 
 extern "C" void rewind(const fd_t file) {
     (void)internal_seek(file, 0);
 }
-
 
 size_t fgetsize(const fd_t file) {
     return 0;

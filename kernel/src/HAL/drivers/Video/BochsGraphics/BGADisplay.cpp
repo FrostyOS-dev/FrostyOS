@@ -27,11 +27,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 namespace Video {
 
     BGADisplay::BGADisplay(uint64_t id) : FBDisplay(id) {
-
     }
 
     BGADisplay::~BGADisplay() {
-
     }
 
     int BGADisplay::Init() {

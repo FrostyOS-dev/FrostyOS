@@ -33,22 +33,22 @@ Layout of the PAT:
 */
 
 enum class x86_64_PATOffset {
-    Default = 0,
-    WriteBack = 0, // WB
-    WriteThrough = 1, // WT
-    Uncached = 2, // UC-
-    Uncachable = 3, // UC
+    Default        = 0,
+    WriteBack      = 0, // WB
+    WriteThrough   = 1, // WT
+    Uncached       = 2, // UC-
+    Uncachable     = 3, // UC
     WriteProtected = 4, // WP
     WriteCombining = 5 // WC
 };
 
 enum class x86_64_PATEncoding {
-    Uncachable = 0,
+    Uncachable     = 0,
     WriteCombining = 1,
-    WriteThrough = 4,
+    WriteThrough   = 4,
     WriteProtected = 5,
-    WriteBack = 6,
-    Uncached = 7
+    WriteBack      = 6,
+    Uncached       = 7
 };
 
 void x86_64_InitPAT();

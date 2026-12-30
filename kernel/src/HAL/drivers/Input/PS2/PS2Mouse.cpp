@@ -53,11 +53,9 @@ static uint8_t BytesInPacket(PS2Mouse::Type t) {
 }
 
 PS2Mouse::PS2Mouse(PS2Controller* controller, bool channel) : PS2Device(InputDeviceType::Mouse, controller, channel), m_packet(), m_packetBytes(0), m_type(Type::Standard), m_lastButtons(0) {
-
 }
 
 PS2Mouse::~PS2Mouse() {
-
 }
 
 int PS2Mouse::Init() {
@@ -68,7 +66,6 @@ int PS2Mouse::Init() {
     if (rc < 0)
         return rc;
 
-    
     m_eventSourceID = Input::g_EventManager->RegisterEventSource(Input::EventSourceType::Mouse, this);
     if (m_eventSourceID == UINT64_MAX)
         return -ENOMEM;
@@ -145,7 +142,7 @@ int PS2Mouse::DetectType() {
                 rc = -EIO;
             return Type::Standard;
         }
-        
+
         switch (id.id[0]) {
         case 0:
             return Type::Standard;
@@ -202,6 +199,7 @@ void PS2Mouse::ParsePacket() {
     if (m_type == Type::ScrollWheel)
         wheel = -static_cast<int32_t>(static_cast<int8_t>(m_packet[3]));
     else if (m_type == Type::FiveButtons) {
+        // clang-format off
         switch (m_packet[3] & 0xF) {
         case 0x1: wheel = -1; break;
         case 0xF: wheel =  1; break;
@@ -209,6 +207,7 @@ void PS2Mouse::ParsePacket() {
         case 0xE: wheel = -1; wheelAxis = REL_HWHEEL; break;
         default: break;
         }
+        // clang-format on
         buttons |= (m_packet[3] & (1 << 4 | 1 << 5)) >> 1; // buttons 4 and 5 move to bits 3 and 4
     }
 

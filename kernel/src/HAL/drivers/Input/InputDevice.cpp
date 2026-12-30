@@ -15,8 +15,8 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#include "InputDevice.hpp"
 #include "InputClient.hpp"
+#include "InputDevice.hpp"
 #include "InputEvent.hpp"
 
 #include <errno.h>
@@ -30,15 +30,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <SystemCalls/SystemCall.hpp>
 
 InputDevice::InputDevice() : m_info(nullptr), m_deviceType(InputDeviceType::Unknown), m_eventSourceID(UINT64_MAX) {
-
 }
 
 InputDevice::InputDevice(InputDeviceType type) : m_info(nullptr), m_deviceType(type), m_eventSourceID(UINT64_MAX) {
-
 }
 
 InputDevice::~InputDevice() {
-
 }
 
 int InputDevice::OpenFile(int flags, const Credential&, void** priv) {

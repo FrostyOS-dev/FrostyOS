@@ -288,7 +288,8 @@ private:
     uint8_t m_colEsc = 0;
     char m_echoBuf[TTY_ECHO_BUFFER_SIZE];
     size_t m_echoLen = 0;
-};;
+};
+;
 
 typedef Ref<TTY> TTYRef;
 

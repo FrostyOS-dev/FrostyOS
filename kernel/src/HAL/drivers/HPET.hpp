@@ -18,16 +18,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef _DRIVERS_HPET_HPP
 #define _DRIVERS_HPET_HPP
 
-#include <stdint.h>
 #include <spinlock.h>
+#include <stdint.h>
 
 enum class HPET_Register {
-    CAP_ID = 0,
-    CONFIG = 0x10,
-    INT_STATUS = 0x20,
-    MAIN_COUNTER = 0xF0,
-    TIMER0_CONFIG = 0x100,
-    TIMER0_COMP = 0x108,
+    CAP_ID         = 0,
+    CONFIG         = 0x10,
+    INT_STATUS     = 0x20,
+    MAIN_COUNTER   = 0xF0,
+    TIMER0_CONFIG  = 0x100,
+    TIMER0_COMP    = 0x108,
     TIMER0_FSB_INT = 0x110,
 };
 

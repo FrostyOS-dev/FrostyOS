@@ -39,9 +39,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "Scheduling/Task.hpp"
 #include "Scheduling/TaskUtil.hpp"
 
+#include <spinlock.h>
 #include <stdint.h>
 #include <string.h>
-#include <spinlock.h>
 #include <util.h>
 
 #include <kernel.hpp>
@@ -69,7 +69,6 @@ x86_64_Processor::x86_64_Processor(bool BSP) : apLock(SPINLOCK_LOCKED_VALUE), m_
 }
 
 x86_64_Processor::~x86_64_Processor() {
-
 }
 
 [[noreturn]] void x86_64_Processor::Init(uint64_t stackTop) {
@@ -126,7 +125,7 @@ void x86_64_Processor::Init(uint64_t HHDMOffset, MemoryMapEntry** memoryMap, uin
     x86_64_InitIDT();
 
     FillCPUInfo();
-    
+
     Scheduler::InitBSPState();
     x86_64_SetGSBases(0, (uint64_t)&Scheduler::g_BSPState);
     m_state = &Scheduler::g_BSPState;
@@ -183,7 +182,7 @@ void x86_64_Processor::InitTime() {
     m_TSCAvailable = x86_64_TSCInit(this);
     if (!m_LAPIC->InitTimer() && m_BSP) {
         printf("Warning: Local APIC timer is unavailable, falling back to the PIT\n");
-        
+
         x86_64_PIT_Init();
         x86_64_UnmaskGSI(x86_64_GetGSIFromSource(0));
     }
@@ -194,7 +193,7 @@ void x86_64_Processor::Halt(bool wait) {
     if (this == proc) {
         x86_64_DisableInterrupts();
         while (true) {
-            __asm__ volatile ("hlt");
+            __asm__ volatile("hlt");
         }
     }
 
@@ -245,9 +244,9 @@ void x86_64_Processor::SaveExtraContext(CPU_ExtraContext* extraContext) {
     extraContext->gsBase = x86_64_ReadMSR(MSR_KERNEL_GS_BASE);
 
     if (m_info.SIMDInfo.saveMethod == x86_64_SIMDSaveMethod::XSAVE)
-        __asm__ volatile ("xsaveq %0" :: "m"(*(char*)extraContext->SIMDSaveRegion), "d"(-1), "a"(-1) : "memory");
+        __asm__ volatile("xsaveq %0" ::"m"(*(char*)extraContext->SIMDSaveRegion), "d"(-1), "a"(-1) : "memory");
     else
-        __asm__ volatile ("fxsaveq %0" :: "m"(*(char*)extraContext->SIMDSaveRegion) : "memory");
+        __asm__ volatile("fxsaveq %0" ::"m"(*(char*)extraContext->SIMDSaveRegion) : "memory");
 }
 
 void x86_64_Processor::RestoreExtraContext(CPU_ExtraContext* extraContext) {
@@ -255,9 +254,9 @@ void x86_64_Processor::RestoreExtraContext(CPU_ExtraContext* extraContext) {
     x86_64_WriteMSR(MSR_KERNEL_GS_BASE, extraContext->gsBase);
 
     if (m_info.SIMDInfo.saveMethod == x86_64_SIMDSaveMethod::XSAVE)
-        __asm__ volatile ("xrstorq %0" :: "m"(*(char*)extraContext->SIMDSaveRegion), "d"(-1), "a"(-1) : "memory");
+        __asm__ volatile("xrstorq %0" ::"m"(*(char*)extraContext->SIMDSaveRegion), "d"(-1), "a"(-1) : "memory");
     else
-        __asm__ volatile ("fxrstorq %0" :: "m"(*(char*)extraContext->SIMDSaveRegion) : "memory");
+        __asm__ volatile("fxrstorq %0" ::"m"(*(char*)extraContext->SIMDSaveRegion) : "memory");
 }
 
 void x86_64_Processor::CopyExtraContext(CPU_ExtraContext* dst, const CPU_ExtraContext* src) {
@@ -270,7 +269,7 @@ void x86_64_Processor::FillCPUInfo() {
     // start with max CPUID leaf and vendor string
     x86_64_CPUIDResult result = x86_64_CPUID(0, 0);
     m_info.maxCPUID = result.EAX;
-    
+
     memcpy(&m_info.vendorStr[0], &result.EBX, 4);
     memcpy(&m_info.vendorStr[4], &result.EDX, 4);
     memcpy(&m_info.vendorStr[8], &result.ECX, 4);
@@ -411,7 +410,7 @@ const x86_64_CPUInfo* x86_64_Processor::GetCPUInfo() const {
 
 int Processor::DisableInterrupts() {
     int64_t state = 0;
-    __asm__ volatile ("pushf; pop %0; cli;" : "=r"(state));
+    __asm__ volatile("pushf; pop %0; cli;" : "=r"(state));
     return state & (1 << 9);
 }
 
@@ -439,7 +438,6 @@ void Processor::ForkRegisters(CPU_Registers* regs, CPU_Registers* old, uint64_t 
     regs->CS = x86_64_GDT_USER_CODE_SEGMENT | 3;
     regs->SS = x86_64_GDT_USER_DATA_SEGMENT | 3;
 }
-
 
 void x86_64_AP_Init(x86_64_Processor* proc, uint64_t stackTop) {
     return proc->Init(stackTop);

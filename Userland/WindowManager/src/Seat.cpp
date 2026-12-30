@@ -138,7 +138,7 @@ namespace WM {
                 return;
         } else
             return;
-        
+
         if (IsMouseButton(key))
             HandleMouseButton(e);
         else
@@ -218,7 +218,7 @@ namespace WM {
         }
 
         for (uint32_t k = 0; k < KeyCount; k++) {
-            if (actual.test(k) && ! st.down.test(k)) {
+            if (actual.test(k) && !st.down.test(k)) {
                 st.down.set(k);
                 m_swallowed.set(k);
             }
@@ -281,7 +281,7 @@ namespace WM {
 
     void Seat::RecomputeMods() {
         static const KeyCode modKeys[] = {FOSI_KEY_LEFT_SHIFT, FOSI_KEY_RIGHT_SHIFT, FOSI_KEY_LEFT_CTRL, FOSI_KEY_RIGHT_CTRL,
-                                          FOSI_KEY_LEFT_ALT, FOSI_KEY_RIGHT_ALT, FOSI_KEY_LEFT_SUPER, FOSI_KEY_RIGHT_SUPER};
+            FOSI_KEY_LEFT_ALT, FOSI_KEY_RIGHT_ALT, FOSI_KEY_LEFT_SUPER, FOSI_KEY_RIGHT_SUPER};
         uint32_t mods = m_locks;
         for (auto& [dev, st] : m_devices) {
             for (KeyCode k : modKeys) {

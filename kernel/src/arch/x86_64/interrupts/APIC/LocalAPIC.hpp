@@ -72,7 +72,6 @@ enum class x86_64_LAPIC_Register {
     DivideConfig = 0x3E0
 };
 
-
 #define LAPIC_TIMER_PERIOD 2'000'000'000 // 2ms in picoseconds, 500Hz
 #define LAPIC_TIMER_INT 0xFE
 
@@ -123,7 +122,7 @@ private:
 extern x86_64_LAPIC* g_BSP_LAPIC;
 
 extern "C" {
-    extern void x86_64_APTrampoline();
+extern void x86_64_APTrampoline();
 }
 
 #endif /* _x86_64_LAPIC_HPP */

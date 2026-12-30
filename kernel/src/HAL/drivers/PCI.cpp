@@ -105,7 +105,7 @@ PCIItem* PCI_MatchItem(int vendor, int device, int classCode, int subClass, int 
             || (subClass != INT_MAX && i->subClass != subClass)
             || (progIF != INT_MAX && i->progIF != progIF))
             return true;
-        
+
         item = i;
         return false;
     });

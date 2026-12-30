@@ -24,33 +24,33 @@ class x86_64_LAPIC;
 
 namespace x86_64_IPI {
     enum class DestShort : uint8_t {
-        None = 0,
-        Self = 1,
+        None       = 0,
+        Self       = 1,
         AllIncSelf = 2,
         AllExcSelf = 3,
     };
 
     enum class TriggerMode : uint8_t {
-        Edge = 0,
+        Edge  = 0,
         Level = 1
     };
 
     enum class Level : uint8_t {
         Deassert = 0,
-        Assert = 1
+        Assert   = 1
     };
 
     enum class DestMode : uint8_t {
         Physical = 0,
-        Logical = 1
+        Logical  = 1
     };
 
     enum class DeliveryMode : uint8_t {
-        Fixed = 0,
-        Lowest = 1,
-        SMI = 2,
-        NMI = 4,
-        INIT = 5,
+        Fixed   = 0,
+        Lowest  = 1,
+        SMI     = 2,
+        NMI     = 4,
+        INIT    = 5,
         Startup = 6
     };
 

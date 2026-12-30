@@ -44,7 +44,6 @@ Thread::Thread() : isSleeping(false), eventLock(SPINLOCK_DEFAULT_VALUE), eventWa
     yieldCallback = {nullptr, nullptr};
     m_InSchedList = false;
     m_InProcList = false;
-
 }
 
 Thread::Thread(ThreadEntryPoint entryPoint, Process* parent, uint64_t tid) : isSleeping(false), eventLock(SPINLOCK_DEFAULT_VALUE), eventWaitActive(false), activeEventNodes(nullptr), blocked(false), m_EntryPoint(entryPoint), m_Parent(parent), m_TID(tid), m_Stack(0), m_OriginalStack(0), m_KernelStack(0), m_ThreadListData{nullptr, nullptr}, m_ProcThreadListData{nullptr, nullptr}, m_TimeRemaining(0), m_CPUInfo(nullptr, SPINLOCK_DEFAULT_VALUE), m_InSchedList(false), m_InProcList(false), m_deleteProp(false, false, true, false, -1, 0), m_blockedSignals{}, m_pendingSignals{}, m_returnSignals{}, m_hasReturnSignalMask(false), m_signalLock(SPINLOCK_DEFAULT_VALUE) {
@@ -56,7 +55,6 @@ Thread::Thread(ThreadEntryPoint entryPoint, Process* parent, uint64_t tid) : isS
 }
 
 Thread::~Thread() {
-
 }
 
 bool Thread::Init() {
@@ -318,7 +316,7 @@ bool Thread::Fork(Thread* other, uint64_t newReturnValue, CPU_Registers* regs) {
     m_EntryPoint = other->m_EntryPoint;
     m_TimeRemaining = 0;
     blocked = false;
-    
+
     memcpy(&m_deleteProp, &other->m_deleteProp, sizeof(m_deleteProp));
 
     memcpy(&m_blockedSignals, &other->m_blockedSignals, sizeof(sigset_t));
@@ -329,7 +327,7 @@ bool Thread::Fork(Thread* other, uint64_t newReturnValue, CPU_Registers* regs) {
     proc->InitExtraContext(&m_extraContext);
     proc->CopyExtraContext(&m_extraContext, &other->m_extraContext);
     Processor::EnableInterrupts(state);
-    
+
     PageMapper* pageMapper = vmm->GetPageMapper();
     Processor::ForkRegisters(&m_Registers, regs, 0, pageMapper->GetPageTable());
     runMapper = pageMapper;
@@ -372,7 +370,7 @@ int Thread::RaiseSignal(int signal, bool synchronous) {
         WakeFromEventWait();
         spinlock_release(&eventLock);
     }
-    
+
     Processor::EnableInterrupts(state);
     return 0;
 }
@@ -434,7 +432,6 @@ int Thread::CheckSignals() {
         default:
             continue;
         }
-
     }
 }
 
@@ -576,7 +573,7 @@ void Thread::GetPendingSignals(sigset_t* set) {
     Processor::EnableInterrupts(state);
 }
 
-void Thread::SetReturnSignalMask(sigset_t *mask) {
+void Thread::SetReturnSignalMask(sigset_t* mask) {
     spinlock_acquire(&m_signalLock);
     memcpy(&m_returnSignals, mask, sizeof(sigset_t));
     m_hasReturnSignalMask = true;
@@ -677,7 +674,7 @@ void Thread::WaitWhileStopped() {
         EventWaitNode node = {};
         node.queue = &m_Parent->GetContinueQueue();
         node.requestedEvents = PROCESS_CONTINUE_EVENT;
-        EventWaitNode* nodes[] = { &node };
+        EventWaitNode* nodes[] = {&node};
         Event::RegisterWaitNodes(nodes, 1);
         if (m_Parent->GetState() == ProcessState::STOPPED)
             Event::BlockOnWaitNodes(nodes, 1, UINT64_MAX, true);

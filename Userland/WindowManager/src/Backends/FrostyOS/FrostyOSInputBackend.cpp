@@ -165,7 +165,7 @@ namespace WM {
         std::sort(names.begin(), names.end());
 
         for (const std::string& n : names) {
-            auto dev= FrostyOSInputDevice::Open(m_dir + "/" + n);
+            auto dev = FrostyOSInputDevice::Open(m_dir + "/" + n);
             if (dev != nullptr)
                 m_devices.push_back(std::move(dev));
         }

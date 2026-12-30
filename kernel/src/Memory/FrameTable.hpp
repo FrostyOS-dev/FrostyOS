@@ -58,17 +58,17 @@ namespace FrameBits {
     constexpr uint64_t STATE_MASK = 0x7; // bits 0-2
 
     // flags: bits 3-12
-    constexpr uint64_t FLAG_DIRTY      = UINT64_C(1) << 3;
+    constexpr uint64_t FLAG_DIRTY = UINT64_C(1) << 3;
     constexpr uint64_t FLAG_REFERENCED = UINT64_C(1) << 4;
-    constexpr uint64_t FLAG_BUSY       = UINT64_C(1) << 5;
-    constexpr uint64_t FLAG_LOCKED     = UINT64_C(1) << 6;
-    constexpr uint64_t FLAG_WIRED      = UINT64_C(1) << 7;
-    constexpr uint64_t FLAG_UPTODATE   = UINT64_C(1) << 8;
-    constexpr uint64_t FLAG_IOERROR    = UINT64_C(1) << 9;
-    constexpr uint64_t FLAG_NOSAVE     = UINT64_C(1) << 10;
-    constexpr uint64_t FLAG_RUN_HEAD   = UINT64_C(1) << 11;
-    constexpr uint64_t FLAG_RUN_TAIL   = UINT64_C(1) << 12;
-    constexpr uint64_t FLAGS_MASK       = 0x1FF8;
+    constexpr uint64_t FLAG_BUSY = UINT64_C(1) << 5;
+    constexpr uint64_t FLAG_LOCKED = UINT64_C(1) << 6;
+    constexpr uint64_t FLAG_WIRED = UINT64_C(1) << 7;
+    constexpr uint64_t FLAG_UPTODATE = UINT64_C(1) << 8;
+    constexpr uint64_t FLAG_IOERROR = UINT64_C(1) << 9;
+    constexpr uint64_t FLAG_NOSAVE = UINT64_C(1) << 10;
+    constexpr uint64_t FLAG_RUN_HEAD = UINT64_C(1) << 11;
+    constexpr uint64_t FLAG_RUN_TAIL = UINT64_C(1) << 12;
+    constexpr uint64_t FLAGS_MASK = 0x1FF8;
 
     // refCount: bits 13-38
     constexpr uint32_t REF_SHIFT = 13;

@@ -19,8 +19,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define _PMM_HPP
 
 #include <Function.hpp>
-#include <stdint.h>
 #include <spinlock.h>
+#include <stdint.h>
 
 #include "MemoryMap.hpp"
 
@@ -42,7 +42,7 @@ public:
     uint64_t GetFreePageCount();
     uint64_t GetTotalPageCount();
 
-    void ForEachFreeRun(FunctionRef<bool (uint64_t phys, uint64_t pages)> cb);
+    void ForEachFreeRun(FunctionRef<bool(uint64_t phys, uint64_t pages)> cb);
 
 private:
     void Lock();
@@ -53,7 +53,6 @@ private:
     void Verify();
 
 private:
-
     struct FreeListNode {
         uint64_t PageCount;
         FreeListNode* Next;

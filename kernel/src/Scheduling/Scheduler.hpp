@@ -25,8 +25,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <HAL/HAL.hpp>
 #include <HAL/Processor.hpp>
 
-#include "Thread.hpp"
 #include "Process.hpp"
+#include "Thread.hpp"
 #include "ThreadList.hpp"
 
 #define NICE_LEVELS 16
@@ -37,7 +37,7 @@ class TTY;
 class PageMapper;
 
 namespace Scheduler {
-    
+
     struct ProcessorState {
         ProcessorState* self;
         uint64_t id;
@@ -53,7 +53,7 @@ namespace Scheduler {
         uint32_t isIdle;
         uint32_t startAllowed;
         spinlock_t lock;
-        
+
         ProcessorState* next;
         ProcessorState* prev;
 
@@ -71,16 +71,15 @@ namespace Scheduler {
 
     void LockProcessList();
     void UnlockProcessList();
-    
+
     [[noreturn]] void RunThread(Thread* thread, bool interrupt, bool noSignals = false); // Interrupts must be disabled when this function is called
     void SaveThreadFromINT(Thread* thread, void* data);
-    
-    
+
     void AddProcessor(ProcessorState* processor);
     ProcessorState* GetProcessor(uint64_t id);
     void RemoveProcessor(uint64_t id);
     uint64_t GetProcessorCount();
-    
+
     void AddProcess(Process* process, Process* inheritCTTYFrom = nullptr);
     void ReplaceProcess(Process* old, Process* replacement); // atomic swap, moves the ctty
     Process* GetProcess(int64_t pid);
@@ -96,7 +95,7 @@ namespace Scheduler {
     int SnapshotOrphanCandidates(Process* subject, OrphanCandidate* out, int max);
     void CheckOrphanTransitions(const OrphanCandidate* c, int n);
     void ReparentChildren(Process* dying);
-    
+
     void ScheduleThread(Thread* thread, ProcessorState* state = nullptr);
     bool AddExistingThread(Thread* thread);
 
@@ -112,10 +111,10 @@ namespace Scheduler {
     bool SaveOnInt(void* data);
 
     void Yield(Thread* oldThread = nullptr, bool forceSwitch = false, void* data = nullptr, bool swapStack = true); // data != nullptr means this is run in an interrupt context
-    
+
     void PickNext(bool lockState = true);
     Thread* StealThreadFromOther(ProcessorState* current, int* niceOut = nullptr);
-    
+
     void InitBSPState();
     ProcessorState* InitNewProcessor(Processor* proc);
 
@@ -132,7 +131,7 @@ namespace Scheduler {
     bool RegisterProcessExitHook(ProcessExitHookFunc fn, void* ctx);
     bool UnregisterProcessExitHook(ProcessExitHookFunc fn, void* ctx);
     void RunProcessExitHooks(Process* proc); // only called by HandleDeadThreads
-    
+
 } // namespace Scheduler
 
 extern "C" Scheduler::ProcessorState* GetCurrentProcessorState(); // implemented in arch-specific code

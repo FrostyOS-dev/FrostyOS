@@ -315,7 +315,6 @@ namespace LibWM {
         o.m_protoError = false;
     }
 
-
     Listener::~Listener() {
         if (m_fd >= 0) {
             close(m_fd);

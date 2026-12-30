@@ -48,5 +48,4 @@ private:
 
 int sys_futex(int operation, uint32_t* futexPtr, uint32_t value, timespec* tm);
 
-
 #endif /* _SYSCALL_FUTEX_HPP */

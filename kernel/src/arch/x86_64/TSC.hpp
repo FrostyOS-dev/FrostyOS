@@ -22,7 +22,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 class x86_64_Processor;
 
-
 extern "C" uint64_t x86_64_ReadTSC();
 extern "C" uint64_t x86_64_ReadTSCFence();
 

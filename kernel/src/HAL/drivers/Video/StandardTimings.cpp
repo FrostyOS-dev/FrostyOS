@@ -36,6 +36,7 @@ namespace Video {
             FOSV_ModeTiming timing;
         };
 
+        // clang-format off
         // without interlaced modes and modes that an EDID can't refer to
         constexpr DMTEntry g_dmtTimings[] = {
             { 85, false, TIMING(  31500,  640,  672,  736,  832,  350,  382,  385,  445, PN)},
@@ -166,6 +167,7 @@ namespace Video {
             {218,   0, TIMING(1188000, 4096, 4896, 4984, 5280, 2160, 2168, 2178, 2250, PP)},
             {219,   0, TIMING(1188000, 4096, 4184, 4272, 4400, 2160, 2168, 2178, 2250, PP)},
         };
+        // clang-format on
 
 #undef TIMING
     }

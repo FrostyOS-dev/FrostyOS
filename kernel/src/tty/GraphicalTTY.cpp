@@ -16,8 +16,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "FBConsole.hpp"
-#include "tty/TTY.hpp"
 #include "GraphicalTTY.hpp"
+#include "tty/TTY.hpp"
 
 #include <debug.h>
 
@@ -55,7 +55,7 @@ static Colour& GetANSI256Colour(uint8_t index) {
         s_ansiColours[5] = Colour(0xAA, 0x00, 0xAA);
         s_ansiColours[6] = Colour(0x00, 0xAA, 0xAA);
         s_ansiColours[7] = Colour(0xAA, 0xAA, 0xAA);
-        
+
         // Bright equivalents (8-15)
         s_ansiColours[8] = Colour(85, 85, 85);
         s_ansiColours[9] = Colour(255, 85, 85);
@@ -117,7 +117,6 @@ GraphicalTTY::GraphicalTTY(FBConsole* console) : TTY(TTYType::Graphical), m_save
 }
 
 GraphicalTTY::~GraphicalTTY() {
-
 }
 
 void GraphicalTTY::SetConsole(FBConsole* console) {
@@ -193,7 +192,7 @@ int GraphicalTTY::SetSize(const winsize_t* size) {
     if (m_console == nullptr)
         rc = -ENODEV;
     else if (size->ws_col > m_console->GetNumberOfColumns() || size->ws_row > m_console->GetNumberOfRows()
-             || size->ws_xpixel > m_console->GetWidth() || size->ws_ypixel > m_console->GetHeight())
+        || size->ws_xpixel > m_console->GetWidth() || size->ws_ypixel > m_console->GetHeight())
         rc = -EINVAL;
     Unlock(TTYStream::OUT);
     return rc;
@@ -324,7 +323,7 @@ void GraphicalTTY::ProcessChar(char c) {
             break;
         case 'D':
             m_console->LineFeed();
-            es.state= EscState::Ground;
+            es.state = EscState::Ground;
             break;
         case 'E':
             m_console->NewLine();
@@ -459,6 +458,7 @@ void GraphicalTTY::ExecuteCSI(char final) {
     int mode = (count > 0) ? params[0] : 0;
     bool move = true;
 
+    // clang-format off
     switch (final) {
     case 'A': row = (row - upLimit <= n) ? upLimit : row - n; break;
     case 'B':
@@ -516,6 +516,7 @@ void GraphicalTTY::ExecuteCSI(char final) {
         break;
     default: move = false; break;
     }
+    // clang-format on
 
     if (move)
         m_console->SetCursor(col * CHAR_WIDTH, row * CHAR_HEIGHT);
@@ -528,6 +529,7 @@ void GraphicalTTY::HandleSGR() {
     for (int i = 0; i < count || i == 0; i++) { // no params == SGR 0
         int cmd = (count == 0) ? 0 : params[i];
 
+        // clang-format off
         switch (cmd) {
         case 0: ResetAttributes(); break;
         case 1: m_attr.bold = true; break;
@@ -536,7 +538,7 @@ void GraphicalTTY::HandleSGR() {
         case 27: m_attr.reverse = false; break;
         case 39: m_attr.fg = ANSI_COLOR_DEFAULT_FG; m_attr.fgBase = -1; break;
         case 49: m_attr.bg = ANSI_COLOR_DEFAULT_BG; break;
-
+        // clang-format on
         case 38:
         case 48: {
             Colour colour;

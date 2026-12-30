@@ -79,11 +79,9 @@ namespace Input {
     }
 
     EventManager::EventManager() : m_nextEventSourceID(0), m_eventSources(), m_pendingEvents(), m_eventSemaphore(0, MAX_INPUT_FRAMES + 1), m_lastDropped(0), m_workerThread(nullptr), m_rootVNode(nullptr) {
-
     }
 
     EventManager::~EventManager() {
-
     }
 
     bool EventManager::Init() {
@@ -556,7 +554,6 @@ namespace Input {
         m_eventSources.unlock();
     }
 
-
     FrameBuilder::FrameBuilder(EventSourceID source) : m_frame{}, m_overflow(false) {
         m_frame.source = source;
     }
@@ -570,7 +567,7 @@ namespace Input {
         }
         m_frame.events[m_frame.count++] = Event{ET_KEY, static_cast<uint32_t>(key), pressed ? 1 : 0};
     }
-    
+
     void FrameBuilder::AddRel(uint32_t code, int32_t value) {
         if (m_frame.count >= MAX_EVENTS_PER_FRAME) {
             m_overflow = true;
@@ -588,14 +585,13 @@ namespace Input {
         return true;
     }
 
-
     KeyboardInputSource* g_kbdInputSource = nullptr;
 
     bool InitTTYEvents() {
         if (g_EventManager == nullptr || g_KTTY == nullptr)
             return false;
         EventSourceID s = UINT64_MAX;
-        g_EventManager->EnumerateEventSources(static_cast<uint64_t>(EventSourceType::Keyboard), [&](EventSourceID source, EventSourceType, InputDevice *) -> bool {
+        g_EventManager->EnumerateEventSources(static_cast<uint64_t>(EventSourceType::Keyboard), [&](EventSourceID source, EventSourceType, InputDevice*) -> bool {
             s = source;
             return false;
         });

@@ -232,7 +232,7 @@ int LoadInitRAMFS(void* data, size_t size) {
         header = next;
         count++;
     }
-    
+
     if (longName != nullptr)
         delete[] longName;
     if (longLink != nullptr)

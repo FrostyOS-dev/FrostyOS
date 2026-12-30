@@ -1,0 +1,49 @@
+# WebKit already gives us: 4 space indents, `Type* name`, `case` flush with
+# `switch`, no column limit, and operators at the start of wrapped lines.
+BasedOnStyle: WebKit
+
+# Braces and namespaces
+BreakBeforeBraces: Attach
+NamespaceIndentation: All
+
+# Initialisers: {}, {a, b}, Type{a}, with a closing brace that keeps its own line
+Cpp11BracedListStyle: true
+SpaceBeforeCpp11BracedList: false
+SpaceInEmptyBraces: Never
+BreakBeforeCloseBracketBracedList: true
+
+# Foo::Foo() : m_a(0), m_b(0) {
+BreakConstructorInitializers: BeforeColon
+
+# Keeps `}, arg);` together after a lambda argument
+LambdaBodyIndentation: OuterScope
+
+# What may stay on one line. Enums are always expanded, as without a column
+# limit clang-format splits one-line enums badly.
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortEnumsOnASingleLine: false
+AllowShortLoopsOnASingleLine: true
+AllowShortRecordOnASingleLine: Always
+
+# Align the `=` in enums only (a blank line starts a new group), not in ordinary
+# assignments, which is why Enabled is false
+AlignConsecutiveAssignments:
+  Enabled: false
+  EnumAssignments: true
+  AcrossComments: true
+
+# Sort within each block of includes, but never move a file's own header to the
+# top (that is what giving everything priority 0 does).
+SortIncludes: CaseInsensitive
+IncludeCategories:
+  - Regex: '.*'
+    Priority: 0
+SortUsingDeclarations: Never
+
+# Leave hand-aligned comments and macros alone
+AlignTrailingComments:
+  Kind: Leave
+SkipMacroDefinitionBody: true
+
+# Macros that expand to a type
+TypenameMacros: [RB_ENTRY, RB_HEAD]

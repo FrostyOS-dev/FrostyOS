@@ -27,16 +27,14 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 NullDevice* g_NullDevice = nullptr;
 
 NullDevice::NullDevice() : Device(), m_isOpen(false), m_info(nullptr) {
-
 }
 
 NullDevice::~NullDevice() {
-
 }
 
 int NullDevice::Init(DeviceManager::DeviceInfo* info) {
     m_info = info;
-    
+
     if (info->manager == nullptr)
         return -EINVAL;
 

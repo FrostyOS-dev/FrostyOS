@@ -20,8 +20,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "../VFS.hpp"
 
-#include <stdint.h>
 #include <spinlock.h>
+#include <stdint.h>
 #include <string.h>
 #include <util.h>
 
@@ -36,11 +36,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 namespace FS {
 
     TempFSPager::TempFSPager() {
-
     }
 
     TempFSPager::~TempFSPager() {
-
     }
 
     void* TempFSPager::AllocatePage() {

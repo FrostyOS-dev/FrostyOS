@@ -24,7 +24,6 @@ extern "C" {
 
 #include <stdint.h>
 
-
 #define PRIdMAX "ld"
 #define PRIiMAX "li"
 #define PRIoMAX "lo"

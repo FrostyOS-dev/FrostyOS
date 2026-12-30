@@ -35,7 +35,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Scheduling/Thread.hpp>
 #include <Scheduling/ThreadList.hpp>
 
-
 FutexWaitQueue::FutexWaitQueue() : refCount(0), m_waitingThreads(), m_lock(SPINLOCK_DEFAULT_VALUE) {
 }
 

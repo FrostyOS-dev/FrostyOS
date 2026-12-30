@@ -48,7 +48,7 @@ void VMTestDevice::Create() {
     VMTestDevice* d = new VMTestDevice;
     if (d == nullptr)
         return;
-    
+
     g_DeviceManager->AddDevice(d);
 }
 
@@ -103,7 +103,7 @@ int VMTestDevice::WriteFile(void* priv, const void* in, size_t size, int flags, 
 
 int VMTestDevice::IoctlFile(void* priv, size_t op, void* arg, int* result, Process* proc, const Credential& cred) {
     Balloon* b = static_cast<Balloon*>(priv);
-    
+
     switch (op) {
     case VMT_GET_STATS:
         if (arg == nullptr)

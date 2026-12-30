@@ -119,11 +119,9 @@ int PS2Device::SendCommand(uint8_t command) {
 }
 
 PS2Controller::PS2Controller() {
-
 }
 
 PS2Controller::~PS2Controller() {
-
 }
 
 int PS2Controller::Init(DeviceManager::DeviceInfo* info) {
@@ -299,7 +297,7 @@ int PS2Controller::Init(DeviceManager::DeviceInfo* info) {
         rc = g_DeviceManager->AddSubDevice(info, m_devices[0]);
     if (rc >= 0 && m_devices[1] != nullptr)
         rc = g_DeviceManager->AddSubDevice(info, m_devices[1]);
-    
+
     return rc;
 }
 
@@ -377,7 +375,6 @@ int PS2Controller::InitialiseDevice(bool channel) { // false = 1, true = 2
         // random garbage byte
     }
 
-
     while (true) {
         if (!RepeatUntil([]() -> bool {
             return std::bit_cast<PS2Status>(GetStatus()).outputFull;
@@ -390,7 +387,7 @@ int PS2Controller::InitialiseDevice(bool channel) { // false = 1, true = 2
             return rc < 0 ? rc : -EIO;
 
         if (data == PS2_DEVICE_RESPONSE_SELF_TEST_PASS) {
-            
+
             while (true) { // flush any garbage bytes
                 RepeatUntil([]() -> bool {
                     return std::bit_cast<PS2Status>(GetStatus()).outputFull;
@@ -526,11 +523,10 @@ uint8_t PS2Controller::GetStatus() {
 }
 
 void PS2Controller::Flush() {
-    while(std::bit_cast<PS2Status>(GetStatus()).outputFull)
+    while (std::bit_cast<PS2Status>(GetStatus()).outputFull)
         x86_64_8042_ReadData();
 }
 
 #endif /* __x86_64__ */
-
 
 PS2Controller* g_PS2Controller = nullptr;

@@ -51,8 +51,8 @@ private:
 extern SymbolTable* g_KSymTable;
 
 extern "C" {
-    extern const void* _kernel_start_addr;
-    extern const void* _kernel_end_addr;
+extern const void* _kernel_start_addr;
+extern const void* _kernel_end_addr;
 }
 
 #endif /* _KERNEL_SYMBOLS_HPP */

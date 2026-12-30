@@ -16,8 +16,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include "IO.h"
-#include "PIT.hpp"
 #include "Panic.hpp"
+#include "PIT.hpp"
 #include "Processor.hpp"
 
 #include "interrupts/IRQ.hpp"

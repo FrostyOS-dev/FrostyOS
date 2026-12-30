@@ -53,11 +53,9 @@ namespace Video {
     AVLTree::wAVLTree<uint64_t, VideoDevice*> g_videoDevices;
 
     VideoDevice::VideoDevice() : m_info(nullptr), m_nextDisplayID(0) {
-
     }
 
     VideoDevice::~VideoDevice() {
-
     }
 
     FBDisplay* VideoDevice::GetFBDisplay() {
@@ -87,7 +85,7 @@ namespace Video {
 
         display->SetID(id);
         display->SetVideoDevice(this);
-        
+
         DisplayVNode* vnode = display->CreateVNode(m_info->manager->GetDevFS());
         if (vnode == nullptr)
             return -ENOMEM;
@@ -98,10 +96,10 @@ namespace Video {
         m_lock.Unlock();
 
         FBDev_Register(display, devMGRLocked);
-        
+
         char name[32];
         snprintf(name, 32, "display%u", id);
-        
+
         DeviceManager::CreateParams params{};
         params.info = m_info;
         params.name = name;
@@ -355,7 +353,7 @@ namespace Video {
         }
 
         dev->SetDisplay(display);
-        
+
         DeviceManager::DeviceInfo* info = nullptr;
         int rc = g_DeviceManager->AddDevice(dev, &info);
         if (rc < 0) {
@@ -397,7 +395,7 @@ namespace Video {
             g_videoDevices.forEach([&](uint64_t id, VideoDevice* device) -> bool {
                 if (device == nullptr)
                     return true;
-                
+
                 display = device->GetFBDisplay();
                 return display == nullptr;
             });

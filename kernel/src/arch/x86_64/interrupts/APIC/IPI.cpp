@@ -39,7 +39,7 @@ namespace x86_64_IPI {
 
         lapic->WriteRegister(x86_64_LAPIC_Register::ICR1, temp[1]);
         lapic->WriteRegister(x86_64_LAPIC_Register::ICR0, temp[0]); // writing the lower dword triggers the IPI
-    
+
         while ((lapic->ReadRegister(x86_64_LAPIC_Register::ICR0) & (1 << 12)) > 0) { // wait for it to be delivered
         }
     }

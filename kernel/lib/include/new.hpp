@@ -21,7 +21,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stddef.h>
 
 namespace std {
-    enum class align_val_t : size_t {};
+    enum class align_val_t : size_t {
+    };
 }
 
 void* operator new(size_t size);
@@ -52,6 +53,5 @@ inline void* operator new[](size_t, void* ptr) noexcept {
 
 inline void operator delete(void*, void*) noexcept {}
 inline void operator delete[](void*, void*) noexcept {}
-
 
 #endif /* _NEW_HPP */

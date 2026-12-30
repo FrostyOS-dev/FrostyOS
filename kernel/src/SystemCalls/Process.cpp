@@ -117,9 +117,12 @@ static int SetRes(int* r, int* e, int* s, int nr, int ne, int ns, bool privilege
     auto allowed = [&](int v) { return v == -1 || v == *r || v == *e || v == *s; };
     if (!privileged && (!allowed(nr) || !allowed(ne) || !allowed(ns)))
         return -EPERM;
-    if (nr != -1) *r = nr;
-    if (ne != -1) *e = ne;
-    if (ns != -1) *s = ns;
+    if (nr != -1)
+        *r = nr;
+    if (ne != -1)
+        *e = ne;
+    if (ns != -1)
+        *s = ns;
     return ESUCCESS;
 }
 
@@ -387,7 +390,7 @@ int sys_exec(const char* path, char* const argv[], char* const env[]) {
 long sys_waitpid(pid_t pid, int* wstatus, int options) {
     Thread* currentThread = Thread::GetCurrentThread();
     Process* currentProcess = currentThread->GetParent();
-    
+
     while (true) {
         EventWaitNode node = {};
         node.queue = &currentProcess->GetChildWaitQueue();
@@ -400,7 +403,7 @@ long sys_waitpid(pid_t pid, int* wstatus, int options) {
         uint32_t hitEvent = 0;
         int64_t myPID = currentProcess->GetPID();
         int64_t myPGID = currentProcess->GetPGID();
-        
+
         Scheduler::LockProcessList();
         Scheduler::g_Processes.ForEach([&](int64_t mPID, Process* p) -> bool {
             if (p->GetPPID() != myPID)
@@ -457,22 +460,22 @@ long sys_waitpid(pid_t pid, int* wstatus, int options) {
                 return -EFAULT;
             return reapedPid;
         }
-        
+
         if (!hasChildren) {
-            Event::UnregisterWaitNodes(&nodePtr,1);
+            Event::UnregisterWaitNodes(&nodePtr, 1);
             return -ECHILD;
         }
-            
+
         if (options & WNOHANG) {
-            Event::UnregisterWaitNodes(&nodePtr,1);
+            Event::UnregisterWaitNodes(&nodePtr, 1);
             return 0;
         }
-            
+
         // Block until awoken
         int rc = Event::BlockOnWaitNodes(&nodePtr, 1, UINT64_MAX);
 
         Event::UnregisterWaitNodes(&nodePtr, 1);
-        
+
         if (rc == -EINTR)
             return -EINTR;
     }

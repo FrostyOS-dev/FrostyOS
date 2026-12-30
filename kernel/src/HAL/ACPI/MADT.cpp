@@ -29,8 +29,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <arch/x86_64/CPUTable.hpp>
 #include <arch/x86_64/Panic.hpp>
 
-#include <arch/x86_64/interrupts/APIC/LocalAPIC.hpp>
 #include <arch/x86_64/interrupts/APIC/IOAPIC.hpp>
+#include <arch/x86_64/interrupts/APIC/LocalAPIC.hpp>
 #endif
 
 #include <DataStructures/LinkedList.hpp>
@@ -45,7 +45,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <uacpi/tables.h>
 
 #pragma GCC diagnostic pop
-
 
 bool InitMADT() {
     using namespace LinkedList;

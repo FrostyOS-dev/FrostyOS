@@ -243,12 +243,10 @@ uint32_t PS2Keyboard_HandleIRQ(void* ctx) {
     return kbd->HandleIRQ() ? 1 : 0;
 }
 
-PS2Keyboard::PS2Keyboard(PS2Controller* controller, bool channel) :  PS2Device(InputDeviceType::Keyboard, controller, channel), m_state(State::NORMAL) {
-
+PS2Keyboard::PS2Keyboard(PS2Controller* controller, bool channel) : PS2Device(InputDeviceType::Keyboard, controller, channel), m_state(State::NORMAL) {
 }
 
 PS2Keyboard::~PS2Keyboard() {
-
 }
 
 int PS2Keyboard::Init() {

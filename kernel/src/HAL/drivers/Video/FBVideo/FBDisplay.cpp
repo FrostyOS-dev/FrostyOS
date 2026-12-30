@@ -61,7 +61,6 @@ namespace Video {
     }
 
     FBDisplay::FBDisplay(uint64_t id) : Display(id), m_view(), m_configured(false), m_bootGeometry(), m_bootOffset(0), m_kernelMapping(nullptr), m_device(nullptr), m_memObj(nullptr), m_listeners(), m_listenerCount(0) {
-
     }
 
     FBDisplay::~FBDisplay() {
@@ -300,7 +299,7 @@ namespace Video {
             if (rc < 0)
                 return rc;
         }
-        
+
         request.layout = MakeLayout(next, request.offset);
         return ESUCCESS;
     }

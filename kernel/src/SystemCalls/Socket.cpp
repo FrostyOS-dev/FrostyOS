@@ -434,7 +434,7 @@ ssize_t sys_sendmsg(int fd, msghdr* hdr, int flags) {
 }
 
 ssize_t sys_recvmsg(int fd, msghdr* hdr, int flags) {
-     if ((flags & ~(MSG_DONTWAIT | MSG_CMSG_CLOEXEC)) != 0)
+    if ((flags & ~(MSG_DONTWAIT | MSG_CMSG_CLOEXEC)) != 0)
         return -EOPNOTSUPP;
 
     Process* proc = Thread::GetCurrentThread()->GetParent();

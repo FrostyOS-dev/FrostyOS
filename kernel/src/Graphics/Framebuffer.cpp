@@ -20,7 +20,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 void WriteToFrameBuffer(FrameBuffer* fb, uint64_t x, uint64_t y, Colour& colour) {
     uint64_t raw_colour = colour.Render(fb->pixform);
-    switch(fb->pixform) {
+    switch (fb->pixform) {
     case PixelFormat::RGB565: {
         uint16_t* pixel16 = (uint16_t*)((uint64_t)fb->baseAddr + (y * fb->pitch) + (x * 2));
         *pixel16 = raw_colour;

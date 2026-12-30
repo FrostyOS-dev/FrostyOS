@@ -18,9 +18,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef _KERNEL_HEAP_HPP
 #define _KERNEL_HEAP_HPP
 
+#include <spinlock.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <spinlock.h>
 #include <util.h>
 
 #include <Scheduling/Mutex.hpp>
@@ -34,7 +34,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define KMEM_ALIGN_LEVELS 8
 
 enum : int {
-    KM_SLEEP = 0,
+    KM_SLEEP   = 0,
     KM_NOSLEEP = 1
 };
 
@@ -48,7 +48,7 @@ typedef void (*KMemDtor)(void* obj, void* priv);
 
 struct KMemCache;
 struct KMemSlab;
-class  SlabHeap;
+class SlabHeap;
 
 struct KMemBufCtl {
     KMemBufCtl* next;

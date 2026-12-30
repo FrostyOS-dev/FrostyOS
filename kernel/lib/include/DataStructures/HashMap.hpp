@@ -24,7 +24,6 @@ template <typename K, typename D>
 class HashMap { // No allocation of K or D is performed by this class, essentially just a wrapper around the AVLTree::wAVLTree class
 public:
     HashMap() {
-        
     }
 
     void insert(K key, D data) {
