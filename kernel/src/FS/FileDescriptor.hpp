@@ -94,6 +94,8 @@ public:
     FS::VNode* GetVNode();
     Net::Socket* GetSocket();
 
+    const Credential& GetCred() const { return m_cred; }
+
     void Ref();
     void Unref();
 

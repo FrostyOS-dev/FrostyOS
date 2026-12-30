@@ -49,6 +49,16 @@ namespace FS {
         TempFSPager m_pager;
     };
 
+    class TempFSVNode;
+
+    struct TempFSDirEntry {
+        char* name;
+        size_t nameLen;
+        TempFSVNode* node;
+        TempFSVNode* dir;
+        TempFSDirEntry* nextLink;
+    };
+
     class TempFSVNode : public VNode {
     public:
         TempFSVNode(VFS* vfs);
@@ -63,14 +73,14 @@ namespace FS {
         virtual int GetAttr(VAttr* out) override;
         virtual int SetAttr(const VAttr& attr) override;
         virtual int GetDents(Dentry* buffer, size_t count, uint64_t offset, size_t* readCount) override;
-        virtual int Link() override;
-        virtual int Unlink(VNode* child, const Credential& cred) override;
+        virtual int Link(VNode* target, const char* name, size_t nameLen, const Credential& cred) override;
+        virtual int Unlink(VNode* child, const char* name, size_t nameLen, const Credential& cred) override;
         virtual int Symlink(const char* path, size_t pathLen, const Credential& cred) override;
         virtual int ReadLink(char* buffer, size_t size, const Credential& cred) override;
         virtual int Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) override;
         virtual int Munmap() override;
         virtual int Resize(uint64_t newSize, const Credential& cred) override;
-        virtual int Rename(VNode* child, VNode* newParent, const char* newName, size_t newNameLen, VNode* replaced, const Credential& cred) override;
+        virtual int Rename(VNode* child, const char* oldName, size_t oldNameLen, VNode* newParent, const char* newName, size_t newNameLen, VNode* replaced, const Credential& cred) override;
         virtual int GetName(char* buf, size_t size, size_t* realSize) override; // copy the null-terminated name into buf
         virtual int Ioctl(size_t op, void* arg, int* result, Process* proc, const Credential& cred) override;
         virtual bool HasChildren() override;
@@ -83,8 +93,14 @@ namespace FS {
         bool EnsureMemObj();
         uint64_t CountResidentPages();
 
-        char* m_name;
-        size_t m_nameLen;
+        TempFSDirEntry* FindEntry(const char* name, size_t nameLen);
+        void AttachEntry(TempFSDirEntry* entry, TempFSVNode* node);
+        void DetachEntry(TempFSDirEntry* entry);
+        void DropEntry(TempFSDirEntry* entry, const timespec& now);
+
+        void SetPrimaryDir(TempFSVNode* dir);
+
+        TempFSDirEntry* m_links;
 
         char* m_linkDest;
         size_t m_linkLen;
@@ -92,7 +108,7 @@ namespace FS {
         VMM::MemoryObject* m_memObj;
         VMM::Protection m_defaultProt;
 
-        LinkedList::RearInsertLinkedList<TempFSVNode> m_children;
+        LinkedList::RearInsertLinkedList<TempFSDirEntry> m_children;
     };
 }
 

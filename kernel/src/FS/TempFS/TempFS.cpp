@@ -88,14 +88,35 @@ namespace FS {
         return &m_pager;
     }
 
-    TempFSVNode::TempFSVNode(VFS* vfs) : VNode(vfs), m_name(nullptr), m_nameLen(0), m_linkDest(nullptr), m_linkLen(0), m_memObj(nullptr), m_defaultProt(VMM::Protection::READ_WRITE), m_children() {
+    static TempFSDirEntry* NewEntry(const char* name, size_t nameLen) {
+        TempFSDirEntry* entry = new TempFSDirEntry{nullptr, nameLen, nullptr, nullptr, nullptr};
+        if (entry == nullptr)
+            return nullptr;
+
+        entry->name = new char[nameLen + 1];
+        if (entry->name == nullptr) {
+            delete entry;
+            return nullptr;
+        }
+
+        memcpy(entry->name, name, nameLen);
+        entry->name[nameLen] = '\0';
+        return entry;
+    }
+
+    static void FreeEntry(TempFSDirEntry* entry) {
+        delete[] entry->name;
+        delete entry;
+    }
+
+    TempFSVNode::TempFSVNode(VFS* vfs) : VNode(vfs), m_links(nullptr), m_linkDest(nullptr), m_linkLen(0), m_memObj(nullptr), m_defaultProt(VMM::Protection::READ_WRITE), m_children() {
     }
 
     TempFSVNode::~TempFSVNode() {
         assert(m_children.getCount() == 0 && "directory freed while it still has children");
+        assert(m_links == nullptr && "vnode freed while it still has a name");
         if (m_memObj != nullptr)
             VMM::ReleaseMemoryObject(m_memObj);
-        delete[] m_name;
         delete[] m_linkDest;
         UnrefVNode(m_parent);
     }
@@ -175,62 +196,38 @@ namespace FS {
         if (name == nullptr || nameLen == 0)
             return -EINVAL;
 
-        struct SearchData {
-            const char* name;
-            size_t nameLen;
-            TempFSVNode* node;
-        } data = {name, nameLen, nullptr};
+        TempFSDirEntry* entry = FindEntry(name, nameLen);
+        if (entry == nullptr)
+            return -ENOENT;
 
-        m_children.lock();
-        m_children.Enumerate([](TempFSVNode* child, void* data) -> bool {
-            if (child == nullptr)
-                return false;
-
-            SearchData* d = static_cast<SearchData*>(data);
-            if (child->m_nameLen == d->nameLen && 0 == memcmp(child->m_name, d->name, d->nameLen)) {
-                d->node = child;
-                return false;
-            }
-
-            return true;
-        }, &data);
-        m_children.unlock();
-
-        if (data.node != nullptr) {
-            *out = data.node;
-            return ESUCCESS;
-        }
-
-        return -ENOENT;
+        *out = entry->node;
+        return ESUCCESS;
     }
 
     int TempFSVNode::Create(VNode* parent, const char* name, size_t nameLen, VAttr* attr, const Credential& cred) {
         if ((parent != nullptr && (name == nullptr || nameLen == 0)) || attr == nullptr)
             return -EINVAL;
 
+        TempFSDirEntry* entry = nullptr;
+        if (parent != nullptr) {
+            entry = NewEntry(name, nameLen);
+            if (entry == nullptr)
+                return -ENOMEM;
+        }
+
         VAttr tempAttr = *attr;
         tempAttr.size = 0;
         tempAttr.fsBlockSize = PAGE_SIZE;
         memcpy(&m_attr, &tempAttr, sizeof(VAttr));
 
-        if (name != nullptr) {
-            char* newName = new char[nameLen + 1];
-            memcpy(newName, name, nameLen);
-            newName[nameLen] = 0;
-            m_name = newName;
-            m_nameLen = nameLen;
-        }
-
         m_vfsMounted = nullptr;
         m_refCount = 1; // directory entry's reference
-        m_parent = parent;
 
         if (parent != nullptr) {
-            TempFSVNode* fsVNode = static_cast<TempFSVNode*>(parent);
-            fsVNode->m_children.lock();
-            fsVNode->m_children.insert(this);
-            fsVNode->m_children.unlock();
-            RefVNode(parent);
+            TempFSVNode* dir = static_cast<TempFSVNode*>(parent);
+            dir->AttachEntry(entry, this);
+            dir->m_attr.ctime = attr->mtime;
+            dir->m_attr.mtime = attr->mtime;
         }
 
         return ESUCCESS;
@@ -250,58 +247,65 @@ namespace FS {
     }
 
     int TempFSVNode::GetDents(Dentry* buffer, size_t count, uint64_t offset, size_t* readCount) {
-        struct Data {
-            Dentry* buffer;
-            size_t end;
-            size_t read;
-        } d = {buffer, offset + count, 0};
-
         m_children.lock();
         if (offset >= m_children.getCount()) {
             m_children.unlock();
             *readCount = 0;
             return ESUCCESS;
         }
-
-        m_children.Enumerate([](TempFSVNode* vnode, uint64_t i, void* data) -> bool {
-            Data* d = static_cast<Data*>(data);
-            if (d->end == i)
+        
+        size_t read = 0;
+        m_children.Enumerate([&](TempFSDirEntry* entry, uint64_t i) -> bool {
+            if (offset + count == i)
                 return false;
 
-            vnode->Lock();
+            const VAttr& attr = entry->node->m_attr;
+            buffer[read] = {attr.inode, static_cast<int64_t>(read), sizeof(Dentry), VFS_GetPosixType(attr.type), ""};
+            memcpy(&buffer[read].name, entry->name, entry->nameLen);
+            buffer[read].name[entry->nameLen] = 0;
 
-            d->buffer[d->read] = {vnode->m_attr.inode, static_cast<int64_t>(d->read), sizeof(Dentry), VFS_GetPosixType(vnode->m_attr.type), ""};
-            memcpy(&d->buffer[d->read].name, vnode->m_name, vnode->m_nameLen);
-            d->buffer[d->read].name[vnode->m_nameLen] = 0;
-
-            vnode->Unlock();
-
-            d->read++;
+            read++;
 
             return true;
-        }, offset, &d);
+        }, offset);
 
         m_children.unlock();
-
-        *readCount = d.read;
+        *readCount = read;
         return 0;
     }
 
-    int TempFSVNode::Link() {
-        return -ENOSYS;
+    int TempFSVNode::Link(VNode* target, const char* name, size_t nameLen, const Credential& cred) {
+        if (target == nullptr || name == nullptr || nameLen == 0)
+            return -EINVAL;
+
+        TempFSVNode* node = static_cast<TempFSVNode*>(target);
+        TempFSDirEntry* entry = NewEntry(name, nameLen);
+        if (entry == nullptr)
+            return -ENOMEM;
+
+        RefVNode(node);
+        AttachEntry(entry, node);
+
+        timespec now = HAL_GetUnixEpochTime();
+        node->m_attr.nlinks++;
+        node->m_attr.ctime = now;
+        m_attr.ctime = now;
+        m_attr.mtime = now;
+        return ESUCCESS;
     }
 
-    int TempFSVNode::Unlink(VNode* child, const Credential& cred) {
-        TempFSVNode* node = static_cast<TempFSVNode*>(child);
-        if (node == nullptr || node->m_parent != this)
+    int TempFSVNode::Unlink(VNode* child, const char* name, size_t nameLen, const Credential& cred) {
+        if (child == nullptr || name == nullptr || nameLen == 0)
+            return -EINVAL;
+
+        TempFSDirEntry* entry = FindEntry(name, nameLen);
+        if (entry == nullptr || entry->node != child)
             return -ENOENT;
 
-        m_children.lock();
-        m_children.remove(node);
-        m_children.unlock();
-
-        node->m_attr.nlinks = 0;
-        UnrefVNode(node);
+        timespec now = HAL_GetUnixEpochTime();
+        DropEntry(entry, now);
+        m_attr.ctime = now;
+        m_attr.mtime = now;
         return ESUCCESS;
     }
 
@@ -368,16 +372,23 @@ namespace FS {
         return ESUCCESS;
     }
 
-    int TempFSVNode::Rename(VNode* child, VNode* newParent, const char* newName, size_t newNameLen, VNode* replaced, const Credential& cred) {
-        if (child == nullptr || newParent == nullptr || newName == nullptr || newNameLen == 0)
+    int TempFSVNode::Rename(VNode* child, const char* oldName, size_t oldNameLen, VNode* newParent, const char* newName, size_t newNameLen, VNode* replaced, const Credential& cred) {
+        if (child == nullptr || oldName == nullptr || oldNameLen == 0 || newParent == nullptr || newName == nullptr || newNameLen == 0)
             return -EINVAL;
 
         TempFSVNode* node = static_cast<TempFSVNode*>(child);
         TempFSVNode* dest = static_cast<TempFSVNode*>(newParent);
-        TempFSVNode* old = static_cast<TempFSVNode*>(replaced);
 
-        if (node->m_parent != this)
+        TempFSDirEntry* entry = FindEntry(oldName, oldNameLen);
+        if (entry == nullptr || entry->node != node)
             return -ENOENT;
+
+        TempFSDirEntry* replacedEntry = nullptr;
+        if (replaced != nullptr) {
+            replacedEntry = dest->FindEntry(newName, newNameLen);
+            if (replacedEntry == nullptr || replacedEntry->node != replaced)
+                return -ENOENT;
+        }
 
         char* nameCopy = new char[newNameLen + 1];
         if (nameCopy == nullptr)
@@ -386,44 +397,36 @@ namespace FS {
         memcpy(nameCopy, newName, newNameLen);
         nameCopy[newNameLen] = '\0';
 
-        if (old != nullptr) {
-            dest->m_children.lock();
-            dest->m_children.remove(old);
-            dest->m_children.unlock();
-            old->m_attr.nlinks = 0;
-            UnrefVNode(old); // directory entry's reference
-        }
-
-        if (dest != this) {
-            m_children.lock();
-            m_children.remove(node);
-            m_children.unlock();
-
-            dest->m_children.lock();
-            dest->m_children.insert(node);
-            dest->m_children.unlock();
-
-            RefVNode(dest);
-            node->m_parent = dest;
-            UnrefVNode(this);
-        }
-
-        delete[] node->m_name;
-        node->m_name = nameCopy;
-        node->m_nameLen = newNameLen;
-
         timespec now = HAL_GetUnixEpochTime();
+
+        if (replacedEntry != nullptr)
+            dest->DropEntry(replacedEntry, now);
+
+        if (dest != this)
+            DetachEntry(entry);
+
+        delete[] entry->name;
+        entry->name = nameCopy;
+        entry->nameLen = newNameLen;
+
+        if (dest != this)
+            dest->AttachEntry(entry, node);
+
         node->m_attr.ctime = now;
-        m_attr.mtime = m_attr.ctime = now;
-        dest->m_attr.mtime = dest->m_attr.ctime = now;
+        m_attr.ctime = now;
+        m_attr.mtime = now;
+        dest->m_attr.ctime = now;
+        dest->m_attr.mtime = now;
         return ESUCCESS;
     }
 
     int TempFSVNode::GetName(char* buf, size_t size, size_t* realSize) {
-        if (size <= m_nameLen)
+        if (m_links == nullptr)
+            return -ENOENT;
+        if (size <= m_links->nameLen)
             return -ERANGE;
-        memcpy(buf, m_name, m_nameLen);
-        *realSize = m_nameLen;
+        memcpy(buf, m_links->name, m_links->nameLen);
+        *realSize = m_links->nameLen;
         return ESUCCESS;
     }
 
@@ -478,5 +481,78 @@ namespace FS {
         });
         m_memObj->lock.Unlock();
         return count;
+    }
+
+    TempFSDirEntry* TempFSVNode::FindEntry(const char* name, size_t nameLen) {
+        TempFSDirEntry* entry = nullptr;
+
+        m_children.lock();
+        m_children.Enumerate([&](TempFSDirEntry* e) -> bool {
+            if (e->nameLen == nameLen && 0 == memcmp(e->name, name, nameLen)) {
+                entry = e;
+                return false;
+            }
+
+            return true;
+        });
+        m_children.unlock();
+
+        return entry;
+    }
+
+    void TempFSVNode::AttachEntry(TempFSDirEntry* entry, TempFSVNode* node) {
+        entry->node = node;
+        entry->dir = this;
+
+        if (node->m_links == nullptr) {
+            entry->nextLink = nullptr;
+            node->m_links = entry;
+            node->SetPrimaryDir(this);
+        } else {
+            entry->nextLink = node->m_links->nextLink;
+            node->m_links->nextLink = entry;
+        }
+
+        m_children.lock();
+        m_children.insert(entry);
+        m_children.unlock();
+    }
+
+    void TempFSVNode::DetachEntry(TempFSDirEntry* entry) {
+        m_children.lock();
+        m_children.remove(entry);
+        m_children.unlock();
+
+        TempFSVNode* node = entry->node;
+        TempFSDirEntry** link = &node->m_links;
+        while (*link != entry)
+            link = &(*link)->nextLink;
+        *link = entry->nextLink;
+
+        if (node->m_links != nullptr)
+            node->SetPrimaryDir(node->m_links->dir);
+    }
+
+    void TempFSVNode::DropEntry(TempFSDirEntry* entry, const timespec& now) {
+        TempFSVNode* node = entry->node;
+        DetachEntry(entry);
+        FreeEntry(entry);
+
+        if (node->m_attr.type == VType::DIR)
+            node->m_attr.nlinks = 0;
+        else
+            node->m_attr.nlinks--;
+        node->m_attr.ctime = now;
+
+        UnrefVNode(node);
+    }
+
+    void TempFSVNode::SetPrimaryDir(TempFSVNode* dir) {
+        if (m_parent == dir)
+            return;
+        VNode* old = m_parent;
+        RefVNode(dir);
+        m_parent = dir;
+        UnrefVNode(old);
     }
 }

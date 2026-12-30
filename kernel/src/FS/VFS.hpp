@@ -166,21 +166,21 @@ namespace FS {
         virtual int SetAttr(const VAttr& attr) = 0;
         virtual int GetDents(Dentry* buffer, size_t count, uint64_t offset, size_t* readCount) = 0;
         virtual int Access(int mode, const Credential& cred, bool lock = true); // callers must not have the vnode lock held
-        virtual int Link() = 0;
-        virtual int Unlink(VNode* child, const Credential& cred) = 0;
+        virtual int Link(VNode* target, const char* name, size_t nameLen, const Credential& cred) = 0;
+        virtual int Unlink(VNode* child, const char* name, size_t nameLen, const Credential& cred) = 0;
         virtual int RemoveChild(VNode* child); // Kernel-only removal of a direct child
         virtual int Symlink(const char* path, size_t pathLen, const Credential& cred) = 0;
         virtual int ReadLink(char* buffer, size_t size, const Credential& cred) = 0;
         virtual int Mmap(uint64_t offset, size_t size, VMM::MemoryObject** obj, const Credential& cred) = 0;
         virtual int Munmap() = 0;
         virtual int Resize(uint64_t newSize, const Credential& cred) = 0;
-        virtual int Rename(VNode* child, VNode* newParent, const char* newName, size_t newNameLen, VNode* replaced, const Credential& cred) = 0;
+        virtual int Rename(VNode* child, const char* oldName, size_t oldNameLen, VNode* newParent, const char* newName, size_t newNameLen, VNode* replaced, const Credential& cred) = 0;
         virtual int GetName(char* buf, size_t size, size_t* realSize) = 0;
         virtual int Ioctl(size_t op, void* arg, int* result, Process* proc, const Credential& cred) = 0; // returns 0 on success, positive value on fail
         virtual int Isatty();
         virtual bool HasChildren() = 0;
 
-        virtual bool IsUnlinked();
+        virtual bool IsUnlinked(); // true once no names are left
         virtual void SetUnlinked(bool unlinked);
 
         virtual VFS* GetVFS();
@@ -255,6 +255,7 @@ namespace FS {
 
     void VFS_ClearSetID(VNode* vnode, const Credential& cred); // caller must hold vnode's lock
 
+    int VFS_Link(VNode* target, const char* path, const char* name, VNode* cwd, const Credential& cred, bool trailingSlash);
     int VFS_Unlink(const char* path, const char* name, VNode* cwd, const Credential& cred, bool removeDir, bool trailingSlash);
     int VFS_KernelRemove(VNode* base, const char* path, const Credential& cred); // kernel only
 

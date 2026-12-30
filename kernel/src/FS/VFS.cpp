@@ -37,7 +37,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <SystemCalls/File.hpp>
 #include <SystemCalls/Memory.hpp>
 
-#define LINK_MAX 64
+#define SYMLOOP_MAX 64
+#define LINK_MAX 65000
 
 namespace FS {
 
@@ -424,7 +425,7 @@ namespace FS {
 
             bool follow = !last || followSymlink || trailingSlash;
             if (next->GetType() == VType::LNK && follow) {
-                if (++symlinkDepth > LINK_MAX)
+                if (++symlinkDepth > SYMLOOP_MAX)
                     return -ELOOP;
 
                 char target[PATH_MAX + 1] = {};
@@ -539,20 +540,14 @@ namespace FS {
         InheritFromParent(attr, parent);
         if (type != VType::DIR && type != VType::LNK && cred.euid != 0 && !InGroup(attr.gid, cred))
             attr.mode &= (uint16_t)~S_ISGID;
-        rc = vnode->Create(parent, name, nameLen, &attr, cred);
+        rc = type == VType::LNK ? vnode->Symlink(dest, strlen(dest), cred) : ESUCCESS;
+        if (rc >= 0)
+            rc = vnode->Create(parent, name, nameLen, &attr, cred);
         if (rc < 0) {
             parent->Unlock();
             if (createdVNode)
                 delete vnode;
             return rc;
-        }
-
-        if (type == VType::LNK) {
-            rc = vnode->Symlink(dest, strlen(dest), cred);
-            if (rc < 0) {
-                parent->Unlink(vnode, cred);
-                return rc;
-            }
         }
 
         if (outVNode != nullptr)
@@ -962,6 +957,82 @@ namespace FS {
         vnode->SetAttr(attr);
     }
 
+    static bool MayLink(const VAttr& a, const Credential& c) {
+        if (c.euid == 0 || c.euid == a.uid)
+            return true;
+        if (a.type != VType::REG || (a.mode & S_ISUID) > 0)
+            return false;
+        if ((a.mode & (S_ISGID | S_IXGRP)) == (S_ISGID | S_IXGRP))
+            return false;
+        return CheckPermission(a, ACCESS_R | ACCESS_W, c);
+    }
+
+    int VFS_Link(VNode* target, const char* path, const char* name, VNode* cwd, const Credential& cred, bool trailingSlash) {
+        if (target == nullptr || path == nullptr || name == nullptr)
+            return -EINVAL;
+
+        size_t nameLen = strlen(name);
+        if (nameLen > NAME_MAX)
+            return -ENAMETOOLONG;
+
+        NSLockGuard ns;
+
+        VNode* parent = nullptr;
+        VFS* vfs = nullptr;
+        int rc = LookupPathLocked(path, &parent, &vfs, cwd, cred, true);
+        if (rc < 0)
+            return rc;
+        RefVNode(parent);
+        VNodeRef parentRef(parent);
+
+        rc = CheckCreate(parent, cred);
+        if (rc < 0)
+            return rc;
+
+        if (nameLen == 0 || (nameLen == 1 && name[0] == '.') || (nameLen == 2 && name[0] == '.' && name[1] == '.'))
+            return -EEXIST;
+
+        parent->Lock();
+        auto fail = [&](int err) {
+            parent->Unlock();
+            return err;
+        };
+
+        if (parent->IsUnlinked())
+            return fail(-ENOENT);
+
+        VNode* existing = nullptr;
+        rc = parent->Lookup(name, nameLen, &existing, cred);
+        if (rc == ESUCCESS)
+            return fail(-EEXIST);
+        if (rc != -ENOENT)
+            return fail(rc);
+        if (trailingSlash)
+            return fail(-ENOENT);
+
+        if (target->GetVFS() != vfs)
+            return fail(-EXDEV);
+        if (target->GetType() == VType::DIR)
+            return fail(-EPERM);
+
+        target->Lock();
+        VAttr attr;
+        rc = target->GetAttr(&attr);
+        if (rc >= 0) {
+            if (!MayLink(attr, cred))
+                rc = -EPERM;
+            else if (target->IsUnlinked() || attr.nlinks == 0)
+                rc = -ENOENT;
+            else if (attr.nlinks >= LINK_MAX)
+                rc = -EMLINK;
+            else
+                rc = parent->Link(target, name, nameLen, cred);
+        }
+        target->Unlock();
+        parent->Unlock();
+        return rc;
+    }
+
     static int UnlinkLocked(VNode* parent, const char* name, size_t nameLen, bool removeDir, bool trailingSlash, const Credential& cred, VNode** outChild) {
         if (parent->IsUnlinked())
             return -ENOENT;
@@ -1002,14 +1073,15 @@ namespace FS {
         }
 
         RefVNode(child);
-        child->SetUnlinked(true);
-        rc = parent->Unlink(child, cred);
+        rc = parent->Unlink(child, name, nameLen, cred);
         if (rc < 0) {
-            child->SetUnlinked(false);
             child->Unlock();
             UnrefVNode(child);
             return rc;
         }
+
+        if (child->GetAttr(&cattr) >= 0 && cattr.nlinks == 0)
+            child->SetUnlinked(true);
         child->Unlock();
         *outChild = child;
         return ESUCCESS;
@@ -1295,18 +1367,10 @@ namespace FS {
             RefVNode(dst);
         VNodeRef dstRef(dst); // Unref of nullptr is a no-op, but the guard is fine
 
-        if (src == dst) { // same object
-            unlockParents();
-            return ESUCCESS;
-        }
-
         auto fail = [&](int err) {
             unlockParents();
             return err;
         };
-
-        if (src->GetMountedVFS() != nullptr || (dst != nullptr && dst->GetMountedVFS() != nullptr))
-            return fail(-EBUSY);
 
         VAttr oldPAttr, newPAttr, sattr;
         oldParent->GetAttr(&oldPAttr);
@@ -1316,6 +1380,14 @@ namespace FS {
 
         if (!srcIsDir && (from.trailingSlash || to.trailingSlash))
             return fail(-ENOTDIR);
+
+        if (src == dst) { // same object
+            unlockParents();
+            return ESUCCESS;
+        }
+
+        if (src->GetMountedVFS() != nullptr || (dst != nullptr && dst->GetMountedVFS() != nullptr))
+            return fail(-EBUSY);
 
         if (StickyDenies(oldPAttr, sattr, cred))
             return fail(-EPERM);
@@ -1330,6 +1402,9 @@ namespace FS {
                     up = n->GetVFS()->GetCoveredVNode();
                 n = up;
             }
+
+            if (newParent != oldParent && !CheckPermission(sattr, ACCESS_W, cred))
+                return fail(-EACCES);
         }
 
         if (dst != nullptr) {
@@ -1357,12 +1432,14 @@ namespace FS {
         }
 
         src->Lock();
-        rc = oldParent->Rename(src, newParent, to.name, newNameLen, dst, cred);
-        if (rc >= 0 && dst != nullptr)
-            dst->SetUnlinked(true);
+        rc = oldParent->Rename(src, from.name, oldNameLen, newParent, to.name, newNameLen, dst, cred);
         src->Unlock();
-        if (dst != nullptr)
+        if (dst != nullptr) {
+            VAttr dattr;
+            if (rc >= 0 && dst->GetAttr(&dattr) >= 0 && dattr.nlinks == 0)
+                dst->SetUnlinked(true);
             dst->Unlock();
+        }
         unlockParents();
         return rc;
     }

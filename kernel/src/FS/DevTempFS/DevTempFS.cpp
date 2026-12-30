@@ -231,12 +231,12 @@ namespace FS {
         return 0;
     }
 
-    int DevTempFSVNode::Link() {
-        return -ENOSYS;
+    int DevTempFSVNode::Link(VNode*, const char*, size_t, const Credential&) {
+        return -EPERM;
     }
 
-    int DevTempFSVNode::Unlink(VNode* child, const Credential& cred) {
-        return -EPERM; // unsupported
+    int DevTempFSVNode::Unlink(VNode*, const char*, size_t, const Credential&) {
+        return -EPERM;
     }
 
     int DevTempFSVNode::RemoveChild(VNode* child) {
@@ -296,11 +296,11 @@ namespace FS {
         CALL_DEV_OP(Munmap);
     }
 
-    int DevTempFSVNode::Resize(uint64_t newSize, const Credential& cred) {
+    int DevTempFSVNode::Resize(uint64_t, const Credential&) {
         return 0; // ignore resize
     }
 
-    int DevTempFSVNode::Rename(VNode* child, VNode* newParent, const char* newName, size_t newNameLen, VNode* replaced, const Credential& cred) {
+    int DevTempFSVNode::Rename(VNode*, const char*, size_t, VNode*, const char*, size_t, VNode*, const Credential&) {
         return -EPERM;
     }
 

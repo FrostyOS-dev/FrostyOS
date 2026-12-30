@@ -98,6 +98,7 @@ struct Stat {
 #define SEEK_END 2
 
 #define AT_SYMLINK_NOFOLLOW 0x100
+#define AT_SYMLINK_FOLLOW 0x400
 #define AT_EMPTY_PATH 0x1000
 #define AT_FDCWD -100
 #define AT_REMOVEDIR 0x200
@@ -127,6 +128,13 @@ struct PollFD {
 struct UGIDs {
     uid_t owner;
     gid_t group;
+};
+
+struct LinkPaths {
+    const char* oldPath;
+    size_t oldSize;
+    const char* newPath;
+    size_t newSize;
 };
 
 typedef unsigned long nfds_t;
@@ -188,5 +196,7 @@ int sys_renameat(uint64_t fds, const char* oldPath, size_t oldPathLen, const cha
 ssize_t sys_readlinkat(int dirfd, const char* path, size_t pathLen, void* buffer, size_t maxSize);
 
 int sys_utimensat(int dirfd, const char* path, size_t pathLen, const timespec* times, int flags);
+
+int sys_linkat(int oldDirFD, int newDirFD, const LinkPaths* paths, int flags);
 
 #endif /* _SYSCALL_FILE_HPP */

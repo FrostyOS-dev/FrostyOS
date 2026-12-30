@@ -50,6 +50,46 @@ static void SplitPath(char* path, const char** parent, const char** name) {
     }
 }
 
+static void StripTrailingSlashs(char* path, bool* trailing) {
+    size_t len = strlen(path);
+    *trailing = false;
+    while (len > 1 && path[len - 1] == '/') {
+        path[--len] = 0;
+        *trailing = true;
+    }
+}
+
+static int ResolveDirFD(Process* proc, int dirFD, const char* kPath, FS::VNode** out) {
+    *out = nullptr;
+    if (kPath[0] == '/')
+        return ESUCCESS;
+
+    if (dirFD == AT_FDCWD) {
+        *out = proc->GetCWDRef();
+        return *out != nullptr ? ESUCCESS : -ENOENT;
+    }
+
+    FileDescriptorManager* manager = proc->GetFDManager();
+    if (manager == nullptr)
+        return -ENOSYS;
+
+    FileDescriptor* desc = manager->Get(dirFD);
+    if (desc == nullptr)
+        return -EBADF;
+
+    int rc = ESUCCESS;
+    if (!desc->isOpen())
+        rc = -EBADF;
+    else if (desc->GetType() != FDType::Directory)
+        rc = -ENOTDIR;
+    else {
+        *out = desc->GetVNode();
+        FS::RefVNode(*out);
+    }
+    desc->Unref();
+    return rc;
+}
+
 int sys_openat(int dirFD, const char* path, size_t pathLen, int flags, mode_t mode) {
     if (pathLen == 0)
         return -ENOENT;
@@ -818,15 +858,11 @@ int sys_fstatat(int fd, const char* path, size_t pathLen, Stat* stat, int flags)
 
 int sys_mkdirat(int dirFD, const char* path, size_t pathLen, mode_t mode) {
     if (path == nullptr || pathLen == 0)
-        return path == nullptr ? -EFAULT : -EINVAL;
+        return path == nullptr ? -EFAULT : -ENOENT;
+    if (pathLen > PATH_MAX)
+        return -ENAMETOOLONG;
 
-    Thread* current = Thread::GetCurrentThread();
-    Process* proc = current->GetParent();
-    FileDescriptorManager* manager = proc->GetFDManager();
-    if (manager == nullptr)
-        return -ENOSYS;
-
-    const Credential& cred = proc->GetCred();
+    Process* proc = Thread::GetCurrentThread()->GetParent();
 
     char* kPath = new char[pathLen + 1];
     if (kPath == nullptr)
@@ -839,26 +875,18 @@ int sys_mkdirat(int dirFD, const char* path, size_t pathLen, mode_t mode) {
 
     kPath[pathLen] = '\0';
 
-    FS::VNode* dirVNode = nullptr;
-    if (dirFD == AT_FDCWD)
-        dirVNode = proc->GetCWDRef();
-    else {
-        FileDescriptor* desc = manager->Get(dirFD);
-        if (desc == nullptr || !desc->isOpen() || desc->GetType() != FDType::Directory) {
-            if (desc != nullptr)
-                desc->Unref();
-            delete[] kPath;
-            return -EBADF;
-        }
-
-        dirVNode = desc->GetVNode();
-        FS::RefVNode(dirVNode);
-        desc->Unref();
+    bool trailing;
+    StripTrailingSlashs(kPath, &trailing);
+    if (kPath[0] == '/' && kPath[1] == '\0') {
+        delete[] kPath;
+        return -EEXIST;
     }
 
-    if (dirVNode == nullptr) {
+    FS::VNode* dirVNode = nullptr;
+    int rc = ResolveDirFD(proc, dirFD, kPath, &dirVNode);
+    if (rc < 0) {
         delete[] kPath;
-        return -EINVAL;
+        return rc;
     }
 
     const char* parent;
@@ -866,7 +894,7 @@ int sys_mkdirat(int dirFD, const char* path, size_t pathLen, mode_t mode) {
     SplitPath(kPath, &parent, &name);
 
     mode_t createMode = mode & ~proc->GetUMask() & (0777 | S_ISVTX);
-    int rc = FS::VFS_Create(parent, name, FS::VType::DIR, createMode, dirVNode, cred, nullptr, nullptr);
+    rc = FS::VFS_Create(parent, name, FS::VType::DIR, createMode, dirVNode, proc->GetCred(), nullptr, nullptr);
     FS::UnrefVNode(dirVNode);
     delete[] kPath;
     return rc;
@@ -1397,15 +1425,6 @@ mode_t sys_umask(mode_t mode) {
     return Thread::GetCurrentThread()->GetParent()->SwapUMask(mode & 0777);
 }
 
-static void StripTrailingSlashs(char* path, bool* trailing) {
-    size_t len = strlen(path);
-    *trailing = false;
-    while (len > 1 && path[len - 1] == '/') {
-        path[--len] = 0;
-        *trailing = true;
-    }
-}
-
 int sys_renameat(uint64_t fds, const char* oldPath, size_t oldPathLen, const char* newPath, size_t newPathLen) {
     if (oldPath == nullptr || oldPathLen == 0 || newPath == nullptr || newPathLen == 0)
         return -ENOENT;
@@ -1443,26 +1462,13 @@ int sys_renameat(uint64_t fds, const char* oldPath, size_t oldPathLen, const cha
     int kFDs[2] = {(int)((fds >> 32) & UINT32_MAX), (int)(fds & UINT32_MAX)};
     char* paths[2] = {kOldPath, kNewPath};
     for (int i = 0; i < 2; i++) {
-        if (paths[i][0] == '/')
-            continue; // absolute path, skip the dirfd
-        if (kFDs[i] == AT_FDCWD) {
-            vnodes[i] = proc->GetCWDRef();
-            continue;
-        }
-        FileDescriptor* desc = mgr->Get(kFDs[i]);
-        if (desc == nullptr || !desc->isOpen() || desc->GetType() != FDType::Directory) {
-            if (i == 1 && vnodes[0] != nullptr)
-                FS::UnrefVNode(vnodes[0]);
-            if (desc != nullptr)
-                desc->Unref();
+        int rc = ResolveDirFD(proc, kFDs[i], paths[i], &vnodes[i]);
+        if (rc < 0) {
+            FS::UnrefVNode(vnodes[0]);
             delete[] kOldPath;
             delete[] kNewPath;
-            return -EBADF;
+            return rc;
         }
-
-        vnodes[i] = desc->GetVNode();
-        FS::RefVNode(vnodes[i]);
-        desc->Unref();
     }
 
     bool oldTrailing, newTrailing;
@@ -1565,7 +1571,7 @@ int sys_utimensat(int dirfd, const char* path, size_t pathLen, const timespec* t
 
     rc = vnode->Access(ACCESS_W, cred, false);
     if (rc < 0 || !onlyWrite) {
-        if (cred.euid != 0 || attr.uid != cred.uid || attr.uid != cred.euid) {
+        if (cred.euid != 0 && attr.uid != cred.euid) {
             vnode->Unlock();
             FS::UnrefVNode(vnode);
             return onlyWrite ? -EACCES : -EPERM;
@@ -1587,5 +1593,96 @@ int sys_utimensat(int dirfd, const char* path, size_t pathLen, const timespec* t
     vnode->Unlock();
     FS::UnrefVNode(vnode);
 
+    return rc;
+}
+
+static int ResolveLinkSource(Process* proc, int fd, const char* path, size_t pathLen, int flags, FS::VNode** out) {
+    if ((flags & AT_EMPTY_PATH) == 0 || pathLen != 0 || fd == AT_FDCWD) {
+        int lookupFlags = flags & AT_EMPTY_PATH;
+        if ((flags & AT_SYMLINK_FOLLOW) == 0)
+            lookupFlags |= AT_SYMLINK_NOFOLLOW;
+        return ResolveVNodeAt(proc, fd, path, pathLen, lookupFlags, out);
+    }
+
+    FileDescriptorManager* manager = proc->GetFDManager();
+    if (manager == nullptr)
+        return -ENOSYS;
+
+    FileDescriptor* desc = manager->Get(fd);
+    if (desc == nullptr)
+        return -EBADF;
+
+    const Credential& cred = proc->GetCred();
+    const Credential& openCred = desc->GetCred();
+    bool sameCred = cred.uid == openCred.uid && cred.gid == openCred.gid && cred.euid == openCred.euid && cred.egid == openCred.egid;
+
+    int rc = ESUCCESS;
+    if (!desc->isOpen())
+        rc = -EBADF;
+    else if (cred.euid != 0 && !sameCred)
+        rc = -ENOENT;
+    else if (desc->GetVNode() == nullptr)
+        rc = -EXDEV;
+    else {
+        *out = desc->GetVNode();
+        FS::RefVNode(*out);
+    }
+    desc->Unref();
+    return rc;
+}
+
+int sys_linkat(int oldDirFD, int newDirFD, const LinkPaths* paths, int flags) {
+    if ((flags & ~(AT_SYMLINK_FOLLOW | AT_EMPTY_PATH)) != 0)
+        return -EINVAL;
+    if (paths == nullptr)
+        return -EFAULT;
+
+    Process* proc = Thread::GetCurrentThread()->GetParent();
+
+    LinkPaths kPaths;
+    if (!UserRead(paths, &kPaths, sizeof(LinkPaths), proc))
+        return -EFAULT;
+
+    if (kPaths.newPath == nullptr)
+        return -EFAULT;
+    if (kPaths.newSize == 0)
+        return -ENOENT;
+    if (kPaths.newSize > PATH_MAX)
+        return -ENAMETOOLONG;
+
+    char* kNewPath = new char[kPaths.newSize + 1];
+    if (kNewPath == nullptr)
+        return -ENOMEM;
+
+    if (!UserRead(kPaths.newPath, kNewPath, kPaths.newSize, proc)) {
+        delete[] kNewPath;
+        return -EFAULT;
+    }
+
+    kNewPath[kPaths.newSize] = '\0';
+
+    FS::VNode* target = nullptr;
+    int rc = ResolveLinkSource(proc, oldDirFD, kPaths.oldPath, kPaths.oldSize, flags, &target);
+    if (rc < 0) {
+        delete[] kNewPath;
+        return rc;
+    }
+
+    FS::VNode* dirVNode = nullptr;
+    rc = ResolveDirFD(proc, newDirFD, kNewPath, &dirVNode);
+    if (rc >= 0) {
+        bool trailing;
+        StripTrailingSlashs(kNewPath, &trailing);
+
+        const char* parent;
+        const char* name;
+        SplitPath(kNewPath, &parent, &name);
+
+        rc = FS::VFS_Link(target, parent, name, dirVNode, proc->GetCred(), trailing);
+        FS::UnrefVNode(dirVNode);
+    }
+
+    FS::UnrefVNode(target);
+    delete[] kNewPath;
     return rc;
 }
