@@ -40,7 +40,7 @@ bool (*PCI_Write16)(uint16_t data, uint16_t segment, uint8_t bus, uint8_t device
 bool (*PCI_Write32)(uint32_t data, uint16_t segment, uint8_t bus, uint8_t device, uint8_t function, uint32_t offset) = nullptr;
 PCIAccessMethod g_PCIAccessMethod = PCIAccessMethod::Unknown;
 
-AVLTree::wAVLTree<uint64_t, PCIItem*> g_PCIItems;
+static AVLTree::wAVLTree<uint64_t, PCIItem*> g_pciItems;
 
 // Walk the PCI busses, creating a list of devices. Does NOT initialise any devices.
 int PCI_Walk() {
@@ -81,9 +81,9 @@ int PCI_Walk() {
                 MCFG_Read8(&item->progIF, alloc, bus, device, func, PCI_CONFIG_PROGIF);
                 MCFG_Read8(&item->revision, alloc, bus, device, func, PCI_CONFIG_REVISION);
 
-                g_PCIItems.lock();
-                g_PCIItems.Insert(PCI_GET_KEY(segment, bus, device, func), item);
-                g_PCIItems.unlock();
+                g_pciItems.lock();
+                g_pciItems.Insert(PCI_GET_KEY(segment, bus, device, func), item);
+                g_pciItems.unlock();
 
                 printf("PCI: Found %02hhx:%02hhx.%02hhx %02hhx%02hhx: %04hx:%04hx (rev %2hhx)\n", bus, device, func, item->classCode, item->subClass, item->vendorID, item->deviceID, item->revision);
             }
@@ -97,8 +97,8 @@ int PCI_Walk() {
 // Find the first item that matches the provided criteria, any argument can be set to INT_MAX for it to not be checked.
 PCIItem* PCI_MatchItem(int vendor, int device, int classCode, int subClass, int progIF) {
     PCIItem* item = nullptr;
-    g_PCIItems.lock();
-    g_PCIItems.forEach([&](uint64_t, PCIItem* i) -> bool {
+    g_pciItems.lock();
+    g_pciItems.forEach([&](uint64_t, PCIItem* i) -> bool {
         if ((vendor != INT_MAX && i->vendorID != vendor)
             || (device != INT_MAX && i->deviceID != device)
             || (classCode != INT_MAX && i->classCode != classCode)
@@ -109,6 +109,6 @@ PCIItem* PCI_MatchItem(int vendor, int device, int classCode, int subClass, int 
         item = i;
         return false;
     });
-    g_PCIItems.unlock();
+    g_pciItems.unlock();
     return item;
 }

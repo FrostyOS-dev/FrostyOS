@@ -38,7 +38,7 @@ namespace VMM {
 
     };
 
-    extern DefaultPager* g_defaultPager;
+    extern DefaultPager* g_DefaultPager;
 }
 
 #endif /* _VMM_PAGER_HPP */

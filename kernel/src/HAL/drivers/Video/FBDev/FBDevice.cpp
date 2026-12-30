@@ -47,7 +47,7 @@ namespace Video {
             uint32_t fmt;
             uint8_t bpp;
             fb_bitfield r, g, b, a;
-        } g_FBFormatTable[FB_FORMAT_COUNT] = {
+        } g_fbFormatTable[FB_FORMAT_COUNT] = {
             {FOSV_FORMAT_RGB565,   16, {11, 5, 0}, { 5, 6, 0}, { 0, 5, 0}, { 0, 0, 0}},
             {FOSV_FORMAT_XRGB8888, 32, {16, 8, 0}, { 8, 8, 0}, { 0, 8, 0}, { 0, 0, 0}},
             {FOSV_FORMAT_ARGB8888, 32, {16, 8, 0}, { 8, 8, 0}, { 0, 8, 0}, {24, 8, 0}},
@@ -64,7 +64,7 @@ namespace Video {
         uint32_t PickFormat(const fb_var_screeninfo& var, uint32_t current) {
             uint32_t byDepth = FOSV_FORMAT_INVALID;
             uint32_t byFields = FOSV_FORMAT_INVALID;
-            for (const auto& e : g_FBFormatTable) {
+            for (const auto& e : g_fbFormatTable) {
                 if (e.bpp != var.bits_per_pixel)
                     continue;
                 if (byDepth == FOSV_FORMAT_INVALID || e.fmt == current)
@@ -78,7 +78,7 @@ namespace Video {
         }
 
         int LookupFormat(uint32_t fmt, uint32_t* bpp, fb_bitfield* r, fb_bitfield* g, fb_bitfield* b, fb_bitfield* a) {
-            for (auto& e : g_FBFormatTable) {
+            for (auto& e : g_fbFormatTable) {
                 if (e.fmt == fmt) {
                     *bpp = e.bpp;
                     *r = e.r;

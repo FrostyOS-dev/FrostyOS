@@ -28,7 +28,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <SystemCalls/SystemCall.hpp>
 
-const char* g_Exceptions[32] = {
+const char* g_exceptions[32] = {
     "Divide by zero",
     "Debug",
     "Non-maskable interrupt",
@@ -67,7 +67,7 @@ const char* g_Exceptions[32] = {
 
 void x86_64_ISR_SetIDTHandlers();
 
-x86_64_ISRHandler_t g_ISR_Handlers[256];
+x86_64_ISRHandler_t g_isrHandlers[256];
 
 void x86_64_Convert_ISRRegs_To_StandardRegs(x86_64_ISR_Frame* frame, x86_64_Registers* state) {
     if (state == nullptr || frame == nullptr)
@@ -98,13 +98,13 @@ void x86_64_Convert_ISRRegs_To_StandardRegs(x86_64_ISR_Frame* frame, x86_64_Regi
 
 void x86_64_InitISRs() {
     for (int i = 0; i < 256; i++)
-        g_ISR_Handlers[i] = nullptr;
+        g_isrHandlers[i] = nullptr;
 
     x86_64_ISR_SetIDTHandlers();
 }
 
 void x86_64_ISR_RegisterHandler(uint8_t vector, x86_64_ISRHandler_t handler) {
-    g_ISR_Handlers[vector] = handler;
+    g_isrHandlers[vector] = handler;
 }
 
 bool in_exception = false;
@@ -112,8 +112,8 @@ bool in_exception = false;
 extern "C" void x86_64_ISR_Handler(x86_64_ISR_Frame* frame) {
     bool success = false;
 
-    if (g_ISR_Handlers[frame->INT] != nullptr) {
-        g_ISR_Handlers[frame->INT](frame);
+    if (g_isrHandlers[frame->INT] != nullptr) {
+        g_isrHandlers[frame->INT](frame);
         success = true;
     }
 
@@ -174,7 +174,7 @@ extern "C" void x86_64_ISR_Handler(x86_64_ISR_Frame* frame) {
 
     char const* reason = "Unhandled interrupt";
     if (frame->INT < 32)
-        reason = g_Exceptions[frame->INT];
+        reason = g_exceptions[frame->INT];
 
     x86_64_Panic(reason, frame, true);
 }

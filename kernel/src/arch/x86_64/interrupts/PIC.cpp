@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2025  Frosty515
+Copyright (©) 2025-2026  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -38,7 +38,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define PIC_ICW4_BUF_MASTER 0x0C
 #define PIC_ICW4_SFNM 0x10
 
-uint16_t g_x86_64_CurrentPICMask = 0xFFFF;
+static uint16_t g_x86_64_currentPICMask = 0xFFFF;
 
 void x86_64_PIC_Init() {
     x86_64_outb(PIC_MASTER_COMMAND, PIC_ICW1_INIT | PIC_ICW1_ICW4);
@@ -71,23 +71,23 @@ void x86_64_PIC_SendEOI(uint8_t irq) {
 }
 
 void x86_64_PIC_MaskIRQ(uint8_t irq) {
-    g_x86_64_CurrentPICMask |= (1 << irq);
+    g_x86_64_currentPICMask |= (1 << irq);
     if (irq < 8)
-        x86_64_outb(PIC_MASTER_DATA, g_x86_64_CurrentPICMask & 0xFF);
+        x86_64_outb(PIC_MASTER_DATA, g_x86_64_currentPICMask & 0xFF);
     else
-        x86_64_outb(PIC_SLAVE_DATA, (g_x86_64_CurrentPICMask >> 8) & 0xFF);
+        x86_64_outb(PIC_SLAVE_DATA, (g_x86_64_currentPICMask >> 8) & 0xFF);
 }
 
 void x86_64_PIC_UnmaskIRQ(uint8_t irq) {
-    g_x86_64_CurrentPICMask &= ~(1 << irq);
+    g_x86_64_currentPICMask &= ~(1 << irq);
     if (irq < 8)
-        x86_64_outb(PIC_MASTER_DATA, g_x86_64_CurrentPICMask & 0xFF);
+        x86_64_outb(PIC_MASTER_DATA, g_x86_64_currentPICMask & 0xFF);
     else
-        x86_64_outb(PIC_SLAVE_DATA, (g_x86_64_CurrentPICMask >> 8) & 0xFF);
+        x86_64_outb(PIC_SLAVE_DATA, (g_x86_64_currentPICMask >> 8) & 0xFF);
 }
 
 void x86_64_PIC_MaskAll() {
     x86_64_outb(PIC_MASTER_DATA, 0xFF);
     x86_64_outb(PIC_SLAVE_DATA, 0xFF);
-    g_x86_64_CurrentPICMask = 0xFFFF;
+    g_x86_64_currentPICMask = 0xFFFF;
 }

@@ -23,11 +23,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <frostyos/vmtest.h>
 
 namespace VMM {
-    VMTCounters g_vmCounters = {};
-    uint64_t g_balloonPages = 0;
+    VMTCounters g_VMCounters = {};
+    uint64_t g_BalloonPages = 0;
 
     void SnapshotCounters(VMTCounters* out) {
-        const _u64* src = reinterpret_cast<const _u64*>(&g_vmCounters);
+        const _u64* src = reinterpret_cast<const _u64*>(&g_VMCounters);
         _u64* dst = reinterpret_cast<_u64*>(out);
         for (size_t i = 0; i < sizeof(VMTCounters) / sizeof(_u64); i++)
             dst[i] = __atomic_load_n(&src[i], __ATOMIC_RELAXED);
@@ -36,7 +36,7 @@ namespace VMM {
     void ResetCounters(uint64_t currentFreePages) {
         constexpr size_t dirtyIndex = offsetof(VMTCounters, dirtyFrames) / sizeof(_u64);
         constexpr size_t minIndex = offsetof(VMTCounters, minFreeSeen) / sizeof(_u64);
-        _u64* c = reinterpret_cast<_u64*>(&g_vmCounters);
+        _u64* c = reinterpret_cast<_u64*>(&g_VMCounters);
         for (size_t i = 0; i < sizeof(VMTCounters) / sizeof(_u64); i++) {
             if (i == dirtyIndex)
                 continue;

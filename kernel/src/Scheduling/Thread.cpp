@@ -357,7 +357,7 @@ int Thread::RaiseSignal(int signal, bool synchronous) {
     SIGNAL_SET(&m_pendingSignals, signal);
     sigaction_t* act = m_Parent->GetSignalAction(signal);
     void* addr = act->address;
-    bool notIgnored = addr != SIG_IGN && (addr != SIG_DFL || g_signalDefaultActions[signal] != SIGACTION_IGN);
+    bool notIgnored = addr != SIG_IGN && (addr != SIG_DFL || g_SignalDefaultActions[signal] != SIGACTION_IGN);
     bool wake = signal == SIGKILL || signal == SIGSTOP || (SIGNAL_GET(&m_blockedSignals, signal) == 0 && notIgnored);
     if (!wake && !notIgnored)
         SIGNAL_CLEAR(&m_pendingSignals, signal);
@@ -420,7 +420,7 @@ int Thread::CheckSignals() {
         if (handler != SIG_DFL)
             return signum;
 
-        switch (g_signalDefaultActions[signum]) {
+        switch (g_SignalDefaultActions[signum]) {
         case SIGACTION_TERM:
         case SIGACTION_CORE:
             ExitCurrentThread(signum, true, m_Parent->GetMainThread() == this, true);

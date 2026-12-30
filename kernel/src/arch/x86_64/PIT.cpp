@@ -47,10 +47,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define PIT_COMMAND_BINARY 0
 #define PIT_COMMAND_BCD 1
 
-uint64_t g_x86_64_PITTicks = 0; // in ms
+uint64_t g_x86_64_pitTicks = 0; // in ms
 
 void x86_64_PIT_Handler(x86_64_ISR_Frame* frame, void*) {
-    g_x86_64_PITTicks += 5;
+    g_x86_64_pitTicks += 5;
     HAL_TimerTick(GetCurrentProcessor(), 5, frame);
 }
 
@@ -69,9 +69,9 @@ void x86_64_PIT_SetDivisor(uint16_t divisor) {
 }
 
 uint64_t x86_64_PIT_GetTicks() {
-    return g_x86_64_PITTicks;
+    return g_x86_64_pitTicks;
 }
 
 void x86_64_PIT_SetTicks(uint64_t ticks) {
-    g_x86_64_PITTicks = ticks;
+    g_x86_64_pitTicks = ticks;
 }

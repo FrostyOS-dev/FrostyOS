@@ -120,44 +120,44 @@ void _start() {
 
     limine_framebuffer* fb = framebuffer_request.response->framebuffers[0];
 
-    g_kernelParams.HHDMStart = hhdm_request.response->offset;
-    g_kernelParams.framebuffer = {
+    g_KernelParams.HHDMStart = hhdm_request.response->offset;
+    g_KernelParams.framebuffer = {
         fb->address,
         fb->width,
         fb->height,
         fb->pitch,
         BuildPixform(fb)
     };
-    g_kernelParams.edid = fb->edid;
-    g_kernelParams.edidSize = fb->edid_size;
-    g_kernelParams.MemoryMap = (MemoryMapEntry**)memmap_request.response->entries;
-    g_kernelParams.MemoryMapEntryCount = memmap_request.response->entry_count;
-    g_kernelParams.RSDP = rsdp_request.response->address;
-    g_kernelParams.kernelPhysical = executable_address_request.response->physical_base;
-    g_kernelParams.kernelVirtual = executable_address_request.response->virtual_base;
+    g_KernelParams.edid = fb->edid;
+    g_KernelParams.edidSize = fb->edid_size;
+    g_KernelParams.MemoryMap = (MemoryMapEntry**)memmap_request.response->entries;
+    g_KernelParams.MemoryMapEntryCount = memmap_request.response->entry_count;
+    g_KernelParams.RSDP = rsdp_request.response->address;
+    g_KernelParams.kernelPhysical = executable_address_request.response->physical_base;
+    g_KernelParams.kernelVirtual = executable_address_request.response->virtual_base;
     switch (paging_mode_request.response->mode) {
 #ifdef __x86_64__
-        case LIMINE_PAGING_MODE_X86_64_4LVL:
-            g_kernelParams.pagingMode = PagingMode::_4LVL;
-            break;
-        case LIMINE_PAGING_MODE_X86_64_5LVL:
-            g_kernelParams.pagingMode = PagingMode::_5LVL;
-            break;
+    case LIMINE_PAGING_MODE_X86_64_4LVL:
+        g_KernelParams.pagingMode = PagingMode::_4LVL;
+        break;
+    case LIMINE_PAGING_MODE_X86_64_5LVL:
+        g_KernelParams.pagingMode = PagingMode::_5LVL;
+        break;
 #endif
-        default:
-            limine_request_fail("paging_mode");
+    default:
+        limine_request_fail("paging_mode");
     }
 
     if (module_request.response != nullptr && module_request.response->module_count > 0) {
-        g_kernelParams.symbolTable = module_request.response->modules[0]->address;
-        g_kernelParams.symbolTableSize = module_request.response->modules[0]->size;
-        g_kernelParams.initramfs = module_request.response->modules[1]->address;
-        g_kernelParams.initramfsSize = module_request.response->modules[1]->size;
+        g_KernelParams.symbolTable = module_request.response->modules[0]->address;
+        g_KernelParams.symbolTableSize = module_request.response->modules[0]->size;
+        g_KernelParams.initramfs = module_request.response->modules[1]->address;
+        g_KernelParams.initramfsSize = module_request.response->modules[1]->size;
     } else {
-        g_kernelParams.symbolTable = nullptr;
-        g_kernelParams.symbolTableSize = 0;
-        g_kernelParams.initramfs = nullptr;
-        g_kernelParams.initramfsSize = 0;
+        g_KernelParams.symbolTable = nullptr;
+        g_KernelParams.symbolTableSize = 0;
+        g_KernelParams.initramfs = nullptr;
+        g_KernelParams.initramfsSize = 0;
     }
 
     StartKernel();

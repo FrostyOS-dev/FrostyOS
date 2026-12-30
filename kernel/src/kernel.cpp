@@ -53,7 +53,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <arch/x86_64/KernelSymbols.hpp>
 #endif
 
-KernelParams g_kernelParams;
+KernelParams g_KernelParams;
 
 Colour g_KBackgroundColour;
 Colour g_KForegroundColour;
@@ -79,8 +79,8 @@ void StartKernel() {
     g_KBackgroundColour = Colour(0, 0, 0);
     g_KForegroundColour = Colour(255, 255, 255);
 
-    assert(0 == FBConsole_EarlyInit(&g_kernelParams.framebuffer));
-    Video::FBDisplay::SetBootEDID(g_kernelParams.edid, g_kernelParams.edidSize);
+    assert(0 == FBConsole_EarlyInit(&g_KernelParams.framebuffer));
+    Video::FBDisplay::SetBootEDID(g_KernelParams.edid, g_KernelParams.edidSize);
 
     KTTY.Init();
     KTTY.SetConsole(g_KFBConsole);
@@ -91,18 +91,18 @@ void StartKernel() {
     g_KProcess = &KProcess;
     KProcess.SetCred(KCred);
 
-    HAL_EarlyInit(g_kernelParams.HHDMStart, g_kernelParams.MemoryMap, g_kernelParams.MemoryMapEntryCount, g_kernelParams.pagingMode, g_kernelParams.kernelVirtual, g_kernelParams.kernelPhysical, g_kernelParams.RSDP);
+    HAL_EarlyInit(g_KernelParams.HHDMStart, g_KernelParams.MemoryMap, g_KernelParams.MemoryMapEntryCount, g_KernelParams.pagingMode, g_KernelParams.kernelVirtual, g_KernelParams.kernelPhysical, g_KernelParams.RSDP);
 
-    if (g_kernelParams.symbolTable != nullptr && g_kernelParams.symbolTableSize > 0) {
+    if (g_KernelParams.symbolTable != nullptr && g_KernelParams.symbolTableSize > 0) {
         SymbolTable* table = new SymbolTable();
         table->SetMemRegion(_kernel_start_addr, _kernel_end_addr);
-        table->FillFromRawStringData((const char*)g_kernelParams.symbolTable, g_kernelParams.symbolTableSize);
+        table->FillFromRawStringData((const char*)g_KernelParams.symbolTable, g_KernelParams.symbolTableSize);
         g_KSymTable = table;
     }
 
     KernelStage2Params* params = new KernelStage2Params;
-    params->initramfs = g_kernelParams.initramfs;
-    params->initramfsSize = g_kernelParams.initramfsSize;
+    params->initramfs = g_KernelParams.initramfs;
+    params->initramfsSize = g_KernelParams.initramfsSize;
 
     if (!KProcess.CreateMainThread({Kernel_Stage2, params}))
         PANIC("Failed to create kernel stage 2 main thread");

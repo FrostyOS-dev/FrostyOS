@@ -290,7 +290,7 @@ namespace VMM {
     }
 
     void* VMM::AllocateAnonPages(uint64_t count, void* addr, AllocFlags allocFlags) {
-        if (count == 0 || g_defaultPager == nullptr || !isLessOrEqualProt(allocFlags.protection, allocFlags.maxProtection))
+        if (count == 0 || g_DefaultPager == nullptr || !isLessOrEqualProt(allocFlags.protection, allocFlags.maxProtection))
             return nullptr;
 
         // Step 1: get a VM region. doing this first as it is more likely to fail (whilst still being quite unlikely), and easier to cleanup

@@ -48,7 +48,7 @@ struct KernelStage2Params {
     uint64_t initramfsSize;
 };
 
-extern KernelParams g_kernelParams;
+extern KernelParams g_KernelParams;
 extern FrameBuffer g_KFramebuffer;
 
 void StartKernel();

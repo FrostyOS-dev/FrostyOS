@@ -159,7 +159,7 @@ uint64_t VMTestDevice::Inflate(Balloon* b, uint64_t pages) {
         b->count++;
         taken++;
     }
-    __atomic_fetch_add(&VMM::g_balloonPages, taken, __ATOMIC_RELAXED);
+    __atomic_fetch_add(&VMM::g_BalloonPages, taken, __ATOMIC_RELAXED);
     return taken;
 }
 
@@ -172,7 +172,7 @@ uint64_t VMTestDevice::Deflate(Balloon* b, uint64_t pages) {
         b->count--;
         freed++;
     }
-    __atomic_fetch_sub(&VMM::g_balloonPages, freed, __ATOMIC_RELAXED);
+    __atomic_fetch_sub(&VMM::g_BalloonPages, freed, __ATOMIC_RELAXED);
     return freed;
 }
 
@@ -190,7 +190,7 @@ void VMTestDevice::FillStats(VMTStats* out) {
 
     out->pmmFreePages = g_PMM->GetFreePageCount();
     out->pmmTotalPages = g_PMM->GetTotalPageCount();
-    out->balloonPages = __atomic_load_n(&VMM::g_balloonPages, __ATOMIC_RELAXED);
+    out->balloonPages = __atomic_load_n(&VMM::g_BalloonPages, __ATOMIC_RELAXED);
     out->balloonFloor = BALLOON_FLOOR_PAGES;
     out->wmMin = 0;
     out->wmLow = 0;

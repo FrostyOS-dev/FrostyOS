@@ -155,7 +155,7 @@ typedef struct {
 #define SIGACTION_STOP 3
 #define SIGACTION_CONT 4
 
-extern int g_signalDefaultActions[NSIG];
+extern int g_SignalDefaultActions[NSIG];
 
 int sys_sigaction(int signal, sigaction_t* newAct, sigaction_t* oldAct);
 int sys_sigpending(sigset_t* set);

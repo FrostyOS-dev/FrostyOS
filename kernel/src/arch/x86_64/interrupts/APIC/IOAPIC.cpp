@@ -32,8 +32,8 @@ struct x86_64_IRQRedirectionEntry {
     uint32_t GSI;
 };
 
-LinkedList::LockableLinkedList<x86_64_IOAPIC> g_IOAPICs;
-LinkedList::LockableLinkedList<x86_64_IRQRedirectionEntry> g_IRQRedirections;
+LinkedList::LockableLinkedList<x86_64_IOAPIC> g_ioapics;
+LinkedList::LockableLinkedList<x86_64_IRQRedirectionEntry> g_irqRedirections;
 
 x86_64_IOAPIC::x86_64_IOAPIC(uint64_t address, uint32_t GSIBase) : m_ID(0xFF), m_baseAddress(address), m_GSIBase(GSIBase) {
 
@@ -56,9 +56,9 @@ void x86_64_IOAPIC::Init() {
         SetRedirectionEntry(i, entry);
     }
 
-    g_IOAPICs.lock();
-    g_IOAPICs.insert(this);
-    g_IOAPICs.unlock();
+    g_ioapics.lock();
+    g_ioapics.insert(this);
+    g_ioapics.unlock();
 }
 
 void x86_64_IOAPIC::WriteRegister(x86_64_IOAPIC_Register reg, uint32_t value) {
@@ -129,8 +129,8 @@ x86_64_IOAPIC* x86_64_GetIOAPICForGSI(uint32_t GSI) {
         uint32_t GSI;
         x86_64_IOAPIC* out;
     } d = {GSI, nullptr};
-    g_IOAPICs.lock();
-    g_IOAPICs.Enumerate([](x86_64_IOAPIC* ioapic, void* data) -> bool {
+    g_ioapics.lock();
+    g_ioapics.Enumerate([](x86_64_IOAPIC* ioapic, void* data) -> bool {
         Data* d = static_cast<Data*>(data);
         if (ioapic->GetGSIBase() <= d->GSI && ioapic->GetMaxGSI() >= d->GSI) {
             d->out = ioapic;
@@ -138,7 +138,7 @@ x86_64_IOAPIC* x86_64_GetIOAPICForGSI(uint32_t GSI) {
         }
         return true;
     }, &d);
-    g_IOAPICs.unlock();
+    g_ioapics.unlock();
     return d.out; // will stay nullptr if not found
 }
 
@@ -162,16 +162,16 @@ void x86_64_SetGSIRedirection(uint8_t source, uint32_t GSI) {
         x86_64_IRQRedirectionEntry* entry = new x86_64_IRQRedirectionEntry;
         entry->source = source;
         entry->GSI = GSI;
-        g_IRQRedirections.lock();
-        g_IRQRedirections.insert(entry);
-        g_IRQRedirections.unlock();
+        g_irqRedirections.lock();
+        g_irqRedirections.insert(entry);
+        g_irqRedirections.unlock();
     }
 }
 
 uint32_t x86_64_GetGSIFromSource(uint8_t source) {
-    g_IRQRedirections.lock();
+    g_irqRedirections.lock();
     uint32_t out = source;
-    g_IRQRedirections.Enumerate([](x86_64_IRQRedirectionEntry* entry, void* data) -> bool {
+    g_irqRedirections.Enumerate([](x86_64_IRQRedirectionEntry* entry, void* data) -> bool {
         uint32_t* out = static_cast<uint32_t*>(data);
         if (entry->source == *out) {
             *out = entry->GSI;
@@ -179,6 +179,6 @@ uint32_t x86_64_GetGSIFromSource(uint8_t source) {
         }
         return true;
     }, &out);
-    g_IRQRedirections.unlock();
+    g_irqRedirections.unlock();
     return out;
 }

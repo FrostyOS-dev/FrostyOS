@@ -149,7 +149,7 @@ void x86_64_InitPaging(uint64_t HHDMOffset, MemoryMapEntry** memoryMap, uint64_t
 
     KVMM.Init(&KPageMapper, &KVMRegionAllocator);
     VMM::g_KVMM = &KVMM;
-    VMM::g_defaultPager = &DefaultPager;
+    VMM::g_DefaultPager = &DefaultPager;
     g_KPageMapper = &KPageMapper;
 
     if (!FrameTable::Init(memoryMap, memoryMapEntryCount))

@@ -420,12 +420,12 @@ namespace Video {
         return 0;
     }
 
-    static const PCIDriver g_BGADriver = {
+    static const PCIDriver g_bgaDriver = {
         .name = "BGAVideoDevice",
         .idTable = bgaIDTable,
         .Probe = &BGAVideoDevProbe,
         .Remove = nullptr
     };
 
-    REGISTER_PCI_DRIVER(g_BGADriver);
+    REGISTER_PCI_DRIVER(g_bgaDriver);
 }

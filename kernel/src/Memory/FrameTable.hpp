@@ -95,15 +95,15 @@ struct FrameStats {
     uint64_t tableBytes;
 };
 
-extern FrameDesc** g_frameChunks;
-extern uint64_t g_frameChunkCount;
-extern bool g_frameTableReady;
+extern FrameDesc** g_FrameChunks;
+extern uint64_t g_FrameChunkCount;
+extern bool g_FrameTableReady;
 
 namespace FrameTable {
     bool Init(MemoryMapEntry** memoryMap, uint64_t memoryMapEntryCount);
 
     inline bool Ready() {
-        return __atomic_load_n(&g_frameTableReady, __ATOMIC_ACQUIRE);
+        return __atomic_load_n(&g_FrameTableReady, __ATOMIC_ACQUIRE);
     }
 
     inline uint64_t LoadWord(const FrameDesc& d) {
@@ -147,9 +147,9 @@ namespace FrameTable {
     inline FrameDesc* Lookup(uint64_t phys) {
         uint64_t pfn = phys >> FRAME_PAGE_SHIFT;
         uint64_t chunk = pfn >> FRAME_CHUNK_SHIFT;
-        if (chunk >= g_frameChunkCount)
+        if (chunk >= g_FrameChunkCount)
             return nullptr;
-        FrameDesc* base = g_frameChunks[chunk];
+        FrameDesc* base = g_FrameChunks[chunk];
         if (base == nullptr)
             return nullptr;
         FrameDesc* d = &base[pfn & (FRAME_CHUNK_FRAMES - 1)];

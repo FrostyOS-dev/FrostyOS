@@ -47,18 +47,18 @@ namespace x86_64_GlobalNMI {
         spinlock_t raiseLock;
     };
 
-    GlobalNMIData g_NMIData = {x86_64_NMIType::NONE, {0, 0}, false, 0, 0, SPINLOCK_DEFAULT_VALUE, SPINLOCK_DEFAULT_VALUE};
+    GlobalNMIData g_nmiData = {x86_64_NMIType::NONE, {0, 0}, false, 0, 0, SPINLOCK_DEFAULT_VALUE, SPINLOCK_DEFAULT_VALUE};
 
     void ForceAllowRaise() {
-        spinlock_release(&g_NMIData.raiseLock);
+        spinlock_release(&g_nmiData.raiseLock);
     }
 
     void SetData(x86_64_NMIType type, void* data, uint64_t cpuCount) {
-        spinlock_acquire(&g_NMIData.lock);
-        g_NMIData.type = type;
+        spinlock_acquire(&g_nmiData.lock);
+        g_nmiData.type = type;
         switch (type) {
         case x86_64_NMIType::INVPAGES:
-            memcpy(&g_NMIData.invPagesData, data, sizeof(x86_64_NMI_InvPagesData));
+            memcpy(&g_nmiData.invPagesData, data, sizeof(x86_64_NMI_InvPagesData));
             break;
         case x86_64_NMIType::YIELD:
             PANIC("Yield NMIs are unsupported");
@@ -68,18 +68,18 @@ namespace x86_64_GlobalNMI {
         }
         if (cpuCount == 0)
             cpuCount = Scheduler::GetProcessorCount() - 1; // Don't raise on current cpu
-        __atomic_store_n(&g_NMIData.cpuCount, 0, __ATOMIC_SEQ_CST);
-        __atomic_store_n(&g_NMIData.maxCPUCount, cpuCount, __ATOMIC_SEQ_CST);
-        spinlock_release(&g_NMIData.lock);
+        __atomic_store_n(&g_nmiData.cpuCount, 0, __ATOMIC_SEQ_CST);
+        __atomic_store_n(&g_nmiData.maxCPUCount, cpuCount, __ATOMIC_SEQ_CST);
+        spinlock_release(&g_nmiData.lock);
     }
 
     void WaitForCPUs(uint64_t count) {
         if (count == 0)
-            count = __atomic_load_n(&g_NMIData.maxCPUCount, __ATOMIC_SEQ_CST);
+            count = __atomic_load_n(&g_nmiData.maxCPUCount, __ATOMIC_SEQ_CST);
 
         int flags = Processor::DisableInterrupts();
 
-        while (__atomic_load_n(&g_NMIData.cpuCount, __ATOMIC_SEQ_CST) < count)
+        while (__atomic_load_n(&g_nmiData.cpuCount, __ATOMIC_SEQ_CST) < count)
             __asm__ volatile ("pause" ::: "memory");
 
         Processor::EnableInterrupts(flags);
@@ -90,12 +90,12 @@ namespace x86_64_GlobalNMI {
             cpuCount = Scheduler::GetProcessorCount() - 1; // Don't raise on current cpu
         if (cpuCount == 0)
             return;
-        spinlock_acquire_int(&g_NMIData.raiseLock);
+        spinlock_acquire_int(&g_nmiData.raiseLock);
         SetData(type, data, cpuCount);
         x86_64_IPI::RaiseIPI(lapic, 0, 0, x86_64_IPI::DeliveryMode::NMI, x86_64_IPI::TriggerMode::Edge, x86_64_IPI::DestMode::Physical, x86_64_IPI::DestShort::AllExcSelf);
         if (wait)
             WaitForCPUs(cpuCount);
-        spinlock_release_int(&g_NMIData.raiseLock);
+        spinlock_release_int(&g_nmiData.raiseLock);
     }
 
 }
@@ -127,28 +127,28 @@ namespace x86_64_LocalNMI { // for NMIs on a specific CPU
         if (current == nullptr || target == nullptr)
             return;
 
-        spinlock_acquire_int(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+        spinlock_acquire_int(&x86_64_GlobalNMI::g_nmiData.raiseLock);
 
         x86_64_LAPIC* currentLAPIC = current->GetLAPIC();
         if (currentLAPIC == nullptr) {
-            spinlock_release_int(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+            spinlock_release_int(&x86_64_GlobalNMI::g_nmiData.raiseLock);
             return;
         }
 
         if (target == nullptr) {
-            spinlock_release_int(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+            spinlock_release_int(&x86_64_GlobalNMI::g_nmiData.raiseLock);
             return;
         }
 
         x86_64_LAPIC* targetLAPIC = target->GetLAPIC();
         if (targetLAPIC == nullptr) {
-            spinlock_release_int(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+            spinlock_release_int(&x86_64_GlobalNMI::g_nmiData.raiseLock);
             return; 
         }
 
         LocalNMIData* NMIData = static_cast<LocalNMIData*>(target->NMIData);
         if (NMIData == nullptr) {
-            spinlock_release_int(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+            spinlock_release_int(&x86_64_GlobalNMI::g_nmiData.raiseLock);
             return; 
         }
 
@@ -178,7 +178,7 @@ namespace x86_64_LocalNMI { // for NMIs on a specific CPU
             Processor::EnableInterrupts(flags);
         }
 
-        spinlock_release_int(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+        spinlock_release_int(&x86_64_GlobalNMI::g_nmiData.raiseLock);
     }
 }
 
@@ -233,7 +233,7 @@ namespace x86_64_Shootdown {
         if (!HasOtherCPU(source, self))
             return;
 
-        spinlock_acquire(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+        spinlock_acquire(&x86_64_GlobalNMI::g_nmiData.raiseLock);
 
         bool broadcast = Scheduler::isRunning() && x86_64_CPUTable::OnlineCount() == Scheduler::GetProcessorCount();
         bool any = false;
@@ -250,7 +250,7 @@ namespace x86_64_Shootdown {
         }
 
         if (!any) {
-            spinlock_release(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+            spinlock_release(&x86_64_GlobalNMI::g_nmiData.raiseLock);
             return;
         }
 
@@ -277,7 +277,7 @@ namespace x86_64_Shootdown {
             }
         }
 
-        spinlock_release(&x86_64_GlobalNMI::g_NMIData.raiseLock);
+        spinlock_release(&x86_64_GlobalNMI::g_nmiData.raiseLock);
     }
 
     bool HandleNMI() {
@@ -302,23 +302,23 @@ bool x86_64_HandleNMI(x86_64_ISR_Frame* frame) {
     using namespace x86_64_GlobalNMI;
 
     bool status = x86_64_Shootdown::HandleNMI();
-    if (status && *reinterpret_cast<volatile x86_64_NMIType*>(&g_NMIData.type) == x86_64_NMIType::NONE)
+    if (status && *reinterpret_cast<volatile x86_64_NMIType*>(&g_nmiData.type) == x86_64_NMIType::NONE)
         return true;
 
-    spinlock_acquire(&g_NMIData.lock);
-    if (g_NMIData.type != x86_64_NMIType::NONE) {
+    spinlock_acquire(&g_nmiData.lock);
+    if (g_nmiData.type != x86_64_NMIType::NONE) {
         status = true;
-        x86_64_NMIType type = g_NMIData.type;
+        x86_64_NMIType type = g_nmiData.type;
         switch (type) {
         case x86_64_NMIType::HALT: {
             if (!Scheduler::isRunning() || !Scheduler::SaveOnInt(frame)) {
                 x86_64_DisableInterrupts();
-                uint64_t count = __atomic_add_fetch(&g_NMIData.cpuCount, 1, __ATOMIC_SEQ_CST);
-                if (count == __atomic_load_n(&g_NMIData.maxCPUCount, __ATOMIC_SEQ_CST)) {
-                    g_NMIData.type = x86_64_NMIType::NONE;
-                    g_NMIData.maxCPUCount = 0;
+                uint64_t count = __atomic_add_fetch(&g_nmiData.cpuCount, 1, __ATOMIC_SEQ_CST);
+                if (count == __atomic_load_n(&g_nmiData.maxCPUCount, __ATOMIC_SEQ_CST)) {
+                    g_nmiData.type = x86_64_NMIType::NONE;
+                    g_nmiData.maxCPUCount = 0;
                 }
-                spinlock_release(&g_NMIData.lock);
+                spinlock_release(&g_nmiData.lock);
                 while (true)
                     __asm__ volatile ("hlt");
             }
@@ -326,21 +326,21 @@ bool x86_64_HandleNMI(x86_64_ISR_Frame* frame) {
             break;
         }
         case x86_64_NMIType::INVPAGES:
-            x86_64_InvalidatePages(g_NMIData.invPagesData.start, g_NMIData.invPagesData.pageCount * PAGE_SIZE);
+            x86_64_InvalidatePages(g_nmiData.invPagesData.start, g_nmiData.invPagesData.pageCount * PAGE_SIZE);
             break;
         case x86_64_NMIType::YIELD: {
             PANIC("Yield NMIs are unsupported");
             break;
         }
         }
-        uint64_t count = __atomic_add_fetch(&g_NMIData.cpuCount, 1, __ATOMIC_SEQ_CST);
-        if (count == __atomic_load_n(&g_NMIData.maxCPUCount, __ATOMIC_SEQ_CST)) {
-            g_NMIData.type = x86_64_NMIType::NONE;
-            g_NMIData.maxCPUCount = 0;
+        uint64_t count = __atomic_add_fetch(&g_nmiData.cpuCount, 1, __ATOMIC_SEQ_CST);
+        if (count == __atomic_load_n(&g_nmiData.maxCPUCount, __ATOMIC_SEQ_CST)) {
+            g_nmiData.type = x86_64_NMIType::NONE;
+            g_nmiData.maxCPUCount = 0;
         }
-        spinlock_release(&g_NMIData.lock);
+        spinlock_release(&g_nmiData.lock);
     } else {
-        spinlock_release(&g_NMIData.lock);
+        spinlock_release(&g_nmiData.lock);
         x86_64_Processor* proc = static_cast<x86_64_Processor*>(GetCurrentProcessor());
         if (proc != nullptr && proc->NMIData != nullptr) {
             using namespace x86_64_LocalNMI;

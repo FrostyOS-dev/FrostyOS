@@ -47,7 +47,7 @@ static inline size_t HashIndex(const KMemCache* cache, void* buf) {
     return static_cast<size_t>(h >> 32) & (cache->hashSize - 1);
 }
 
-static constexpr uint64_t g_ClassSizes[KMEM_NUM_GENERIC] = {
+static constexpr uint64_t g_classSizes[KMEM_NUM_GENERIC] = {
     16, 32, 48, 64, 80, 96, 112, 128,
     160, 192, 224, 256,
     320, 384, 448, 512,
@@ -61,19 +61,19 @@ struct KMemClassMap {
     constexpr KMemClassMap() : idx() {
         int c = 0;
         for (size_t i = 0; i <= KMEM_MAX_GENERIC / 16; i++) {
-            while (g_ClassSizes[c] < i * 16)
+            while (g_classSizes[c] < i * 16)
                 c++;
             idx[i] = static_cast<uint8_t>(c);
         }
     }
 };
 
-static constexpr KMemClassMap g_ClassMap;
+static constexpr KMemClassMap g_classMap;
 
 static inline int ClassIndex(size_t size) {
     if (__builtin_expect(size > KMEM_MAX_GENERIC, 0))
         return -1;
-    return g_ClassMap.idx[(size + 15) >> 4];
+    return g_classMap.idx[(size + 15) >> 4];
 }
 
 void KMemSlabList::PushFront(KMemSlab* s) {
@@ -134,7 +134,7 @@ void SlabHeap::Init(KMemBackend* backend) {
     memset(m_generic, 0, sizeof(m_generic));
     memset(m_aligned, 0, sizeof(m_aligned));
     for (int i = 0; i < KMEM_NUM_GENERIC; i++) {
-        m_generic[i] = CacheCreate("kmem_alloc", g_ClassSizes[i], 16, nullptr, nullptr, nullptr, 0);
+        m_generic[i] = CacheCreate("kmem_alloc", g_classSizes[i], 16, nullptr, nullptr, nullptr, 0);
         if (m_generic[i] == nullptr)
             PANIC("Failed to create generic kmem cache");
     }
@@ -668,7 +668,7 @@ KMemCache* SlabHeap::AlignedCache(int classIdx, size_t align, bool create) {
     if (cp != nullptr || !create)
         return cp;
 
-    size_t objSize = ALIGN_UP_BASE2(g_ClassSizes[classIdx], align);
+    size_t objSize = ALIGN_UP_BASE2(g_classSizes[classIdx], align);
     cp = CacheCreate("kmem_aligned", objSize, align, nullptr, nullptr, nullptr, 0);
     if (cp == nullptr)
         return nullptr;
@@ -681,7 +681,7 @@ KMemCache* SlabHeap::AlignedCache(int classIdx, size_t align, bool create) {
     return cp;
 }
 
-static KMemBackend g_VMMBackend = {
+static KMemBackend g_vmmBackend = {
     [](size_t size) -> void* {
         void* p = g_PMM->AllocatePages(DIV_ROUNDUP(size, PAGE_SIZE));
         if (p == nullptr)
@@ -693,7 +693,7 @@ static KMemBackend g_VMMBackend = {
     }
 };
 
-static KMemBackend g_KBackend = {
+static KMemBackend g_kBackend = {
     [](size_t size) -> void* {
         return VMM::g_KVMM->AllocateAnonPages(DIV_ROUNDUP(size, PAGE_SIZE), {VMM::Protection::READ_WRITE, VMM::CacheType::DEFAULT, false, true, false, true, true, false});
     },
@@ -707,11 +707,11 @@ SlabHeap g_VMMHeap;
 SlabHeap g_KHeap;
 
 void InitVMMHeap() {
-    g_VMMHeap.Init(&g_VMMBackend);
+    g_VMMHeap.Init(&g_vmmBackend);
 }
 
 void InitKHeap() {
-    g_KHeap.Init(&g_KBackend);
+    g_KHeap.Init(&g_kBackend);
 }
 
 extern "C" {

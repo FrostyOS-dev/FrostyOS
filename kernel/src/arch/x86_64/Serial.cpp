@@ -77,7 +77,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define LINE_STATUS_DATA_READY 1
 #define LINE_STATUS_TX_EMPT 0x20
 
-uint8_t g_x86_64_SerialPortID = 0;
+uint8_t g_x86_64_serialPortID = 0;
 
 struct x86_64_SerialIRQ {
     bool edgeTrigger;
@@ -220,8 +220,8 @@ uacpi_iteration_decision x86_64_SetSerialResource(void* data, uacpi_resource* re
 uacpi_iteration_decision x86_64_InitSerialPort(void*, uacpi_namespace_node* node, unsigned int) {
     uacpi_resources* res;
 
-    x86_64_SerialPort* port = new x86_64_SerialPort(g_x86_64_SerialPortID);
-    g_x86_64_SerialPortID++;
+    x86_64_SerialPort* port = new x86_64_SerialPort(g_x86_64_serialPortID);
+    g_x86_64_serialPortID++;
 
     uacpi_status rc = uacpi_get_current_resources(node, &res);
     if (uacpi_unlikely_error(rc)) {

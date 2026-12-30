@@ -41,11 +41,11 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 namespace FS {
 
-    VFS* g_rootVFS = nullptr;
-    VFS* g_VFSList = nullptr;
-    Mutex g_listLock;
+    static VFS* g_rootVFS = nullptr;
+    static VFS* g_vfsList = nullptr;
+    static Mutex g_listLock;
 
-    dev_t g_NextDevNum = 1;
+    static dev_t g_nextDevNum = 1;
 
     static Mutex g_nsLock;
 
@@ -63,7 +63,7 @@ namespace FS {
     };
 
     static dev_t GetDevNum() {
-        return __atomic_fetch_add(&g_NextDevNum, 1, __ATOMIC_RELAXED);
+        return __atomic_fetch_add(&g_nextDevNum, 1, __ATOMIC_RELAXED);
     }
 
     static bool CheckPermission(const VAttr& a, int want, const Credential& c) {
@@ -274,7 +274,7 @@ namespace FS {
         }
 
         g_rootVFS = root;
-        g_VFSList = root;
+        g_vfsList = root;
         return ESUCCESS;
     }
 
@@ -335,8 +335,8 @@ namespace FS {
         }
 
         g_listLock.Lock();
-        vfs->SetNext(g_VFSList);
-        g_VFSList = vfs;
+        vfs->SetNext(g_vfsList);
+        g_vfsList = vfs;
         g_listLock.Unlock();
 
         vfs->Unlock();

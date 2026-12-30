@@ -69,5 +69,5 @@ namespace VMM {
     void DefaultPager::OnDetach(void*) {        
     }
 
-    DefaultPager* g_defaultPager = nullptr;
+    DefaultPager* g_DefaultPager = nullptr;
 }

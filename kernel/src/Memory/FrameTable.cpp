@@ -26,9 +26,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <HAL/HAL.hpp>
 
-FrameDesc** g_frameChunks = nullptr;
-uint64_t g_frameChunkCount = 0;
-bool g_frameTableReady = false;
+FrameDesc** g_FrameChunks = nullptr;
+uint64_t g_FrameChunkCount = 0;
+bool g_FrameTableReady = false;
 
 namespace FrameTable {
 
@@ -46,7 +46,7 @@ namespace FrameTable {
     }
 
     bool Init(MemoryMapEntry** memoryMap, uint64_t memoryMapEntryCount) {
-        if (g_frameChunks != nullptr)
+        if (g_FrameChunks != nullptr)
             return false;
 
         // Step 1: get ram size
@@ -104,8 +104,8 @@ namespace FrameTable {
 
         g_dirBytes = dirPages * PAGE_SIZE;
         g_chunksAllocated = chunksAllocated;
-        g_frameChunks = dir;
-        g_frameChunkCount = chunkCount;
+        g_FrameChunks = dir;
+        g_FrameChunkCount = chunkCount;
 
         // Step 5: mark frame of PMM free list as free
         bool ok = true;
@@ -124,7 +124,7 @@ namespace FrameTable {
             return false;
 
         // from now on the PMM keeps the table up to date
-        __atomic_store_n(&g_frameTableReady, true, __ATOMIC_RELEASE);
+        __atomic_store_n(&g_FrameTableReady, true, __ATOMIC_RELEASE);
         return true;
     }
 
@@ -220,8 +220,8 @@ namespace FrameTable {
 
     void GetStats(FrameStats* out) {
         memset(out, 0, sizeof(*out));
-        for (uint64_t c = 0; c < g_frameChunkCount; c++) {
-            FrameDesc* chunk = g_frameChunks[c];
+        for (uint64_t c = 0; c < g_FrameChunkCount; c++) {
+            FrameDesc* chunk = g_FrameChunks[c];
             if (chunk == nullptr)
                 continue;
             for (uint64_t i = 0; i < FRAME_CHUNK_FRAMES; i++) {

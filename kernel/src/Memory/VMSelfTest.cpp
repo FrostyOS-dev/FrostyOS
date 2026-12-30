@@ -104,7 +104,7 @@ namespace VMM {
             MemoryObject* obj = CreateMemObj();
             if (obj == nullptr)
                 return nullptr;
-            obj->pager = g_defaultPager;
+            obj->pager = g_DefaultPager;
             obj->pagerData = nullptr;
             obj->size = pages;
             obj->refCount = 1;

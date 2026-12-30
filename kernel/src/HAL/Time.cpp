@@ -35,17 +35,17 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <arch/x86_64/interrupts/APIC/LocalAPIC.hpp>
 #endif
 
-uint64_t g_HALTimerTicks = 0; // in ms
-bool g_HALTimeReady = false;
+uint64_t g_halTimerTicks = 0; // in ms
+bool g_halTimeReady = false;
 
 void HAL_InitTime() {
     g_BSP->InitTime();
-    g_HALTimeReady = true;
+    g_halTimeReady = true;
 }
 
 void HAL_TimerTick(Processor* proc, uint64_t ticks, void *data) {
     if (proc->isBSP())
-        g_HALTimerTicks += ticks;
+        g_halTimerTicks += ticks;
     Scheduler_PrepForTimerTick(ticks, data);
 }
 
@@ -64,13 +64,13 @@ void HAL_EndTimerTick() {
 }
 
 uint64_t HAL_GetTicks() {
-    return g_HALTimerTicks;
+    return g_halTimerTicks;
 }
 
 uint64_t HAL_GetNSTicks() {
     if (g_HPET != nullptr)
         return g_HPET->GetNSTicks();
-    return g_HALTimerTicks * 1'000'000;
+    return g_halTimerTicks * 1'000'000;
 }
 
 void HAL_Sleep(uint64_t ms) {
@@ -81,15 +81,15 @@ void HAL_Sleep(uint64_t ms) {
 }
 
 void HAL_SleepNS(uint64_t ns) {
-    if (!g_HALTimeReady)
+    if (!g_halTimeReady)
         return;
     if (g_HPET != nullptr) {
         uint64_t end = g_HPET->GetNSTicks() + ns;
         while (g_HPET->GetNSTicks() < end)
             PAUSE();
     } else {
-        uint64_t end = g_HALTimerTicks + DIV_ROUNDUP(ns, 1'000'000);
-        while (g_HALTimerTicks < end)
+        uint64_t end = g_halTimerTicks + DIV_ROUNDUP(ns, 1'000'000);
+        while (g_halTimerTicks < end)
             PAUSE();
     }
 }

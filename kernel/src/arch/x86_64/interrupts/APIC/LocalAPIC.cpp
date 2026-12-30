@@ -54,9 +54,9 @@ x86_64_LAPIC BSP_LAPIC(true);
 
 x86_64_LAPIC* g_BSP_LAPIC = nullptr;
 
-spinlock_t g_APTrampLock = SPINLOCK_DEFAULT_VALUE;
+spinlock_t g_apTrampLock = SPINLOCK_DEFAULT_VALUE;
 
-uint8_t g_LAPICDivisorLookup[8] = {
+uint8_t g_lapicDivisorLookup[8] = {
     0b1011,
     0b0000,
     0b0001,
@@ -208,7 +208,7 @@ bool x86_64_LAPIC::InitTimer() {
     // Start by setting divide config
     uint32_t value = ReadRegister(x86_64_LAPIC_Register::DivideConfig);
     value &= ~0xB;
-    value |= g_LAPICDivisorLookup[divisor];
+    value |= g_lapicDivisorLookup[divisor];
     WriteRegister(x86_64_LAPIC_Register::DivideConfig, value);
 
     // Next set the LVT entry
@@ -237,7 +237,7 @@ void x86_64_LAPIC::StartCPU() {
     if ((uint64_t)from_HHDM(g_KernelRootPageTable) > UINT32_MAX)
         PANIC("Unable to start AP, root page table is too high in physical memory");
 
-    spinlock_acquire(&g_APTrampLock);
+    spinlock_acquire(&g_apTrampLock);
 
     void* stack = VMM::g_KVMM->AllocateAnonPages(KERNEL_STACK_SIZE >> PAGE_SIZE_SHIFT, VMM::DEFAULT_KALLOC_PHYS_FLAGS);
     if (stack == nullptr)
@@ -285,7 +285,7 @@ void x86_64_LAPIC::StartCPU() {
 
     g_KPageMapper->UnmapPage(AP_TRAMP_LOAD);
 
-    spinlock_release(&g_APTrampLock);
+    spinlock_release(&g_apTrampLock);
 }
 
 void x86_64_LAPIC::WriteRegister(x86_64_LAPIC_Register reg, uint32_t value) {

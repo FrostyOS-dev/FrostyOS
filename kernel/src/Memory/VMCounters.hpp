@@ -24,22 +24,22 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <frostyos/vmtest.h>
 
 namespace VMM {
-    extern VMTCounters g_vmCounters;
-    extern uint64_t g_balloonPages;
+    extern VMTCounters g_VMCounters;
+    extern uint64_t g_BalloonPages;
 
     void SnapshotCounters(VMTCounters* out);
 
     void ResetCounters(uint64_t currentFreePages);
 
     inline void NoteFreeCount(uint64_t freePages) {
-        uint64_t cur = __atomic_load_n(&g_vmCounters.minFreeSeen, __ATOMIC_RELAXED);
-        while (freePages < cur && !__atomic_compare_exchange_n(&g_vmCounters.minFreeSeen, &cur, freePages, true, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
+        uint64_t cur = __atomic_load_n(&g_VMCounters.minFreeSeen, __ATOMIC_RELAXED);
+        while (freePages < cur && !__atomic_compare_exchange_n(&g_VMCounters.minFreeSeen, &cur, freePages, true, __ATOMIC_RELAXED, __ATOMIC_RELAXED)) {
         }
     }
 }
 
-#define VM_COUNT(field) __atomic_fetch_add(&::VMM::g_vmCounters.field, 1, __ATOMIC_RELAXED)
-#define VM_COUNT_ADD(field, n) __atomic_fetch_add(&::VMM::g_vmCounters.field, (n), __ATOMIC_RELAXED)
-#define VM_COUNT_SUB(field, n) __atomic_fetch_sub(&::VMM::g_vmCounters.field, (n), __ATOMIC_RELAXED)
+#define VM_COUNT(field) __atomic_fetch_add(&::VMM::g_VMCounters.field, 1, __ATOMIC_RELAXED)
+#define VM_COUNT_ADD(field, n) __atomic_fetch_add(&::VMM::g_VMCounters.field, (n), __ATOMIC_RELAXED)
+#define VM_COUNT_SUB(field, n) __atomic_fetch_sub(&::VMM::g_VMCounters.field, (n), __ATOMIC_RELAXED)
 
 #endif /* _VM_COUNTERS_HPP */

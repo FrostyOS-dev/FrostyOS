@@ -77,23 +77,23 @@ void uacpi_kernel_log(uacpi_log_level level, const uacpi_char* format, ...) {
     va_list args;
     va_start(args, format);
     switch (level) {
-        case UACPI_LOG_DEBUG:
-            puts("[uACPI DEBUG] ");
-            break;
-        case UACPI_LOG_TRACE:
-            puts("[uACPI TRACE] ");
-            break;
-        case UACPI_LOG_INFO:
-            puts("[uACPI INFO] ");
-            break;
-        case UACPI_LOG_WARN:
-            puts("[uACPI WARN] ");
-            break;
-        case UACPI_LOG_ERROR:
-            puts("[uACPI ERROR] ");
-            break;
-        default:
-            break;
+    case UACPI_LOG_DEBUG:
+        puts("[uACPI DEBUG] ");
+        break;
+    case UACPI_LOG_TRACE:
+        puts("[uACPI TRACE] ");
+        break;
+    case UACPI_LOG_INFO:
+        puts("[uACPI INFO] ");
+        break;
+    case UACPI_LOG_WARN:
+        puts("[uACPI WARN] ");
+        break;
+    case UACPI_LOG_ERROR:
+        puts("[uACPI ERROR] ");
+        break;
+    default:
+        break;
     }
 
     vprintf(format, args);

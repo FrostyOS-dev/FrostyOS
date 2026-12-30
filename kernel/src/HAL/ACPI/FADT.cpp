@@ -32,7 +32,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <arch/x86_64/CMOS.hpp>
 #endif
 
-bool g_PS2ControllerExists = false;
+bool g_ps2ControllerExists = false;
 
 bool InitFADT() {
     uacpi_table table;
@@ -47,12 +47,12 @@ bool InitFADT() {
     if ((FADT->iapc_boot_arch & ACPI_IA_PC_NO_CMOS_RTC) == 0)
         x86_64_InitCMOS(FADT->century);
     if ((FADT->iapc_boot_arch & ACPI_IA_PC_8042) != 0)
-        g_PS2ControllerExists = true;
+        g_ps2ControllerExists = true;
 #endif
 
     return true;
 }
 
 bool FADT_DoesPS2ControllerExist() {
-    return g_PS2ControllerExists;
+    return g_ps2ControllerExists;
 }

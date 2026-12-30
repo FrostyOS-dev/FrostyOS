@@ -31,6 +31,4 @@ public:
     virtual bool WriteByte(uint8_t byte, bool block = true) = 0;
 };
 
-extern SerialDevice* g_defaultSerialDevice;
-
 #endif /* _HAL_SERIAL_DEVICE_HPP */

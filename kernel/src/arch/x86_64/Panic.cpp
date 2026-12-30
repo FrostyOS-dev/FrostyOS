@@ -34,7 +34,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 char const* g_x86_64_PanicReason;
 
-x86_64_Registers g_x86_64_PanicRegisters;
+x86_64_Registers g_x86_64_panicRegisters;
 
 extern "C" [[noreturn]] void __attribute__((no_sanitize("undefined"))) x86_64_Panic(const char* message, void* registers, bool type) {
     x86_64_DisableInterrupts();
@@ -54,8 +54,8 @@ extern "C" [[noreturn]] void __attribute__((no_sanitize("undefined"))) x86_64_Pa
         isrFrame = (x86_64_ISR_Frame*)registers;
     x86_64_Registers* regs;
     if (type) {
-        x86_64_Convert_ISRRegs_To_StandardRegs((x86_64_ISR_Frame*)registers, &g_x86_64_PanicRegisters);
-        regs = &g_x86_64_PanicRegisters;
+        x86_64_Convert_ISRRegs_To_StandardRegs((x86_64_ISR_Frame*)registers, &g_x86_64_panicRegisters);
+        regs = &g_x86_64_panicRegisters;
     }
     else
         regs = (x86_64_Registers*)registers;

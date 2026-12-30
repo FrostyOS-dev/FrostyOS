@@ -21,23 +21,25 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <HAL/Processor.hpp>
 #include <HAL/Time.hpp>
 
-bool g_hasCMOS = false;
-uint8_t CMOS_CENTURY_REG = 0;
-uint8_t g_CMOSFlags = 0;
+namespace {
+    bool g_hasCMOS = false;
+    uint8_t g_cmosCenturyReg = 0;
+    uint8_t g_cmosFlags = 0;
+}
 
 #define CMOS_STATUSB_24H 2
 #define CMOS_STATUSB_BINARY 4
 #define CMOS_UIP (1 << 7)
 
 void x86_64_InitCMOS(uint8_t centuryReg) {
-    CMOS_CENTURY_REG = centuryReg;
-    g_CMOSFlags = x86_64_ReadCMOS(x86_64_CMOSRegister::StatusB);
+    g_cmosCenturyReg = centuryReg;
+    g_cmosFlags = x86_64_ReadCMOS(x86_64_CMOSRegister::StatusB);
     g_hasCMOS = true;
 }
 
 uint8_t x86_64_ReadCMOS(x86_64_CMOSRegister reg) {
     if (reg == x86_64_CMOSRegister::Century)
-        reg = (x86_64_CMOSRegister)CMOS_CENTURY_REG;
+        reg = (x86_64_CMOSRegister)g_cmosCenturyReg;
     int intState = Processor::DisableInterrupts();
     x86_64_outb(CMOS_SELECT, (uint8_t)reg);
     uint8_t ret = x86_64_inb(CMOS_DATA);
@@ -47,7 +49,7 @@ uint8_t x86_64_ReadCMOS(x86_64_CMOSRegister reg) {
 
 void x86_64_WriteCMOS(x86_64_CMOSRegister reg, uint8_t value) {
     if (reg == x86_64_CMOSRegister::Century)
-        reg = (x86_64_CMOSRegister)CMOS_CENTURY_REG;
+        reg = (x86_64_CMOSRegister)g_cmosCenturyReg;
     int intState = Processor::DisableInterrupts();
     x86_64_outb(CMOS_SELECT, (uint8_t)reg);
     x86_64_outb(CMOS_DATA, value);
@@ -59,7 +61,7 @@ static uint8_t FromBCD(uint8_t v) {
 }
 
 static uint8_t ConvertValue(uint8_t v) {
-    return (g_CMOSFlags & CMOS_STATUSB_BINARY) ? v : FromBCD(v);
+    return (g_cmosFlags & CMOS_STATUSB_BINARY) ? v : FromBCD(v);
 }
 
 uint8_t x86_64_ReadCMOSMaybeBCD(x86_64_CMOSRegister reg) {
@@ -106,7 +108,7 @@ static void ReadRawTime(RawTime* t) {
     t->dayOfMonth = x86_64_ReadCMOS(x86_64_CMOSRegister::DayOfMonth);
     t->month = x86_64_ReadCMOS(x86_64_CMOSRegister::Month);
     t->year = x86_64_ReadCMOS(x86_64_CMOSRegister::Year);
-    t->century = CMOS_CENTURY_REG != 0 ? x86_64_ReadCMOS(x86_64_CMOSRegister::Century) : 0;
+    t->century = g_cmosCenturyReg != 0 ? x86_64_ReadCMOS(x86_64_CMOSRegister::Century) : 0;
 }
 
 static void DecodeRawTime(const RawTime& r, TimeOfDay* out) {
@@ -117,7 +119,7 @@ static void DecodeRawTime(const RawTime& r, TimeOfDay* out) {
 
     uint8_t hours = r.hours;
     bool pm = false;
-    bool is24h = (g_CMOSFlags & CMOS_STATUSB_24H) != 0;
+    bool is24h = (g_cmosFlags & CMOS_STATUSB_24H) != 0;
     if (!is24h) {
         pm = (hours & 0x80) != 0;
         hours &= 0x7F;
@@ -128,7 +130,7 @@ static void DecodeRawTime(const RawTime& r, TimeOfDay* out) {
 
     out->hours = hours;
 
-    uint32_t century = CMOS_CENTURY_REG != 0 ? ConvertValue(r.century) : 20;
+    uint32_t century = g_cmosCenturyReg != 0 ? ConvertValue(r.century) : 20;
     if (century < 19 || century > 21) // protect against garbage left by firmware
         century = 20;
     out->year = ConvertValue(r.year) + century * 100;

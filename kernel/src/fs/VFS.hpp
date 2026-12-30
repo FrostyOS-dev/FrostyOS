@@ -260,9 +260,6 @@ namespace FS {
     uint8_t VFS_GetPosixType(VType type);
 
     int VFS_Rename(RenameEnd& from, RenameEnd& to, const Credential& cred);
-
-    extern VFS* g_rootVFS;
-
 };
 
 #endif /* _VFS_HPP */

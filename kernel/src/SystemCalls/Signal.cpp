@@ -28,7 +28,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Scheduling/Scheduler.hpp>
 #include <Scheduling/Thread.hpp>
 
-int g_signalDefaultActions[NSIG] = {
+int g_SignalDefaultActions[NSIG] = {
 	SIGACTION_IGN,
 	SIGACTION_TERM,
 	SIGACTION_TERM,

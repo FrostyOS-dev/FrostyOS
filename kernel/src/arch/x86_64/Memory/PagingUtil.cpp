@@ -28,32 +28,32 @@ bool g_x86_64_5LevelPagingSupportChecked = false;
 bool g_x86_64_2MiBPageSupportChecked = false;
 bool g_x86_64_1GiBPageSupportChecked = false;
 
-bool g_x86_64_Is5LevelPagingSupported = false;
-bool g_x86_64_Is2MiBPageSupported = false;
-bool g_x86_64_Is1GiBPageSupported = false;
+bool g_x86_64_is5LevelPagingSupported = false;
+bool g_x86_64_is2MiBPageSupported = false;
+bool g_x86_64_is1GiBPageSupported = false;
 
 bool x86_64_Is5LevelPagingSupported() {
     if (!g_x86_64_5LevelPagingSupportChecked) {
-        g_x86_64_Is5LevelPagingSupported = x86_64_Internal_Is5LevelPagingSupported();
+        g_x86_64_is5LevelPagingSupported = x86_64_Internal_Is5LevelPagingSupported();
         g_x86_64_5LevelPagingSupportChecked = true;
     }
-    return g_x86_64_Is5LevelPagingSupported;
+    return g_x86_64_is5LevelPagingSupported;
 }
 
 bool x86_64_Is2MiBPageSupported() {
     if (!g_x86_64_2MiBPageSupportChecked) {
-        g_x86_64_Is2MiBPageSupported = x86_64_Ensure2MiBPageSupport();
+        g_x86_64_is2MiBPageSupported = x86_64_Ensure2MiBPageSupport();
         g_x86_64_2MiBPageSupportChecked = true;
     }
-    return g_x86_64_Is2MiBPageSupported;
+    return g_x86_64_is2MiBPageSupported;
 }
 
 bool x86_64_Is1GiBPageSupported() {
     if (!g_x86_64_1GiBPageSupportChecked) {
-        g_x86_64_Is1GiBPageSupported = x86_64_Ensure1GiBPageSupport();
+        g_x86_64_is1GiBPageSupported = x86_64_Ensure1GiBPageSupport();
         g_x86_64_1GiBPageSupportChecked = true;
     }
-    return g_x86_64_Is1GiBPageSupported;
+    return g_x86_64_is1GiBPageSupported;
 }
 
 void x86_64_MapRegionWithLargestPages(void* pageTable, uint64_t virtualAddress, uint64_t physicalAddress, uint64_t size, uint32_t flags) {

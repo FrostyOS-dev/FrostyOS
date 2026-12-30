@@ -28,15 +28,15 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 TTYStream FDToTTYStream(fd_t file) {
     switch (file) {
-        case stdin:
-            return TTYStream::IN;
-        case stdout:
-        case stderr:
-            return TTYStream::OUT;
-        case stddebug:
-            return TTYStream::DEBUG;
-        default:
-            return TTYStream::INVALID;
+    case stdin:
+        return TTYStream::IN;
+    case stdout:
+    case stderr:
+        return TTYStream::OUT;
+    case stddebug:
+        return TTYStream::DEBUG;
+    default:
+        return TTYStream::INVALID;
     }
 }
 
@@ -179,8 +179,8 @@ enum class PRINTF_LENGTH {
     L_LDOUB
 };
 
-const char g_HexCharsLOWER[] = "0123456789abcdef";
-const char g_HexCharsUPPER[] = "0123456789ABCDEF";
+const char g_hexCharsLOWER[] = "0123456789abcdef";
+const char g_hexCharsUPPER[] = "0123456789ABCDEF";
 
 int fprintf_uint(fd_t file, int min_length, int min_digits, uint64_t num, int radix, bool padding_type, bool padding_orientation /*true for right, false for left*/, bool uppercase) {
     char buffer[64] = {0}; // max size of a valid integer. Supports a full 64-bit integer in base-2
@@ -246,9 +246,9 @@ int fprintf_uint(fd_t file, int min_length, int min_digits, uint64_t num, int ra
         uint64_t rem = num % radix;
         num /= radix;
         if (uppercase)
-            buffer[pos++] = g_HexCharsUPPER[rem];
+            buffer[pos++] = g_hexCharsUPPER[rem];
         else
-            buffer[pos++] = g_HexCharsLOWER[rem];
+            buffer[pos++] = g_hexCharsLOWER[rem];
     } while (num > 0);
 
 
@@ -348,404 +348,403 @@ extern "C" int vfprintf(fd_t file, const char* format, va_list args) {
 
     while (c != 0) {
         switch (mode) {
-            case (int)PRINTF_MODES::NORMAL:
-                switch (c) {
-                    case '%':
-                        mode = (int)PRINTF_MODES::FLAGS;
-                        gotoNextChar = true;
-                        break;
-                    default:
-                        internal_fputc(file, c, false, false);
-                        gotoNextChar = true;
-                        symbols_printed++;
-                        break;
-                }
-                break;
-            case (int)PRINTF_MODES::FLAGS:
-                switch (c) {
-                    case '-':
-                        left_justify = true;
-                        gotoNextChar = true;
-                        break;
-                    case '+':
-                        force_sign = true;
-                        gotoNextChar = true;
-                        break;
-                    case ' ':
-                        add_blank = true;
-                        gotoNextChar = true;
-                        break;
-                    case '#':
-                        flags_extra = true;
-                        gotoNextChar = true;
-                        break;
-                    case '0':
-                        zero_pad = true;
-                        gotoNextChar = true;
-                        break;
-                    default:
-                        gotoNextChar = false;
-                        mode = (int)PRINTF_MODES::WIDTH;
-                        break;
-                }
-                break;
-            case (int)PRINTF_MODES::WIDTH:
-                if (c == '*') {
-                    width = va_arg(args, int);
-                    mode = (int)PRINTF_MODES::LEN;
-                    gotoNextChar = true;
-                    break;
-                }
-                else if (c >= '0' && c <= '9') {
-                    width *= 10;
-                    width += c - '0';
-                    gotoNextChar = true;
-                    break;
-                }
-                else {
-                    mode = (int)PRINTF_MODES::LEN;
-                    gotoNextChar = false;
-                    break;
-                }
-            case (int)PRINTF_MODES::PREC:
-                if (c == '*') {
-                    precision = va_arg(args, int);
-                    mode = (int)PRINTF_MODES::LEN;
-                    gotoNextChar = true;
-                    break;
-                }
-                else if (c >= '0' && c <= '9') {
-                    precision *= 10;
-                    precision += c - '0';
-                    gotoNextChar = true;
-                    break;
-                }
-                else {
-                    mode = (int)PRINTF_MODES::LEN;
-                    gotoNextChar = false;
-                    break;
-                }
-            case (int)PRINTF_MODES::LEN:
-                switch (c) {
-                    case '.':
-                        if (precision == -1) { // prevent against invalid position of precision
-                            mode = (int)PRINTF_MODES::PREC;
-                            gotoNextChar = true;
-                            precision = 0;
-                            break;
-                        }
-                        assert(false);
-                        break;
-                    case 'h':
-                        if (len == (int)PRINTF_LENGTH::L_SHORT)
-                            len = (int)PRINTF_LENGTH::L_CHAR;
-                        else
-                            len = (int)PRINTF_LENGTH::L_SHORT;
-                        gotoNextChar = true;
-                        break;
-                    case 'l':
-                        if (len == (int)PRINTF_LENGTH::L_LONG)
-                            len = (int)PRINTF_LENGTH::L_LONG_LONG;
-                        else
-                            len = (int)PRINTF_LENGTH::L_LONG;
-                        gotoNextChar = true;
-                        break;
-                    case 'j':
-                        len = (int)PRINTF_LENGTH::L_INTMAX;
-                        gotoNextChar = true;
-                        break;
-                    case 'z':
-                        len = (int)PRINTF_LENGTH::L_SIZET;
-                        gotoNextChar = true;
-                        break;
-                    case 't':
-                        len = (int)PRINTF_LENGTH::L_PTRDIFFT;
-                        gotoNextChar = true;
-                        break;
-                    case 'L':
-                        len = (int)PRINTF_LENGTH::L_LDOUB;
-                        gotoNextChar = true;
-                        break;
-                    default:
-                        mode = (int)PRINTF_MODES::SPEC;
-                        gotoNextChar = false;
-                        break;
-                }
-                break;
-            case (int)PRINTF_MODES::SPEC:
-                switch (c) {
-                    case 'd': // signed decimal
-                    case 'i':
-                        radix = 10;
-                        number = true;
-                        sign = true;
-                        floating = false;
-                        break;
-                    case 'u': // unsigned decimal
-                        radix = 10;
-                        number = true;
-                        sign = false;
-                        floating = false;
-                        break;
-                    case 'o': // unsigned octal
-                        radix = 8;
-                        number = true;
-                        sign = false;
-                        floating = false;
-                        break;
-                    case 'p': // pointer address
-                        len = (int)PRINTF_LENGTH::L_LONG;
-                        radix = 16;
-                        number = true;
-                        sign = false;
-                        upper = false;
-                        floating = false;
-                        break;
-                    case 'x': // unsigned hex (lowercase)
-                        radix = 16;
-                        number = true;
-                        sign = false;
-                        upper = false;
-                        floating = false;
-                        break;
-                    case 'X': // unsigned hex (uppercase)
-                        radix = 16;
-                        number = true;
-                        sign = false;
-                        upper = true;
-                        floating = false;
-                        break;
-                    case 'f': // decimal floating point (lowercase)
-                        radix = 10;
-                        number = true;
-                        sign = true;
-                        upper = false;
-                        floating = true;
-                        break;
-                    case 'F': // decimal floating point (uppercase)
-                        radix = 10;
-                        number = true;
-                        sign = true;
-                        upper = true;
-                        floating = true;
-                        break;
-                    case 'e': // scientific notation (lowercase)
-                        radix = 10;
-                        number = true;
-                        sign = true;
-                        floating = true;
-                        upper = false;
-                        scientific = true;
-                        break;
-                    case 'E': // scientific notation (uppercase)
-                        radix = 10;
-                        number = true;
-                        sign = true;
-                        floating = true;
-                        upper = true;
-                        scientific = true;
-                        break;
-                    case 'g': // choose 'f' or 'e', whatever is shorter
-                        radix = 10;
-                        number = true;
-                        floating = true;
-                        upper = false;
-                        use_shortest = true;
-                        sign = true;
-                        break;
-                    case 'G': // choose 'F' or 'E', whatever is shorter
-                        radix = 10;
-                        number = true;
-                        floating = true;
-                        upper = true;
-                        use_shortest = true;
-                        sign = true;
-                        break;
-                    case 'a': // Hex floating point (lowercase)
-                        radix = 16;
-                        upper = false;
-                        floating = true;
-                        sign = true;
-                        number = true;
-                        break;
-                    case 'A': // Hex floating point (uppercase)
-                        radix = 16;
-                        upper = true;
-                        floating = true;
-                        sign = true;
-                        number = true;
-                        break;
-                    case 'c': // character
-                        internal_fputc(file, va_arg(args, int /* char is promoted to int */), false, false);
-                        symbols_printed++;
-                        break;
-                    case 's': // string.
-                        {
-                            const char* str = va_arg(args, const char*);
-                            uint64_t j = 0;
-                            char c2 = str[j];
-                            while (c2 != 0) {
-                                if (precision > 0 && j >= (unsigned int)precision)
-                                    break;
-                                internal_fputc(file, c2, false, false);
-                                symbols_printed++;
-                                j++;
-                                c2 = str[j];
-                                width--;
-                            }
-                            for (int j = 0; j < width; j++) {
-                                internal_fputc(file, ' ', false, false);
-                                symbols_printed++;
-                            }
-                            break;
-                        }
-                    case 'n': // send symbols_printed to va_arg
-                        switch (len) {
-                            case (int)PRINTF_LENGTH::L_CHAR:
-                                *(va_arg(args, signed char*)) = symbols_printed;
-                                break;
-                            case (int)PRINTF_LENGTH::L_SHORT:
-                                *(va_arg(args, signed short int*)) = symbols_printed;
-                                break;
-                            case (int)PRINTF_LENGTH::L_LONG:
-                                *(va_arg(args, signed long int*)) = symbols_printed;
-                                break;
-                            case (int)PRINTF_LENGTH::L_LONG_LONG:
-                                *(va_arg(args, signed long long int*)) = symbols_printed;
-                                break;
-                            case (int)PRINTF_LENGTH::L_INTMAX:
-                                *(va_arg(args, intmax_t*)) = symbols_printed;
-                                break;
-                            case (int)PRINTF_LENGTH::L_SIZET:
-                                *(va_arg(args, size_t*)) = symbols_printed;
-                                break;
-                            case (int)PRINTF_LENGTH::L_PTRDIFFT:
-                                *(va_arg(args, ptrdiff_t*)) = symbols_printed;
-                                break;
-                            default:
-                                *(va_arg(args, signed int*)) = symbols_printed;
-                                break;
-                        }
-                        break;
-                    case '%': // print a '%'
-                        internal_fputc(file, '%', false, false);
-                        symbols_printed++;
-                        break;
-                    default: // ignore invalid spec
-                        break;
-                }
-
-                if (flags_extra) {
-                    switch (radix) {
-                    case 16:
-                        internal_fputc(file, '0', false, false);
-                        internal_fputc(file, upper ? 'X' : 'x', false, false);
-                        symbols_printed += 2;
-                        width -= 2;
-                        if (width < 0)
-                            width = 0;
-                        break;
-                    case 8:
-                        internal_fputc(file, '0', false, false);
-                        symbols_printed++;
-                        width--;
-                        if (width < 0)
-                            width = 0;
-                        break;
-                    default:
-                        break;
-                    }
-                }
-
-
-                // actually do the printing
-                if (number) {
-                    if (floating) {
-                        (void)use_shortest;
-                        (void)scientific;
-                        assert(false);
-                    }
-                    else {
-                        if (sign) {
-                            int64_t num = 0;
-                            switch (len) {
-                                case (int)PRINTF_LENGTH::L_CHAR:
-                                case (int)PRINTF_LENGTH::L_SHORT:
-                                    num = va_arg(args, signed int);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_LONG:
-                                    num = va_arg(args, signed long int);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_LONG_LONG:
-                                    num = va_arg(args, signed long long int);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_INTMAX:
-                                    num = va_arg(args, intmax_t);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_SIZET:
-                                    num = va_arg(args, size_t);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_PTRDIFFT:
-                                    num = va_arg(args, ptrdiff_t);
-                                    break;
-                                default:
-                                    num = va_arg(args, signed int);
-                                    break;
-                            }
-                            symbols_printed += fprintf_int(file, num, force_sign, add_blank, max(width, precision), precision, radix, zero_pad, left_justify, upper);
-                        }
-                        else {
-                            uint64_t num = 0;
-                            switch (len) {
-                                case (int)PRINTF_LENGTH::L_CHAR:
-                                case (int)PRINTF_LENGTH::L_SHORT:
-                                    num = va_arg(args, unsigned int);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_LONG:
-                                    num = va_arg(args, unsigned long int);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_LONG_LONG:
-                                    num = va_arg(args, unsigned long long int);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_INTMAX:
-                                    num = va_arg(args, uintmax_t);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_SIZET:
-                                    num = va_arg(args, size_t);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_PTRDIFFT:
-                                    num = va_arg(args, ptrdiff_t);
-                                    break;
-                                default:
-                                    num = va_arg(args, unsigned int);
-                                    break;
-                            }
-                            symbols_printed += fprintf_uint(file, max(width, precision), precision, num, radix, zero_pad, left_justify, upper);
-                        }
-                    }
-                }
-
-                mode = (int)PRINTF_MODES::NORMAL;
-                radix = 10;
-                len = (int)PRINTF_LENGTH::L_NORMAL;
-                sign = false;
-                left_justify = false;
-                force_sign = false;
-                add_blank = false;
-                flags_extra = false;
-                zero_pad = false;
-                number = false;
-                upper = false;
-                floating = false;
-                use_shortest = false;
-                scientific = false;
-                width = 0;
-                precision = -1;
+        case (int)PRINTF_MODES::NORMAL:
+            switch (c) {
+            case '%':
+                mode = (int)PRINTF_MODES::FLAGS;
                 gotoNextChar = true;
                 break;
             default:
-                internal_unlock(file);
-                return -1; // invalid mode
+                internal_fputc(file, c, false, false);
+                gotoNextChar = true;
+                symbols_printed++;
+                break;
+            }
+            break;
+        case (int)PRINTF_MODES::FLAGS:
+            switch (c) {
+            case '-':
+                left_justify = true;
+                gotoNextChar = true;
+                break;
+            case '+':
+                force_sign = true;
+                gotoNextChar = true;
+                break;
+            case ' ':
+                add_blank = true;
+                gotoNextChar = true;
+                break;
+            case '#':
+                flags_extra = true;
+                gotoNextChar = true;
+                break;
+            case '0':
+                zero_pad = true;
+                gotoNextChar = true;
+                break;
+            default:
+                gotoNextChar = false;
+                mode = (int)PRINTF_MODES::WIDTH;
+                break;
+            }
+            break;
+        case (int)PRINTF_MODES::WIDTH:
+            if (c == '*') {
+                width = va_arg(args, int);
+                mode = (int)PRINTF_MODES::LEN;
+                gotoNextChar = true;
+                break;
+            }
+            else if (c >= '0' && c <= '9') {
+                width *= 10;
+                width += c - '0';
+                gotoNextChar = true;
+                break;
+            }
+            else {
+                mode = (int)PRINTF_MODES::LEN;
+                gotoNextChar = false;
+                break;
+            }
+        case (int)PRINTF_MODES::PREC:
+            if (c == '*') {
+                precision = va_arg(args, int);
+                mode = (int)PRINTF_MODES::LEN;
+                gotoNextChar = true;
+                break;
+            }
+            else if (c >= '0' && c <= '9') {
+                precision *= 10;
+                precision += c - '0';
+                gotoNextChar = true;
+                break;
+            }
+            else {
+                mode = (int)PRINTF_MODES::LEN;
+                gotoNextChar = false;
+                break;
+            }
+        case (int)PRINTF_MODES::LEN:
+            switch (c) {
+            case '.':
+                if (precision == -1) { // prevent against invalid position of precision
+                    mode = (int)PRINTF_MODES::PREC;
+                    gotoNextChar = true;
+                    precision = 0;
+                    break;
+                }
+                assert(false);
+                break;
+            case 'h':
+                if (len == (int)PRINTF_LENGTH::L_SHORT)
+                    len = (int)PRINTF_LENGTH::L_CHAR;
+                else
+                    len = (int)PRINTF_LENGTH::L_SHORT;
+                gotoNextChar = true;
+                break;
+            case 'l':
+                if (len == (int)PRINTF_LENGTH::L_LONG)
+                    len = (int)PRINTF_LENGTH::L_LONG_LONG;
+                else
+                    len = (int)PRINTF_LENGTH::L_LONG;
+                gotoNextChar = true;
+                break;
+            case 'j':
+                len = (int)PRINTF_LENGTH::L_INTMAX;
+                gotoNextChar = true;
+                break;
+            case 'z':
+                len = (int)PRINTF_LENGTH::L_SIZET;
+                gotoNextChar = true;
+                break;
+            case 't':
+                len = (int)PRINTF_LENGTH::L_PTRDIFFT;
+                gotoNextChar = true;
+                break;
+            case 'L':
+                len = (int)PRINTF_LENGTH::L_LDOUB;
+                gotoNextChar = true;
+                break;
+            default:
+                mode = (int)PRINTF_MODES::SPEC;
+                gotoNextChar = false;
+                break;
+            }
+            break;
+        case (int)PRINTF_MODES::SPEC:
+            switch (c) {
+            case 'd': // signed decimal
+            case 'i':
+                radix = 10;
+                number = true;
+                sign = true;
+                floating = false;
+                break;
+            case 'u': // unsigned decimal
+                radix = 10;
+                number = true;
+                sign = false;
+                floating = false;
+                break;
+            case 'o': // unsigned octal
+                radix = 8;
+                number = true;
+                sign = false;
+                floating = false;
+                break;
+            case 'p': // pointer address
+                len = (int)PRINTF_LENGTH::L_LONG;
+                radix = 16;
+                number = true;
+                sign = false;
+                upper = false;
+                floating = false;
+                break;
+            case 'x': // unsigned hex (lowercase)
+                radix = 16;
+                number = true;
+                sign = false;
+                upper = false;
+                floating = false;
+                break;
+            case 'X': // unsigned hex (uppercase)
+                radix = 16;
+                number = true;
+                sign = false;
+                upper = true;
+                floating = false;
+                break;
+            case 'f': // decimal floating point (lowercase)
+                radix = 10;
+                number = true;
+                sign = true;
+                upper = false;
+                floating = true;
+                break;
+            case 'F': // decimal floating point (uppercase)
+                radix = 10;
+                number = true;
+                sign = true;
+                upper = true;
+                floating = true;
+                break;
+            case 'e': // scientific notation (lowercase)
+                radix = 10;
+                number = true;
+                sign = true;
+                floating = true;
+                upper = false;
+                scientific = true;
+                break;
+            case 'E': // scientific notation (uppercase)
+                radix = 10;
+                number = true;
+                sign = true;
+                floating = true;
+                upper = true;
+                scientific = true;
+                break;
+            case 'g': // choose 'f' or 'e', whatever is shorter
+                radix = 10;
+                number = true;
+                floating = true;
+                upper = false;
+                use_shortest = true;
+                sign = true;
+                break;
+            case 'G': // choose 'F' or 'E', whatever is shorter
+                radix = 10;
+                number = true;
+                floating = true;
+                upper = true;
+                use_shortest = true;
+                sign = true;
+                break;
+            case 'a': // Hex floating point (lowercase)
+                radix = 16;
+                upper = false;
+                floating = true;
+                sign = true;
+                number = true;
+                break;
+            case 'A': // Hex floating point (uppercase)
+                radix = 16;
+                upper = true;
+                floating = true;
+                sign = true;
+                number = true;
+                break;
+            case 'c': // character
+                internal_fputc(file, va_arg(args, int /* char is promoted to int */), false, false);
+                symbols_printed++;
+                break;
+            case 's': { // string.
+                const char* str = va_arg(args, const char*);
+                uint64_t j = 0;
+                char c2 = str[j];
+                while (c2 != 0) {
+                    if (precision > 0 && j >= (unsigned int)precision)
+                        break;
+                    internal_fputc(file, c2, false, false);
+                    symbols_printed++;
+                    j++;
+                    c2 = str[j];
+                    width--;
+                }
+                for (int j = 0; j < width; j++) {
+                    internal_fputc(file, ' ', false, false);
+                    symbols_printed++;
+                }
+                break;
+            }
+            case 'n': // send symbols_printed to va_arg
+                switch (len) {
+                case (int)PRINTF_LENGTH::L_CHAR:
+                    *(va_arg(args, signed char*)) = symbols_printed;
+                    break;
+                case (int)PRINTF_LENGTH::L_SHORT:
+                    *(va_arg(args, signed short int*)) = symbols_printed;
+                    break;
+                case (int)PRINTF_LENGTH::L_LONG:
+                    *(va_arg(args, signed long int*)) = symbols_printed;
+                    break;
+                case (int)PRINTF_LENGTH::L_LONG_LONG:
+                    *(va_arg(args, signed long long int*)) = symbols_printed;
+                    break;
+                case (int)PRINTF_LENGTH::L_INTMAX:
+                    *(va_arg(args, intmax_t*)) = symbols_printed;
+                    break;
+                case (int)PRINTF_LENGTH::L_SIZET:
+                    *(va_arg(args, size_t*)) = symbols_printed;
+                    break;
+                case (int)PRINTF_LENGTH::L_PTRDIFFT:
+                    *(va_arg(args, ptrdiff_t*)) = symbols_printed;
+                    break;
+                default:
+                    *(va_arg(args, signed int*)) = symbols_printed;
+                    break;
+                }
+                break;
+            case '%': // print a '%'
+                internal_fputc(file, '%', false, false);
+                symbols_printed++;
+                break;
+            default: // ignore invalid spec
+                break;
+            }
+
+            if (flags_extra) {
+                switch (radix) {
+                case 16:
+                    internal_fputc(file, '0', false, false);
+                    internal_fputc(file, upper ? 'X' : 'x', false, false);
+                    symbols_printed += 2;
+                    width -= 2;
+                    if (width < 0)
+                        width = 0;
+                    break;
+                case 8:
+                    internal_fputc(file, '0', false, false);
+                    symbols_printed++;
+                    width--;
+                    if (width < 0)
+                        width = 0;
+                    break;
+                default:
+                    break;
+                }
+            }
+
+
+            // actually do the printing
+            if (number) {
+                if (floating) {
+                    (void)use_shortest;
+                    (void)scientific;
+                    assert(false);
+                }
+                else {
+                    if (sign) {
+                        int64_t num = 0;
+                        switch (len) {
+                        case (int)PRINTF_LENGTH::L_CHAR:
+                        case (int)PRINTF_LENGTH::L_SHORT:
+                            num = va_arg(args, signed int);
+                            break;
+                        case (int)PRINTF_LENGTH::L_LONG:
+                            num = va_arg(args, signed long int);
+                            break;
+                        case (int)PRINTF_LENGTH::L_LONG_LONG:
+                            num = va_arg(args, signed long long int);
+                            break;
+                        case (int)PRINTF_LENGTH::L_INTMAX:
+                            num = va_arg(args, intmax_t);
+                            break;
+                        case (int)PRINTF_LENGTH::L_SIZET:
+                            num = va_arg(args, size_t);
+                            break;
+                        case (int)PRINTF_LENGTH::L_PTRDIFFT:
+                            num = va_arg(args, ptrdiff_t);
+                            break;
+                        default:
+                            num = va_arg(args, signed int);
+                            break;
+                        }
+                        symbols_printed += fprintf_int(file, num, force_sign, add_blank, max(width, precision), precision, radix, zero_pad, left_justify, upper);
+                    }
+                    else {
+                        uint64_t num = 0;
+                        switch (len) {
+                        case (int)PRINTF_LENGTH::L_CHAR:
+                        case (int)PRINTF_LENGTH::L_SHORT:
+                            num = va_arg(args, unsigned int);
+                            break;
+                        case (int)PRINTF_LENGTH::L_LONG:
+                            num = va_arg(args, unsigned long int);
+                            break;
+                        case (int)PRINTF_LENGTH::L_LONG_LONG:
+                            num = va_arg(args, unsigned long long int);
+                            break;
+                        case (int)PRINTF_LENGTH::L_INTMAX:
+                            num = va_arg(args, uintmax_t);
+                            break;
+                        case (int)PRINTF_LENGTH::L_SIZET:
+                            num = va_arg(args, size_t);
+                            break;
+                        case (int)PRINTF_LENGTH::L_PTRDIFFT:
+                            num = va_arg(args, ptrdiff_t);
+                            break;
+                        default:
+                            num = va_arg(args, unsigned int);
+                            break;
+                        }
+                        symbols_printed += fprintf_uint(file, max(width, precision), precision, num, radix, zero_pad, left_justify, upper);
+                    }
+                }
+            }
+
+            mode = (int)PRINTF_MODES::NORMAL;
+            radix = 10;
+            len = (int)PRINTF_LENGTH::L_NORMAL;
+            sign = false;
+            left_justify = false;
+            force_sign = false;
+            add_blank = false;
+            flags_extra = false;
+            zero_pad = false;
+            number = false;
+            upper = false;
+            floating = false;
+            use_shortest = false;
+            scientific = false;
+            width = 0;
+            precision = -1;
+            gotoNextChar = true;
+            break;
+        default:
+            internal_unlock(file);
+            return -1; // invalid mode
         }
         if (gotoNextChar) {
             i++;
@@ -830,9 +829,9 @@ int snprintf_uint(char* s, size_t max_size, size_t* current_size, int min_length
         uint64_t rem = num % radix;
         num /= radix;
         if (uppercase)
-            buffer[pos++] = g_HexCharsUPPER[rem];
+            buffer[pos++] = g_hexCharsUPPER[rem];
         else
-            buffer[pos++] = g_HexCharsLOWER[rem];
+            buffer[pos++] = g_hexCharsLOWER[rem];
     } while (num > 0);
 
 
@@ -934,403 +933,402 @@ extern "C" int vsnprintf(char* s, size_t n, const char* format, va_list args) {
 
     while (c != 0) {
         switch (mode) {
-            case (int)PRINTF_MODES::NORMAL:
-                switch (c) {
-                    case '%':
-                        mode = (int)PRINTF_MODES::FLAGS;
-                        gotoNextChar = true;
-                        break;
-                    default:
-                        snputc(s, n, &current_size, c);
-                        gotoNextChar = true;
-                        symbols_printed++;
-                        break;
-                }
-                break;
-            case (int)PRINTF_MODES::FLAGS:
-                switch (c) {
-                    case '-':
-                        left_justify = true;
-                        gotoNextChar = true;
-                        break;
-                    case '+':
-                        force_sign = true;
-                        gotoNextChar = true;
-                        break;
-                    case ' ':
-                        add_blank = true;
-                        gotoNextChar = true;
-                        break;
-                    case '#':
-                        flags_extra = true;
-                        gotoNextChar = true;
-                        break;
-                    case '0':
-                        zero_pad = true;
-                        gotoNextChar = true;
-                        break;
-                    default:
-                        gotoNextChar = false;
-                        mode = (int)PRINTF_MODES::WIDTH;
-                        break;
-                }
-                break;
-            case (int)PRINTF_MODES::WIDTH:
-                if (c == '*') {
-                    width = va_arg(args, int);
-                    mode = (int)PRINTF_MODES::LEN;
-                    gotoNextChar = true;
-                    break;
-                }
-                else if (c >= '0' && c <= '9') {
-                    width *= 10;
-                    width += c - '0';
-                    gotoNextChar = true;
-                    break;
-                }
-                else {
-                    mode = (int)PRINTF_MODES::LEN;
-                    gotoNextChar = false;
-                    break;
-                }
-            case (int)PRINTF_MODES::PREC:
-                if (c == '*') {
-                    precision = va_arg(args, int);
-                    mode = (int)PRINTF_MODES::LEN;
-                    gotoNextChar = true;
-                    break;
-                }
-                else if (c >= '0' && c <= '9') {
-                    precision *= 10;
-                    precision += c - '0';
-                    gotoNextChar = true;
-                    break;
-                }
-                else {
-                    mode = (int)PRINTF_MODES::LEN;
-                    gotoNextChar = false;
-                    break;
-                }
-            case (int)PRINTF_MODES::LEN:
-                switch (c) {
-                    case '.':
-                        if (precision == -1) { // prevent against invalid position of precision
-                            mode = (int)PRINTF_MODES::PREC;
-                            gotoNextChar = true;
-                            precision = 0;
-                            break;
-                        }
-                        assert(false);
-                        break;
-                    case 'h':
-                        if (len == (int)PRINTF_LENGTH::L_SHORT)
-                            len = (int)PRINTF_LENGTH::L_CHAR;
-                        else
-                            len = (int)PRINTF_LENGTH::L_SHORT;
-                        gotoNextChar = true;
-                        break;
-                    case 'l':
-                        if (len == (int)PRINTF_LENGTH::L_LONG)
-                            len = (int)PRINTF_LENGTH::L_LONG_LONG;
-                        else
-                            len = (int)PRINTF_LENGTH::L_LONG;
-                        gotoNextChar = true;
-                        break;
-                    case 'j':
-                        len = (int)PRINTF_LENGTH::L_INTMAX;
-                        gotoNextChar = true;
-                        break;
-                    case 'z':
-                        len = (int)PRINTF_LENGTH::L_SIZET;
-                        gotoNextChar = true;
-                        break;
-                    case 't':
-                        len = (int)PRINTF_LENGTH::L_PTRDIFFT;
-                        gotoNextChar = true;
-                        break;
-                    case 'L':
-                        len = (int)PRINTF_LENGTH::L_LDOUB;
-                        gotoNextChar = true;
-                        break;
-                    default:
-                        mode = (int)PRINTF_MODES::SPEC;
-                        gotoNextChar = false;
-                        break;
-                }
-                break;
-            case (int)PRINTF_MODES::SPEC:
-                switch (c) {
-                    case 'd': // signed decimal
-                    case 'i':
-                        radix = 10;
-                        number = true;
-                        sign = true;
-                        floating = false;
-                        break;
-                    case 'u': // unsigned decimal
-                        radix = 10;
-                        number = true;
-                        sign = false;
-                        floating = false;
-                        break;
-                    case 'o': // unsigned octal
-                        radix = 8;
-                        number = true;
-                        sign = false;
-                        floating = false;
-                        break;
-                    case 'p': // pointer address
-                        len = (int)PRINTF_LENGTH::L_LONG;
-                        radix = 16;
-                        number = true;
-                        sign = false;
-                        upper = false;
-                        floating = false;
-                        break;
-                    case 'x': // unsigned hex (lowercase)
-                        radix = 16;
-                        number = true;
-                        sign = false;
-                        upper = false;
-                        floating = false;
-                        break;
-                    case 'X': // unsigned hex (uppercase)
-                        radix = 16;
-                        number = true;
-                        sign = false;
-                        upper = true;
-                        floating = false;
-                        break;
-                    case 'f': // decimal floating point (lowercase)
-                        radix = 10;
-                        number = true;
-                        sign = true;
-                        upper = false;
-                        floating = true;
-                        break;
-                    case 'F': // decimal floating point (uppercase)
-                        radix = 10;
-                        number = true;
-                        sign = true;
-                        upper = true;
-                        floating = true;
-                        break;
-                    case 'e': // scientific notation (lowercase)
-                        radix = 10;
-                        number = true;
-                        sign = true;
-                        floating = true;
-                        upper = false;
-                        scientific = true;
-                        break;
-                    case 'E': // scientific notation (uppercase)
-                        radix = 10;
-                        number = true;
-                        sign = true;
-                        floating = true;
-                        upper = true;
-                        scientific = true;
-                        break;
-                    case 'g': // choose 'f' or 'e', whatever is shorter
-                        radix = 10;
-                        number = true;
-                        floating = true;
-                        upper = false;
-                        use_shortest = true;
-                        sign = true;
-                        break;
-                    case 'G': // choose 'F' or 'E', whatever is shorter
-                        radix = 10;
-                        number = true;
-                        floating = true;
-                        upper = true;
-                        use_shortest = true;
-                        sign = true;
-                        break;
-                    case 'a': // Hex floating point (lowercase)
-                        radix = 16;
-                        upper = false;
-                        floating = true;
-                        sign = true;
-                        number = true;
-                        break;
-                    case 'A': // Hex floating point (uppercase)
-                        radix = 16;
-                        upper = true;
-                        floating = true;
-                        sign = true;
-                        number = true;
-                        break;
-                    case 'c': // character
-                        snputc(s, n, &current_size, va_arg(args, int /* char is promoted to int */));
-                        symbols_printed++;
-                        break;
-                    case 's': // string.
-                        {
-                            const char* str = va_arg(args, const char*);
-                            uint64_t j = 0;
-                            char c2 = str[j];
-                            while (c2 != 0) {
-                                if (precision > 0 && j >= (unsigned int)precision)
-                                    break;
-                                snputc(s, n, &current_size, c2);
-                                symbols_printed++;
-                                j++;
-                                c2 = str[j];
-                                width--;
-                            }
-                            for (int j = 0; j < width; j++) {
-                                snputc(s, n, &current_size, ' ');
-                                symbols_printed++;
-                            }
-                            break;
-                        }
-                    case 'n': // send symbols_printed to va_arg
-                        switch (len) {
-                            case (int)PRINTF_LENGTH::L_CHAR:
-                                *(va_arg(args, signed char*)) = symbols_printed;
-                                break;
-                            case (int)PRINTF_LENGTH::L_SHORT:
-                                *(va_arg(args, signed short int*)) = symbols_printed;
-                                break;
-                            case (int)PRINTF_LENGTH::L_LONG:
-                                *(va_arg(args, signed long int*)) = symbols_printed;
-                                break;
-                            case (int)PRINTF_LENGTH::L_LONG_LONG:
-                                *(va_arg(args, signed long long int*)) = symbols_printed;
-                                break;
-                            case (int)PRINTF_LENGTH::L_INTMAX:
-                                *(va_arg(args, intmax_t*)) = symbols_printed;
-                                break;
-                            case (int)PRINTF_LENGTH::L_SIZET:
-                                *(va_arg(args, size_t*)) = symbols_printed;
-                                break;
-                            case (int)PRINTF_LENGTH::L_PTRDIFFT:
-                                *(va_arg(args, ptrdiff_t*)) = symbols_printed;
-                                break;
-                            default:
-                                *(va_arg(args, signed int*)) = symbols_printed;
-                                break;
-                        }
-                        break;
-                    case '%': // print a '%'
-                        snputc(s, n, &current_size, '%');
-                        symbols_printed++;
-                        break;
-                    default: // ignore invalid spec
-                        break;
-                }
-
-                if (flags_extra) {
-                    switch (radix) {
-                    case 16:
-                        snputc(s, n, &current_size, '0');
-                        snputc(s, n, &current_size, upper ? 'X' : 'x');
-                        symbols_printed += 2;
-                        width -= 2;
-                        if (width < 0)
-                            width = 0;
-                        break;
-                    case 8:
-                        snputc(s, n, &current_size, '0');
-                        symbols_printed++;
-                        width--;
-                        if (width < 0)
-                            width = 0;
-                        break;
-                    default:
-                        break;
-                    }
-                }
-
-
-                // actually do the printing
-                if (number) {
-                    if (floating) {
-                        (void)use_shortest;
-                        (void)scientific;
-                        assert(false);
-                    }
-                    else {
-                        if (sign) {
-                            int64_t num = 0;
-                            switch (len) {
-                                case (int)PRINTF_LENGTH::L_CHAR:
-                                case (int)PRINTF_LENGTH::L_SHORT:
-                                    num = va_arg(args, signed int);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_LONG:
-                                    num = va_arg(args, signed long int);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_LONG_LONG:
-                                    num = va_arg(args, signed long long int);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_INTMAX:
-                                    num = va_arg(args, intmax_t);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_SIZET:
-                                    num = va_arg(args, size_t);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_PTRDIFFT:
-                                    num = va_arg(args, ptrdiff_t);
-                                    break;
-                                default:
-                                    num = va_arg(args, signed int);
-                                    break;
-                            }
-                            symbols_printed += snprintf_int(s, n, &current_size, num, force_sign, add_blank, max(width, precision), precision, radix, zero_pad, left_justify, upper);
-                        }
-                        else {
-                            uint64_t num = 0;
-                            switch (len) {
-                                case (int)PRINTF_LENGTH::L_CHAR:
-                                case (int)PRINTF_LENGTH::L_SHORT:
-                                    num = va_arg(args, unsigned int);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_LONG:
-                                    num = va_arg(args, unsigned long int);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_LONG_LONG:
-                                    num = va_arg(args, unsigned long long int);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_INTMAX:
-                                    num = va_arg(args, uintmax_t);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_SIZET:
-                                    num = va_arg(args, size_t);
-                                    break;
-                                case (int)PRINTF_LENGTH::L_PTRDIFFT:
-                                    num = va_arg(args, ptrdiff_t);
-                                    break;
-                                default:
-                                    num = va_arg(args, unsigned int);
-                                    break;
-                            }
-                            symbols_printed += snprintf_uint(s, n, &current_size, max(width, precision), precision, num, radix, zero_pad, left_justify, upper);
-                        }
-                    }
-                }
-
-                mode = (int)PRINTF_MODES::NORMAL;
-                radix = 10;
-                len = (int)PRINTF_LENGTH::L_NORMAL;
-                sign = false;
-                left_justify = false;
-                force_sign = false;
-                add_blank = false;
-                flags_extra = false;
-                zero_pad = false;
-                number = false;
-                upper = false;
-                floating = false;
-                use_shortest = false;
-                scientific = false;
-                width = 0;
-                precision = -1;
+        case (int)PRINTF_MODES::NORMAL:
+            switch (c) {
+            case '%':
+                mode = (int)PRINTF_MODES::FLAGS;
                 gotoNextChar = true;
                 break;
             default:
-                return -1; // invalid mode
+                snputc(s, n, &current_size, c);
+                gotoNextChar = true;
+                symbols_printed++;
+                break;
+            }
+            break;
+        case (int)PRINTF_MODES::FLAGS:
+            switch (c) {
+            case '-':
+                left_justify = true;
+                gotoNextChar = true;
+                break;
+            case '+':
+                force_sign = true;
+                gotoNextChar = true;
+                break;
+            case ' ':
+                add_blank = true;
+                gotoNextChar = true;
+                break;
+            case '#':
+                flags_extra = true;
+                gotoNextChar = true;
+                break;
+            case '0':
+                zero_pad = true;
+                gotoNextChar = true;
+                break;
+            default:
+                gotoNextChar = false;
+                mode = (int)PRINTF_MODES::WIDTH;
+                break;
+            }
+            break;
+        case (int)PRINTF_MODES::WIDTH:
+            if (c == '*') {
+                width = va_arg(args, int);
+                mode = (int)PRINTF_MODES::LEN;
+                gotoNextChar = true;
+                break;
+            }
+            else if (c >= '0' && c <= '9') {
+                width *= 10;
+                width += c - '0';
+                gotoNextChar = true;
+                break;
+            }
+            else {
+                mode = (int)PRINTF_MODES::LEN;
+                gotoNextChar = false;
+                break;
+            }
+        case (int)PRINTF_MODES::PREC:
+            if (c == '*') {
+                precision = va_arg(args, int);
+                mode = (int)PRINTF_MODES::LEN;
+                gotoNextChar = true;
+                break;
+            }
+            else if (c >= '0' && c <= '9') {
+                precision *= 10;
+                precision += c - '0';
+                gotoNextChar = true;
+                break;
+            }
+            else {
+                mode = (int)PRINTF_MODES::LEN;
+                gotoNextChar = false;
+                break;
+            }
+        case (int)PRINTF_MODES::LEN:
+            switch (c) {
+            case '.':
+                if (precision == -1) { // prevent against invalid position of precision
+                    mode = (int)PRINTF_MODES::PREC;
+                    gotoNextChar = true;
+                    precision = 0;
+                    break;
+                }
+                assert(false);
+                break;
+            case 'h':
+                if (len == (int)PRINTF_LENGTH::L_SHORT)
+                    len = (int)PRINTF_LENGTH::L_CHAR;
+                else
+                    len = (int)PRINTF_LENGTH::L_SHORT;
+                gotoNextChar = true;
+                break;
+            case 'l':
+                if (len == (int)PRINTF_LENGTH::L_LONG)
+                    len = (int)PRINTF_LENGTH::L_LONG_LONG;
+                else
+                    len = (int)PRINTF_LENGTH::L_LONG;
+                gotoNextChar = true;
+                break;
+            case 'j':
+                len = (int)PRINTF_LENGTH::L_INTMAX;
+                gotoNextChar = true;
+                break;
+            case 'z':
+                len = (int)PRINTF_LENGTH::L_SIZET;
+                gotoNextChar = true;
+                break;
+            case 't':
+                len = (int)PRINTF_LENGTH::L_PTRDIFFT;
+                gotoNextChar = true;
+                break;
+            case 'L':
+                len = (int)PRINTF_LENGTH::L_LDOUB;
+                gotoNextChar = true;
+                break;
+            default:
+                mode = (int)PRINTF_MODES::SPEC;
+                gotoNextChar = false;
+                break;
+            }
+            break;
+        case (int)PRINTF_MODES::SPEC:
+            switch (c) {
+            case 'd': // signed decimal
+            case 'i':
+                radix = 10;
+                number = true;
+                sign = true;
+                floating = false;
+                break;
+            case 'u': // unsigned decimal
+                radix = 10;
+                number = true;
+                sign = false;
+                floating = false;
+                break;
+            case 'o': // unsigned octal
+                radix = 8;
+                number = true;
+                sign = false;
+                floating = false;
+                break;
+            case 'p': // pointer address
+                len = (int)PRINTF_LENGTH::L_LONG;
+                radix = 16;
+                number = true;
+                sign = false;
+                upper = false;
+                floating = false;
+                break;
+            case 'x': // unsigned hex (lowercase)
+                radix = 16;
+                number = true;
+                sign = false;
+                upper = false;
+                floating = false;
+                break;
+            case 'X': // unsigned hex (uppercase)
+                radix = 16;
+                number = true;
+                sign = false;
+                upper = true;
+                floating = false;
+                break;
+            case 'f': // decimal floating point (lowercase)
+                radix = 10;
+                number = true;
+                sign = true;
+                upper = false;
+                floating = true;
+                break;
+            case 'F': // decimal floating point (uppercase)
+                radix = 10;
+                number = true;
+                sign = true;
+                upper = true;
+                floating = true;
+                break;
+            case 'e': // scientific notation (lowercase)
+                radix = 10;
+                number = true;
+                sign = true;
+                floating = true;
+                upper = false;
+                scientific = true;
+                break;
+            case 'E': // scientific notation (uppercase)
+                radix = 10;
+                number = true;
+                sign = true;
+                floating = true;
+                upper = true;
+                scientific = true;
+                break;
+            case 'g': // choose 'f' or 'e', whatever is shorter
+                radix = 10;
+                number = true;
+                floating = true;
+                upper = false;
+                use_shortest = true;
+                sign = true;
+                break;
+            case 'G': // choose 'F' or 'E', whatever is shorter
+                radix = 10;
+                number = true;
+                floating = true;
+                upper = true;
+                use_shortest = true;
+                sign = true;
+                break;
+            case 'a': // Hex floating point (lowercase)
+                radix = 16;
+                upper = false;
+                floating = true;
+                sign = true;
+                number = true;
+                break;
+            case 'A': // Hex floating point (uppercase)
+                radix = 16;
+                upper = true;
+                floating = true;
+                sign = true;
+                number = true;
+                break;
+            case 'c': // character
+                snputc(s, n, &current_size, va_arg(args, int /* char is promoted to int */));
+                symbols_printed++;
+                break;
+            case 's': { // string.
+                const char* str = va_arg(args, const char*);
+                uint64_t j = 0;
+                char c2 = str[j];
+                while (c2 != 0) {
+                    if (precision > 0 && j >= (unsigned int)precision)
+                        break;
+                    snputc(s, n, &current_size, c2);
+                    symbols_printed++;
+                    j++;
+                    c2 = str[j];
+                    width--;
+                }
+                for (int j = 0; j < width; j++) {
+                    snputc(s, n, &current_size, ' ');
+                    symbols_printed++;
+                }
+                break;
+            }
+            case 'n': // send symbols_printed to va_arg
+                switch (len) {
+                case (int)PRINTF_LENGTH::L_CHAR:
+                    *(va_arg(args, signed char*)) = symbols_printed;
+                    break;
+                case (int)PRINTF_LENGTH::L_SHORT:
+                    *(va_arg(args, signed short int*)) = symbols_printed;
+                    break;
+                case (int)PRINTF_LENGTH::L_LONG:
+                    *(va_arg(args, signed long int*)) = symbols_printed;
+                    break;
+                case (int)PRINTF_LENGTH::L_LONG_LONG:
+                    *(va_arg(args, signed long long int*)) = symbols_printed;
+                    break;
+                case (int)PRINTF_LENGTH::L_INTMAX:
+                    *(va_arg(args, intmax_t*)) = symbols_printed;
+                    break;
+                case (int)PRINTF_LENGTH::L_SIZET:
+                    *(va_arg(args, size_t*)) = symbols_printed;
+                    break;
+                case (int)PRINTF_LENGTH::L_PTRDIFFT:
+                    *(va_arg(args, ptrdiff_t*)) = symbols_printed;
+                    break;
+                default:
+                    *(va_arg(args, signed int*)) = symbols_printed;
+                    break;
+                }
+                break;
+            case '%': // print a '%'
+                snputc(s, n, &current_size, '%');
+                symbols_printed++;
+                break;
+            default: // ignore invalid spec
+                break;
+            }
+
+            if (flags_extra) {
+                switch (radix) {
+                case 16:
+                    snputc(s, n, &current_size, '0');
+                    snputc(s, n, &current_size, upper ? 'X' : 'x');
+                    symbols_printed += 2;
+                    width -= 2;
+                    if (width < 0)
+                        width = 0;
+                    break;
+                case 8:
+                    snputc(s, n, &current_size, '0');
+                    symbols_printed++;
+                    width--;
+                    if (width < 0)
+                        width = 0;
+                    break;
+                default:
+                    break;
+                }
+            }
+
+
+            // actually do the printing
+            if (number) {
+                if (floating) {
+                    (void)use_shortest;
+                    (void)scientific;
+                    assert(false);
+                }
+                else {
+                    if (sign) {
+                        int64_t num = 0;
+                        switch (len) {
+                        case (int)PRINTF_LENGTH::L_CHAR:
+                        case (int)PRINTF_LENGTH::L_SHORT:
+                            num = va_arg(args, signed int);
+                            break;
+                        case (int)PRINTF_LENGTH::L_LONG:
+                            num = va_arg(args, signed long int);
+                            break;
+                        case (int)PRINTF_LENGTH::L_LONG_LONG:
+                            num = va_arg(args, signed long long int);
+                            break;
+                        case (int)PRINTF_LENGTH::L_INTMAX:
+                            num = va_arg(args, intmax_t);
+                            break;
+                        case (int)PRINTF_LENGTH::L_SIZET:
+                            num = va_arg(args, size_t);
+                            break;
+                        case (int)PRINTF_LENGTH::L_PTRDIFFT:
+                            num = va_arg(args, ptrdiff_t);
+                            break;
+                        default:
+                            num = va_arg(args, signed int);
+                            break;
+                        }
+                        symbols_printed += snprintf_int(s, n, &current_size, num, force_sign, add_blank, max(width, precision), precision, radix, zero_pad, left_justify, upper);
+                    }
+                    else {
+                        uint64_t num = 0;
+                        switch (len) {
+                        case (int)PRINTF_LENGTH::L_CHAR:
+                        case (int)PRINTF_LENGTH::L_SHORT:
+                            num = va_arg(args, unsigned int);
+                            break;
+                        case (int)PRINTF_LENGTH::L_LONG:
+                            num = va_arg(args, unsigned long int);
+                            break;
+                        case (int)PRINTF_LENGTH::L_LONG_LONG:
+                            num = va_arg(args, unsigned long long int);
+                            break;
+                        case (int)PRINTF_LENGTH::L_INTMAX:
+                            num = va_arg(args, uintmax_t);
+                            break;
+                        case (int)PRINTF_LENGTH::L_SIZET:
+                            num = va_arg(args, size_t);
+                            break;
+                        case (int)PRINTF_LENGTH::L_PTRDIFFT:
+                            num = va_arg(args, ptrdiff_t);
+                            break;
+                        default:
+                            num = va_arg(args, unsigned int);
+                            break;
+                        }
+                        symbols_printed += snprintf_uint(s, n, &current_size, max(width, precision), precision, num, radix, zero_pad, left_justify, upper);
+                    }
+                }
+            }
+
+            mode = (int)PRINTF_MODES::NORMAL;
+            radix = 10;
+            len = (int)PRINTF_LENGTH::L_NORMAL;
+            sign = false;
+            left_justify = false;
+            force_sign = false;
+            add_blank = false;
+            flags_extra = false;
+            zero_pad = false;
+            number = false;
+            upper = false;
+            floating = false;
+            use_shortest = false;
+            scientific = false;
+            width = 0;
+            precision = -1;
+            gotoNextChar = true;
+            break;
+        default:
+            return -1; // invalid mode
         }
         if (gotoNextChar) {
             i++;

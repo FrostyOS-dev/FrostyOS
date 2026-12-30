@@ -405,7 +405,7 @@ int Process::RaiseSignal(int signal) {
     bool notIgnorable = signal == SIGKILL || signal == SIGSTOP || signal == SIGCONT;
     bool continued = false;
     bool isDefaultAct = addr == SIG_DFL;
-    bool shouldStop = (isDefaultAct && g_signalDefaultActions[signal] == SIGACTION_STOP) || signal == SIGSTOP;
+    bool shouldStop = (isDefaultAct && g_SignalDefaultActions[signal] == SIGACTION_STOP) || signal == SIGSTOP;
 
     m_Threads.lock();
     Thread* thread = m_MainThread;

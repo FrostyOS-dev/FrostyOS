@@ -38,7 +38,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #pragma GCC diagnostic pop
 
-AVLTree::wAVLTree<uint32_t, acpi_mcfg_allocation*> g_MCFGAllocations;
+static AVLTree::wAVLTree<uint32_t, acpi_mcfg_allocation*> g_mcfgAllocations;
 
 #define SEG_BUS_TO_KEY(seg, bus) (((uint32_t)seg << 16) | bus)
 #define SEG_FROM_KEY(key) (key >> 16)
@@ -60,9 +60,9 @@ bool InitMCFG() {
         uint64_t mapSize = (entry->address % PAGE_SIZE) + (4096 * 8 * 32 * (entry->end_bus - entry->start_bus + 1));
         g_KPageMapper->MapPages(to_HHDM(phys), phys, DIV_ROUNDUP(mapSize, PAGE_SIZE), VMM::Protection::READ_WRITE, false, VMM::CacheType::UNCACHABLE);
 
-        g_MCFGAllocations.lock();
-        g_MCFGAllocations.Insert(SEG_BUS_TO_KEY(entry->segment, entry->start_bus), entry);
-        g_MCFGAllocations.unlock();
+        g_mcfgAllocations.lock();
+        g_mcfgAllocations.Insert(SEG_BUS_TO_KEY(entry->segment, entry->start_bus), entry);
+        g_mcfgAllocations.unlock();
 
         current_size += sizeof(acpi_mcfg_allocation);
         entry = reinterpret_cast<acpi_mcfg_allocation*>(reinterpret_cast<uint64_t>(entry) + sizeof(acpi_mcfg_allocation));
@@ -80,10 +80,10 @@ bool InitMCFG() {
 }
 
 acpi_mcfg_allocation* GetMCFGAlloc(uint16_t segment, uint8_t bus) {
-    g_MCFGAllocations.lock();
-    AVLTree::wAVLTreeNode* node = g_MCFGAllocations.FindNodeOrLower(SEG_BUS_TO_KEY(segment, bus));
+    g_mcfgAllocations.lock();
+    AVLTree::wAVLTreeNode* node = g_mcfgAllocations.FindNodeOrLower(SEG_BUS_TO_KEY(segment, bus));
     bool valid = node != nullptr && SEG_FROM_KEY(node->key) == segment;
-    g_MCFGAllocations.unlock();
+    g_mcfgAllocations.unlock();
     if (!valid)
         return nullptr;
     
@@ -234,13 +234,13 @@ bool MCFG_Write32(uint32_t data, void* allocPtr, uint8_t bus, uint8_t device, ui
 }
 
 void MCFG_EnumerateBusses(FunctionRef<bool(uint16_t segment, uint8_t bus, void* alloc)> callback) {
-    g_MCFGAllocations.lock();
-    g_MCFGAllocations.forEach([&](uint32_t key, acpi_mcfg_allocation* alloc) -> bool {
+    g_mcfgAllocations.lock();
+    g_mcfgAllocations.forEach([&](uint32_t key, acpi_mcfg_allocation* alloc) -> bool {
         for (int bus = alloc->start_bus; bus <= alloc->end_bus; bus++) {
             if (!callback(SEG_FROM_KEY(key), bus, alloc))
                 return false;
         }
         return true;
     });
-    g_MCFGAllocations.unlock();
+    g_mcfgAllocations.unlock();
 }

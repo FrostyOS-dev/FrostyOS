@@ -42,10 +42,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <Memory/PMM.hpp>
 
 namespace ACPI {
-    void* g_RSDP = nullptr;
+    static void* g_rsdp = nullptr;
 
     void EarlyInit(void* RSDP) {
-        g_RSDP = from_HHDM(RSDP);
+        g_rsdp = from_HHDM(RSDP);
 
 #ifdef UACPI_BAREBONES_MODE
         
@@ -126,6 +126,6 @@ namespace ACPI {
     }
 
     void* GetRSDP() {
-        return g_RSDP;
+        return g_rsdp;
     }
 }

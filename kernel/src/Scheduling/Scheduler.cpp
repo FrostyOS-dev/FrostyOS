@@ -52,20 +52,22 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 namespace Scheduler {
 
     ProcessorState g_BSPState;
-
     AVLTree::IntrusiveTree<Process, Process::GetNodeOffset()> g_Processes;
-    spinlock_t g_processLock;
 
-    Process g_IdleProcess(ProcessMode::KERNEL, nullptr, 0);
-    uint64_t g_LastPID = 0;
-    uint64_t g_LastTID = 0;
-    uint64_t g_isRunning = 0;
-    spinlock_t g_ProcessorsLock = SPINLOCK_DEFAULT_VALUE;
-    spinlock_t g_StealLock = SPINLOCK_DEFAULT_VALUE;
-    uint64_t g_processorCount = 1;
+    namespace {
+        spinlock_t g_processLock;
 
-    ThreadList g_deadThreads;
-    Semaphore g_deadThreadsSemaphore(0, 1);
+        Process g_idleProcess(ProcessMode::KERNEL, nullptr, 0);
+        uint64_t g_lastPID = 0;
+        uint64_t g_lastTID = 0;
+        uint64_t g_isRunning = 0;
+        spinlock_t g_processorsLock = SPINLOCK_DEFAULT_VALUE;
+        spinlock_t g_stealLock = SPINLOCK_DEFAULT_VALUE;
+        uint64_t g_processorCount = 1;
+
+        ThreadList g_deadThreads;
+        Semaphore g_deadThreadsSemaphore(0, 1);
+    }
 
     void LockProcessList() {
         spinlock_acquire_int(&g_processLock);
@@ -109,7 +111,7 @@ namespace Scheduler {
         // use BSP state as a list head
         ProcessorState* head = &g_BSPState;
 
-        spinlock_acquire(&g_ProcessorsLock);
+        spinlock_acquire(&g_processorsLock);
 
         while (head->next != nullptr)
             head = head->next;
@@ -128,26 +130,26 @@ namespace Scheduler {
 
         g_processorCount++;
 
-        spinlock_release(&g_ProcessorsLock);
+        spinlock_release(&g_processorsLock);
     }
 
     ProcessorState* GetProcessor(uint64_t id) {
-        spinlock_acquire(&g_ProcessorsLock);
+        spinlock_acquire(&g_processorsLock);
         ProcessorState* head = &g_BSPState;
         while (head != nullptr) {
             if (head->id == id) {
-                spinlock_release(&g_ProcessorsLock);
+                spinlock_release(&g_processorsLock);
                 return head;
             }
             head = head->next;
         }
-        spinlock_release(&g_ProcessorsLock);
+        spinlock_release(&g_processorsLock);
         return nullptr;
     }
 
     void RemoveProcessor(uint64_t id) {
         ProcessorState* head = &g_BSPState;
-        spinlock_acquire(&g_ProcessorsLock);
+        spinlock_acquire(&g_processorsLock);
         while (head != nullptr) {
             if (head->id == id) {
                 if (head->prev != nullptr)
@@ -155,12 +157,12 @@ namespace Scheduler {
                 if (head->next != nullptr)
                     head->next->prev = head->prev;
                 g_processorCount--;
-                spinlock_release(&g_ProcessorsLock);
+                spinlock_release(&g_processorsLock);
                 return;
             }
             head = head->next;
         }
-        spinlock_release(&g_ProcessorsLock);
+        spinlock_release(&g_processorsLock);
     }
 
     uint64_t GetProcessorCount() {
@@ -169,7 +171,7 @@ namespace Scheduler {
 
     void AddProcess(Process* process, Process* inheritCTTYFrom) {
         if (process->GetPID() < 0) {
-            process->SetPID(__atomic_fetch_add(&g_LastPID, 1, __ATOMIC_ACQ_REL));
+            process->SetPID(__atomic_fetch_add(&g_lastPID, 1, __ATOMIC_ACQ_REL));
             if (process->GetPGID() == -1) {
                 process->SetPGID(process->GetPID());
                 process->SetSID(process->GetPID());
@@ -208,7 +210,7 @@ namespace Scheduler {
     }
 
     uint64_t AssignTID() {
-        return __atomic_fetch_add(&g_LastTID, 1, __ATOMIC_ACQ_REL);
+        return __atomic_fetch_add(&g_lastTID, 1, __ATOMIC_ACQ_REL);
     }
 
     bool CanSignalProcess(Process* sender, Process* target, int signal) {
@@ -466,9 +468,9 @@ namespace Scheduler {
             return;
 
         if (state->id == g_BSPState.id)
-            g_IdleProcess.SetVMM(VMM::g_KVMM);
+            g_idleProcess.SetVMM(VMM::g_KVMM);
 
-        Thread* thread = new Thread({IdleTask, nullptr}, &g_IdleProcess, AssignTID());
+        Thread* thread = new Thread({IdleTask, nullptr}, &g_idleProcess, AssignTID());
         if (!thread->Init()) {
             delete thread;
             return;
@@ -742,7 +744,7 @@ namespace Scheduler {
     }
 
     Thread* StealThreadFromOther(ProcessorState* current, int* niceOut) {
-        spinlock_acquire(&g_StealLock);
+        spinlock_acquire(&g_stealLock);
         ProcessorState* state;
         for (state = &g_BSPState; state != nullptr; state = state->next) {
             if (state->id == current->id)
@@ -775,12 +777,12 @@ namespace Scheduler {
                 Thread* t2 = state->threads[nice].popFront();
                 assert(t2 == thread);
                 state->threads[nice].unlock();
-                spinlock_release(&g_StealLock);
+                spinlock_release(&g_stealLock);
                 return thread;
             } else if (nice >= 0)
                 state->threads[nice].unlock();
         }
-        spinlock_release(&g_StealLock);
+        spinlock_release(&g_stealLock);
         return nullptr;
     }
 

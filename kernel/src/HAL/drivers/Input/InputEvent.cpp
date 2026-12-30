@@ -589,7 +589,7 @@ namespace Input {
     }
 
 
-    KeyboardInputSource* g_KBDInputSource = nullptr;
+    KeyboardInputSource* g_kbdInputSource = nullptr;
 
     bool InitTTYEvents() {
         if (g_EventManager == nullptr || g_KTTY == nullptr)
@@ -601,7 +601,7 @@ namespace Input {
         });
         if (s == UINT64_MAX)
             return false;
-        g_KBDInputSource = new KeyboardInputSource(s);
+        g_kbdInputSource = new KeyboardInputSource(s);
         return true;
     }
 

@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2022-2023  Frosty515
+Copyright (©) 2022-2026  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -19,7 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <util.h>
 
 // Faster assembly alternatives for memset, memcpy and memcmp_b are used on x86_64 when KASAN is off
-#if !(defined(__x86_64__)) || _FROSTYOS_ENABLE_KASAN
+#if !(defined(__x86_64__)) || defined(_FROSTYOS_ENABLE_KASAN)
 
 void* memset(void* dst, const uint8_t value, const size_t n) {
     uint8_t* d = (uint8_t*)dst;
