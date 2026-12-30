@@ -87,7 +87,7 @@ namespace LinkedList {
         SimpleLinkedList(bool vmm = false)
             : m_count(0), m_start(nullptr), m_vmm(vmm) {}
         ~SimpleLinkedList() {
-            for (uint64_t i = 0; i < m_count; i++)
+            while (m_count > 0)
                 remove((uint64_t)0);
         }
 
@@ -242,7 +242,7 @@ namespace LinkedList {
         RearInsertLinkedList(bool vmm = false)
             : m_count(0), m_start(nullptr), m_end(nullptr), m_vmm(vmm), m_lock() {}
         ~RearInsertLinkedList() {
-            for (uint64_t i = 0; i < m_count; i++)
+            while (m_count > 0)
                 remove((uint64_t)0);
             m_count = 0;
         }
