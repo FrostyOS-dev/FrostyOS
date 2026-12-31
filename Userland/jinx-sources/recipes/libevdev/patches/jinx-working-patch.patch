@@ -1,0 +1,142 @@
+diff --git libevdev-clean/libevdev/libevdev.c libevdev-workdir/libevdev/libevdev.c
+index e1c33ea..e305989 100644
+--- libevdev-clean/libevdev/libevdev.c
++++ libevdev-workdir/libevdev/libevdev.c
+@@ -12,6 +12,7 @@
+ #include <stdint.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <sys/ioctl.h>
+ #include <unistd.h>
+ 
+ #include "libevdev-int.h"
+@@ -565,10 +566,14 @@ libevdev_upload_ff_effect(struct libevdev *dev, struct ff_effect *effect)
+ 	if (!libevdev_has_event_type(dev, EV_FF))
+ 		return -EINVAL;
+ 
++#ifdef EVIOCSFF
+ 	if (ioctl(libevdev_get_fd(dev), EVIOCSFF, effect) < 0)
+ 		return -errno;
+ 
+ 	return 0;
++#else
++	return -ENOSYS;
++#endif
+ }
+ 
+ LIBEVDEV_EXPORT int
+@@ -577,10 +582,14 @@ libevdev_remove_ff_effect(struct libevdev *dev, short effect_id)
+ 	if (!libevdev_has_event_type(dev, EV_FF))
+ 		return -EINVAL;
+ 
++#ifdef EVIOCRMFF
+ 	if (ioctl(libevdev_get_fd(dev), EVIOCRMFF, effect_id) < 0)
+ 		return -errno;
+ 
+ 	return 0;
++#else
++	return -ENOSYS;
++#endif
+ }
+ 
+ static int
+diff --git libevdev-clean/libevdev/libevdev.h libevdev-workdir/libevdev/libevdev.h
+index 1f23f6c..15a0e62 100644
+--- libevdev-clean/libevdev/libevdev.h
++++ libevdev-workdir/libevdev/libevdev.h
+@@ -33,6 +33,9 @@ extern "C" {
+ #include <linux/input.h>
+ #include <stdarg.h>
+ 
++/* Not every linux/input.h has force feedback */
++struct ff_effect;
++
+ #define LIBEVDEV_ATTRIBUTE_PRINTF(_format, _args) __attribute__ ((format (printf, _format, _args)))
+ 
+ /**
+diff --git libevdev-clean/meson.build libevdev-workdir/meson.build
+index 6f55b71..18311a4 100644
+--- libevdev-clean/meson.build
++++ libevdev-workdir/meson.build
+@@ -11,7 +11,16 @@ dir_src         = dir_root / 'libevdev'
+ dir_src_test    = dir_root / 'test'
+ 
+ # Include directories
+-includes_include = include_directories('include')
++# With -Dkernel-headers the bundled headers stay out of the include path, so
++# <linux/input.h> is the one from the sysroot.
++kernel_headers = get_option('kernel-headers')
++if kernel_headers != ''
++	includes_include = []
++	dir_input_headers = kernel_headers
++else
++	includes_include = include_directories('include')
++	dir_input_headers = dir_root / 'include' / 'linux' / host_machine.system()
++endif
+ 
+ # DO NOT MODIFY THIS
+ # Use symbol versioning instead.
+@@ -40,8 +49,12 @@ pkgconfig = import('pkgconfig')
+ dep_lm = cc.find_library('m')
+ dep_rt = cc.find_library('rt')
+ 
+-input_h = dir_root / 'include' / 'linux' / host_machine.system() / 'input.h'
+-input_event_codes_h = dir_root / 'include' / 'linux' / host_machine.system() / 'input-event-codes.h'
++if kernel_headers != ''
++	cc.has_header('linux/input.h', required: true)
++endif
++
++input_h = dir_input_headers / 'input.h'
++input_event_codes_h = dir_input_headers / 'input-event-codes.h'
+ 
+ # event-names.h
+ make_event_names = find_program('libevdev/make-event-names.py')
+@@ -53,20 +66,23 @@ event_names_h = configure_file(input: 'libevdev/libevdev.h',
+ 
+ # libevdev.so
+ install_headers('libevdev/libevdev.h',
+-		'libevdev/libevdev-uinput.h',
+ 		subdir: 'libevdev-1.0/libevdev')
+ src_libevdev = [event_names_h] + files(
+ 	'libevdev/libevdev.h',
+ 	'libevdev/libevdev-int.h',
+ 	'libevdev/libevdev-util.h',
+-	'libevdev/libevdev-uinput.c',
+-	'libevdev/libevdev-uinput.h',
+-	'libevdev/libevdev-uinput-int.h',
+ 	'libevdev/libevdev.c',
+ 	'libevdev/libevdev-names.c',
+-	'include/linux/input.h',
+-	'include/linux/uinput.h',
+ )
++if get_option('uinput')
++	install_headers('libevdev/libevdev-uinput.h',
++			subdir: 'libevdev-1.0/libevdev')
++	src_libevdev += files(
++		'libevdev/libevdev-uinput.c',
++		'libevdev/libevdev-uinput.h',
++		'libevdev/libevdev-uinput-int.h',
++	)
++endif
+ 
+ mapfile = dir_src / 'libevdev.sym'
+ version_flag = '-Wl,--version-script,@0@'.format(mapfile)
+diff --git libevdev-clean/meson_options.txt libevdev-workdir/meson_options.txt
+index b5ab669..523101f 100644
+--- libevdev-clean/meson_options.txt
++++ libevdev-workdir/meson_options.txt
+@@ -10,6 +10,14 @@ option('documentation',
+        type: 'feature',
+        value: 'enabled',
+        description: 'Build the documentation')
++option('uinput',
++       type: 'boolean',
++       value: true,
++       description: 'Build the libevdev-uinput API (needs linux/uinput.h)')
++option('kernel-headers',
++       type: 'string',
++       value: '',
++       description: 'Directory with the target\'s linux/input.h and linux/input-event-codes.h, used instead of the bundled copies')
+ option('coverity',
+        type: 'boolean',
+        value: false,

@@ -21,4 +21,5 @@ build() {
 
 package() {
     DESTDIR=${dest_dir} ninja install
+    install -m644 -D ${recipe_dir}/xorg.conf ${dest_dir}/etc/X11/xorg.conf
 }

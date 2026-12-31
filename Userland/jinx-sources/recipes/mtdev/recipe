@@ -1,0 +1,25 @@
+name=mtdev
+version=1.1.7
+revision=1
+tarball_url="https://bitmath.org/code/mtdev/mtdev-${version}.tar.gz"
+tarball_sha512=b2dab6616c6d18efab8294a8b71d38b82a9af97cb73d966b01db4c01776aa6f38b68225e15c3441267b21bc6299cf339ececca9a2a49f062f5eebd9d2bfebf6c
+source_hostdeps="autoconf automake libtool pkgconfig"
+imagedeps="gcc"
+hostdeps="xgcc xbinutils pkgconfig automake autoconf"
+deps="base xorg-server"
+
+prepare() {
+    autoreconf -fiv
+}
+
+configure() {
+    ${source_dir}/configure --prefix=${prefix} --host=x86_64-frostyos --disable-static
+}
+
+build() {
+    make SUBDIRS=src -j${parallelism}
+}
+
+package() {
+    make SUBDIRS=src DESTDIR=${dest_dir} install
+}

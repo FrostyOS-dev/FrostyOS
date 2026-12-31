@@ -1,0 +1,16 @@
+diff --git mtdev-clean/src/common.h mtdev-workdir/src/common.h
+index 80a3d6e..463cc04 100644
+--- mtdev-clean/src/common.h
++++ mtdev-workdir/src/common.h
+@@ -33,9 +33,10 @@
+ 
+ #include <mtdev-mapping.h>
+ #include <mtdev-plumbing.h>
+-#include <malloc.h>
++#include <stdlib.h>
+ #include <string.h>
+ #include <errno.h>
++#include <sys/ioctl.h>
+ 
+ #define DIM_FINGER 32
+ #define DIM2_FINGER (DIM_FINGER * DIM_FINGER)

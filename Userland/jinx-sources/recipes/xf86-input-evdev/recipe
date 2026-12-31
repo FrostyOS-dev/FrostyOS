@@ -1,0 +1,25 @@
+name=xf86-input-evdev
+version=2.11.0
+revision=1
+tarball_url="https://www.x.org/pub/individual/driver/xf86-input-evdev-${version}.tar.xz"
+tarball_sha512=ccd3727d9726565259a81db1c238aba7e414292c3f91e182c048845ac3caf1705c2b16ff1775f3b35ecb3b7088903257085bc90a20265641ccde05b2fc6966df
+source_hostdeps="autoconf automake libtool pkgconfig xorg-util-macros"
+imagedeps="gcc"
+hostdeps="xgcc xbinutils pkgconfig automake autoconf xorg-util-macros libtool"
+deps="base xorg-server libevdev mtdev"
+
+prepare() {
+    autoreconf -fiv
+}
+
+configure() {
+    ${source_dir}/configure --prefix=${prefix} --host=x86_64-frostyos --disable-static
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    make DESTDIR=${dest_dir} install
+}
