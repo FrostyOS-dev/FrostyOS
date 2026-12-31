@@ -1,0 +1,26 @@
+name=libfontenc
+version=1.1.10
+revision=1
+tarball_url="https://www.x.org/pub/individual/lib/libfontenc-${version}.tar.xz"
+tarball_sha512=5908e6a68cdf2af2078454086f408ccff82d08ca7b9a49213d7a1fd6fbd5682742bd000b354e961d1be0654ab73fd59707bdcb4f1b9e19743e2e8fd1b9806e71
+source_hostdeps="autoconf automake libtool pkgconfig xorg-util-macros xorg-font-util"
+imagedeps="gcc"
+hostdeps="xgcc xbinutils pkgconfig xorg-util-macros"
+deps="base zlib xorgproto"
+
+prepare() {
+    sed -i 's/AC_PREREQ(\[2\.70\])/AC_PREREQ([2.69])/' configure.ac
+    autoreconf -fiv
+}
+
+configure() {
+    ${source_dir}/configure --prefix=${prefix} --host=x86_64-frostyos
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    make install DESTDIR=${dest_dir}
+}

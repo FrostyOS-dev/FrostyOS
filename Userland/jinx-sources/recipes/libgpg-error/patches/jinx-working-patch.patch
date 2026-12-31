@@ -1,0 +1,13 @@
+diff --git libgpg-error-clean/configure.ac libgpg-error-workdir/configure.ac
+index ca21703..31c4a7a 100644
+--- libgpg-error-clean/configure.ac
++++ libgpg-error-workdir/configure.ac
+@@ -635,7 +635,7 @@ if test x"$gl_use_threads" = xno; then
+   AC_MSG_NOTICE([generated src/lock-obj-pub.native.h for $host])
+ elif test x$cross_compiling = xyes; then
+   case $host in
+-    *-*-gnu* | *-*-linux-gnu* | *-*-linux-musl* | wasm*-*-emscripten)
++    *-*-gnu* | *-*-linux-gnu* | *-*-linux-musl* | wasm*-*-emscripten | *-*-frostyos*)
+     AC_CHECK_TOOL(NM, [nm])
+     if test -n "$NM"; then
+       lock_obj_h_generated=yes

@@ -1,0 +1,22 @@
+name=xkeyboard-config
+version=2.48
+revision=1
+tarball_url="https://www.x.org/pub/individual/data/xkeyboard-config/xkeyboard-config-${version}.tar.xz"
+tarball_sha512=2c24f9cca97b8863ff2e71fc3780e9c3e22e4486c80d45022e2208d559bdb40824bdb8a4037e0d5690900b6e080ddef4eacfc8bff843e04ba5ab86940f1fb6ea
+imagedeps="gcc meson ninja-build"
+hostdeps="xgcc xbinutils pkgconfig automake autoconf xorg-util-macros libtool"
+deps="base"
+
+configure() {
+    meson --cross-file ${base_dir}/frostyos.cross-file --prefix=${prefix} ${source_dir}
+}
+
+build() {
+    ninja
+}
+
+package() {
+    DESTDIR=${dest_dir} ninja install
+    install -m755 -d "${dest_dir}/var/lib/xkb"
+    touch ${dest_dir}/var/lib/xkb/.keep
+}

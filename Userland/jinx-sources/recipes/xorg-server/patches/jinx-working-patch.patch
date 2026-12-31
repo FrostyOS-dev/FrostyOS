@@ -1,0 +1,260 @@
+diff --git xorg-server-clean/Xext/shm.c xorg-server-workdir/Xext/shm.c
+index 1eed91b..c03ebf1 100644
+--- xorg-server-clean/Xext/shm.c
++++ xorg-server-workdir/Xext/shm.c
+@@ -1207,6 +1207,7 @@ static int
+ shm_tmpfile(void)
+ {
+     const char *shmdirs[] = {
++        "/dev/shm",
+         "/run/shm",
+         "/var/tmp",
+         "/tmp",
+diff --git xorg-server-clean/hw/xfree86/common/xf86Bus.c xorg-server-workdir/hw/xfree86/common/xf86Bus.c
+index fd144db..541429e 100644
+--- xorg-server-clean/hw/xfree86/common/xf86Bus.c
++++ xorg-server-workdir/hw/xfree86/common/xf86Bus.c
+@@ -556,21 +556,21 @@ xf86GetDevFromEntity(int entityIndex, int instance)
+ void
+ xf86PostProbe(void)
+ {
+-    if (fbSlotClaimed && (
+-#if (defined(__sparc__) || defined(__sparc)) && !defined(__OpenBSD__)
+-                             sbusSlotClaimed ||
+-#endif
+-#ifdef XSERVER_PLATFORM_BUS
+-                             platformSlotClaimed ||
+-#endif
+-#ifdef XSERVER_LIBPCIACCESS
+-                             pciSlotClaimed
+-#else
+-                             TRUE
+-#endif
+-        ))
+-        FatalError("Cannot run in framebuffer mode. Please specify busIDs "
+-                   "       for all framebuffer devices\n");
++//     if (fbSlotClaimed && (
++// #if (defined(__sparc__) || defined(__sparc)) && !defined(__OpenBSD__)
++//                              sbusSlotClaimed ||
++// #endif
++// #ifdef XSERVER_PLATFORM_BUS
++//                              platformSlotClaimed ||
++// #endif
++// #ifdef XSERVER_LIBPCIACCESS
++//                              pciSlotClaimed
++// #else
++//                              TRUE
++// #endif
++//         ))
++//         FatalError("Cannot run in framebuffer mode. Please specify busIDs "
++//                    "       for all framebuffer devices\n");
+ }
+ 
+ Bool
+diff --git xorg-server-clean/hw/xfree86/common/xf86Configure.c xorg-server-workdir/hw/xfree86/common/xf86Configure.c
+index 17a2457..9497554 100644
+--- xorg-server-clean/hw/xfree86/common/xf86Configure.c
++++ xorg-server-workdir/hw/xfree86/common/xf86Configure.c
+@@ -42,6 +42,8 @@
+ #include "misc.h"
+ #include "loaderProcs.h"
+ 
++#include <errno.h>
++
+ typedef struct _DevToConfig {
+     GDevRec GDev;
+     struct pci_device *pVideo;
+diff --git xorg-server-clean/hw/xfree86/common/xf86Events.c xorg-server-workdir/hw/xfree86/common/xf86Events.c
+index 395bbc7..eb4164f 100644
+--- xorg-server-clean/hw/xfree86/common/xf86Events.c
++++ xorg-server-workdir/hw/xfree86/common/xf86Events.c
+@@ -86,6 +86,8 @@
+ #include "xf86platformBus.h"
+ #include "systemd-logind.h"
+ 
++#include <errno.h>
++
+ extern void (*xf86OSPMClose) (void);
+ 
+ static void xf86VTSwitch(void);
+diff --git xorg-server-clean/hw/xfree86/common/xf86Xinput.c xorg-server-workdir/hw/xfree86/common/xf86Xinput.c
+index 8cf3f62..827c759 100644
+--- xorg-server-clean/hw/xfree86/common/xf86Xinput.c
++++ xorg-server-workdir/hw/xfree86/common/xf86Xinput.c
+@@ -852,6 +852,14 @@ xf86InputDevicePostInit(DeviceIntPtr dev)
+     return Success;
+ }
+ 
++static inline unsigned int major(dev_t dev) {
++    return ((dev >> 8) & 0xfff) | ((unsigned int)(dev >> 32) & ~0xfff);
++}
++
++static inline unsigned int minor(dev_t dev) {
++    return (dev & 0xff) | ((unsigned int)(dev >> 12) & ~0xff);
++}
++
+ static void
+ xf86stat(const char *path, int *maj, int *min)
+ {
+diff --git xorg-server-clean/hw/xfree86/drivers/Makefile.am xorg-server-workdir/hw/xfree86/drivers/Makefile.am
+index 954c9f1..7e9ca63 100644
+--- xorg-server-clean/hw/xfree86/drivers/Makefile.am
++++ xorg-server-workdir/hw/xfree86/drivers/Makefile.am
+@@ -1,8 +1,6 @@
+ SUBDIRS =
+ 
+-if XORG_DRIVER_MODESETTING
+-SUBDIRS += modesetting
+-endif
++
+ if XORG_DRIVER_INPUT_INPUTTEST
+ SUBDIRS += inputtest
+ endif
+diff --git xorg-server-clean/hw/xfree86/fbdevhw/fbdevhw.c xorg-server-workdir/hw/xfree86/fbdevhw/fbdevhw.c
+index 9c30f00..36a01c4 100644
+--- xorg-server-clean/hw/xfree86/fbdevhw/fbdevhw.c
++++ xorg-server-workdir/hw/xfree86/fbdevhw/fbdevhw.c
+@@ -9,13 +9,10 @@
+ #include "xf86Modes.h"
+ #include "xf86_OSproc.h"
+ 
+-/* pci stuff */
+-#include "xf86Pci.h"
+-
+ #include "xf86cmap.h"
+ 
+ #include "fbdevhw.h"
+-#include "fbpriv.h"
++#include <linux/fb.h>
+ #include "globals.h"
+ #include <X11/extensions/dpmsconst.h>
+ 
+@@ -259,6 +256,7 @@ fbdev2xfree_timing(struct fb_var_screeninfo *var, DisplayModePtr mode)
+ /**
+  * Try to find the framebuffer device for a given PCI device
+  */
++#if 0
+ static int
+ fbdev_open_pci(struct pci_device *pPci, char **namep)
+ {
+@@ -303,6 +301,7 @@ fbdev_open_pci(struct pci_device *pPci, char **namep)
+     xf86DrvMsg(-1, X_ERROR, "Unable to find a valid framebuffer device\n");
+     return -1;
+ }
++#endif
+ 
+ static int
+ fbdev_open(int scrnIndex, const char *dev, char **namep)
+@@ -329,6 +328,7 @@ fbdev_open(int scrnIndex, const char *dev, char **namep)
+         return -1;
+     }
+ 
++#if 0
+     /* only touch non-PCI devices on this path */
+     {
+         char buf[PATH_MAX] = {0};
+@@ -344,6 +344,7 @@ fbdev_open(int scrnIndex, const char *dev, char **namep)
+         }
+         free(sysfs_path);
+     }
++#endif
+ 
+     if (namep) {
+         if (-1 == ioctl(fd, FBIOGET_FSCREENINFO, (void *) (&fix))) {
+@@ -363,14 +364,9 @@ fbdev_open(int scrnIndex, const char *dev, char **namep)
+ /* -------------------------------------------------------------------- */
+ 
+ Bool
+-fbdevHWProbe(struct pci_device *pPci, char *device, char **namep)
++fbdevHWProbe(void *pPci, char *device, char **namep)
+ {
+-    int fd;
+-
+-    if (pPci)
+-        fd = fbdev_open_pci(pPci, namep);
+-    else
+-        fd = fbdev_open(-1, device, namep);
++    int fd = fbdev_open(-1, device, namep);
+ 
+     if (-1 == fd)
+         return FALSE;
+@@ -379,7 +375,7 @@ fbdevHWProbe(struct pci_device *pPci, char *device, char **namep)
+ }
+ 
+ Bool
+-fbdevHWInit(ScrnInfoPtr pScrn, struct pci_device *pPci, char *device)
++fbdevHWInit(ScrnInfoPtr pScrn, void *pPci, char *device)
+ {
+     fbdevHWPtr fPtr;
+ 
+@@ -387,10 +383,7 @@ fbdevHWInit(ScrnInfoPtr pScrn, struct pci_device *pPci, char *device)
+     fPtr = FBDEVHWPTR(pScrn);
+ 
+     /* open device */
+-    if (pPci)
+-        fPtr->fd = fbdev_open_pci(pPci, NULL);
+-    else
+-        fPtr->fd = fbdev_open(pScrn->scrnIndex, device, NULL);
++    fPtr->fd = fbdev_open(pScrn->scrnIndex, device, NULL);
+     if (-1 == fPtr->fd) {
+         xf86DrvMsg(pScrn->scrnIndex, X_ERROR,
+                    "Failed to open framebuffer device, consult warnings"
+diff --git xorg-server-clean/hw/xfree86/fbdevhw/fbdevhw.h xorg-server-workdir/hw/xfree86/fbdevhw/fbdevhw.h
+index 4984ccf..bb3e2f8 100644
+--- xorg-server-clean/hw/xfree86/fbdevhw/fbdevhw.h
++++ xorg-server-workdir/hw/xfree86/fbdevhw/fbdevhw.h
+@@ -16,9 +16,9 @@ extern _X_EXPORT void fbdevHWFreeRec(ScrnInfoPtr pScrn);
+ 
+ extern _X_EXPORT int fbdevHWGetFD(ScrnInfoPtr pScrn);
+ 
+-extern _X_EXPORT Bool fbdevHWProbe(struct pci_device *pPci, char *device,
++extern _X_EXPORT Bool fbdevHWProbe(void *pPci, char *device,
+                                    char **namep);
+-extern _X_EXPORT Bool fbdevHWInit(ScrnInfoPtr pScrn, struct pci_device *pPci,
++extern _X_EXPORT Bool fbdevHWInit(ScrnInfoPtr pScrn, void *pPci,
+                                   char *device);
+ 
+ extern _X_EXPORT char *fbdevHWGetName(ScrnInfoPtr pScrn);
+diff --git xorg-server-clean/hw/xfree86/fbdevhw/meson.build xorg-server-workdir/hw/xfree86/fbdevhw/meson.build
+index f3146f3..31a6ada 100644
+--- xorg-server-clean/hw/xfree86/fbdevhw/meson.build
++++ xorg-server-workdir/hw/xfree86/fbdevhw/meson.build
+@@ -1,8 +1,8 @@
+-if host_machine.system() == 'linux'
++# if host_machine.system() == 'linux'
+     srcs_fbdevhw = 'fbdevhw.c'
+-else
+-    srcs_fbdevhw = 'fbdevhwstub.c'
+-endif
++# else
++#     srcs_fbdevhw = 'fbdevhwstub.c'
++# endif
+ 
+ shared_module('fbdevhw',
+     srcs_fbdevhw,
+diff --git xorg-server-clean/hw/xfree86/os-support/shared/posix_tty.c xorg-server-workdir/hw/xfree86/os-support/shared/posix_tty.c
+index 0cb9788..062e36c 100644
+--- xorg-server-clean/hw/xfree86/os-support/shared/posix_tty.c
++++ xorg-server-workdir/hw/xfree86/os-support/shared/posix_tty.c
+@@ -62,6 +62,9 @@
+ #include "xf86Priv.h"
+ #include "xf86_OSlib.h"
+ 
++#include <errno.h>
++#include <termios.h>
++
+ static int
+ GetBaud(int baudrate)
+ {
+diff --git xorg-server-clean/hw/xfree86/os-support/xf86_OSlib.h xorg-server-workdir/hw/xfree86/os-support/xf86_OSlib.h
+index 159c806..19faf92 100644
+--- xorg-server-clean/hw/xfree86/os-support/xf86_OSlib.h
++++ xorg-server-workdir/hw/xfree86/os-support/xf86_OSlib.h
+@@ -79,6 +79,7 @@
+ #include <stdio.h>
+ #include <ctype.h>
+ #include <stddef.h>
++#include <errno.h>
+ 
+ /**************************************************************************/
+ /* SYSV386 (SVR3, SVR4), including Solaris                                */

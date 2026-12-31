@@ -1,0 +1,24 @@
+name=xorg-server
+version=21.1.26
+revision=1
+tarball_url="https://www.x.org/pub/individual/xserver/xorg-server-${version}.tar.xz"
+tarball_sha512=dbf13bcfc3f6bcc0d2ad201d993003d0f4e583f1eae8e39f9a4c13418ac1ce459ba3f1f79a060b98f6731839048e1962b2f03e6aaf1b03b3fa83bdfc01eddd86
+imagedeps="meson ninja-build build-essential"
+hostdeps="xgcc xbinutils pkgconfig autoconf automake libtool xorg-util-macros xtrans xorg-font-util"
+deps="base freetype libgcrypt libxcb libxcvt libxfont2 libxkbfile pixman xorg-font-util xorg-xkbcomp xorgproto xtrans"
+
+configure() {
+    # These default to pkg-config variables, which come back prefixed with the build-time sysroot
+    local fontroot=${prefix}/share/fonts/X11
+    local fontpath=${fontroot}/misc,${fontroot}/TTF,${fontroot}/OTF,${fontroot}/Type1,${fontroot}/100dpi,${fontroot}/75dpi
+
+    meson setup --cross-file=${base_dir}/frostyos.cross-file --prefix=${prefix} --localstatedir=/var -Dpciaccess=false -Dint10=false -Dvgahw=false -Dxephyr=false -Dxnest=false -Ddrm=false -Ddri1=false -Ddri2=false -Ddri3=false -Dglamor=false -Dglx=false -Dudev=false -Dudev_kms=false -Dsystemd_logind=false -Dhal=false -Dxdmcp=false -Dxdm-auth-1=false -Dsecure-rpc=false -Dxkb_dir=${prefix}/share/X11/xkb -Dxkb_bin_dir=${prefix}/bin -Dxkb_output_dir=/var/lib/xkb -Ddefault_font_path=${fontpath} ${source_dir}
+}
+
+build() {
+    ninja
+}
+
+package() {
+    DESTDIR=${dest_dir} ninja install
+}

@@ -1,0 +1,25 @@
+name=xf86-video-fbdev
+version=0.5.1
+revision=1
+tarball_url="https://www.x.org/pub/individual/driver/xf86-video-fbdev-${version}.tar.xz"
+tarball_sha512=ab345d796fb6a404c44a5caec31497fd36dce8882befad644b3f6fac1969c0a4ba9243e911e86a29a149ee7b0847ba676a28a49e15f1789238f2726b9dcea1a8
+source_hostdeps="autoconf automake libtool pkgconfig xorg-util-macros"
+imagedeps="gcc"
+hostdeps="xgcc xbinutils pkgconfig automake autoconf xorg-util-macros libtool"
+deps="base xorg-server"
+
+prepare() {
+    autoreconf -fiv
+}
+
+configure() {
+    SYSROOT=${sysroot} ${source_dir}/configure --prefix=${prefix} --host=x86_64-frostyos --disable-static --disable-pciaccess
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    make DESTDIR=${dest_dir} install
+}

@@ -1,0 +1,20 @@
+name=zlib
+version=1.4
+revision=1
+tarball_url="https://github.com/madler/zlib/releases/download/v${version}/zlib-${version}.tar.xz"
+tarball_sha512=c6701ef216f2ea451056466794c520df62af0a7ddf57c907c3263678dc625f3d6466e0187106dec0d7721ad6fc6cf105e0f93a4cac82fbcc2ba919eebd29c0b0
+imagedeps="build-essential"
+hostdeps="xgcc xbinutils"
+deps="base"
+
+configure() {
+    CHOST=x86_64-frostyos prefix=${prefix} ${source_dir}/configure
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    make install DESTDIR="${dest_dir}"
+}

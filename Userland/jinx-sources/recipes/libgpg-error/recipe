@@ -1,0 +1,25 @@
+name=libgpg-error
+version=1.62
+revision=1
+tarball_url="https://www.gnupg.org/ftp/gcrypt/libgpg-error/libgpg-error-${version}.tar.gz"
+tarball_sha512=32c523838ea41a7c3c8c139d6571b77d588eaf718c3ae5245b6b005e3be717aa6f5ce85e97bd4ba5f475334fd58e6a21600299c7cc8955c6af6d0d237511483b
+source_hostdeps="automake autoconf pkgconfig libtool"
+imagedeps="gcc build-essential"
+hostdeps="xgcc xbinutils pkgconfig libtool"
+deps="mlibc"
+
+prepare() {
+    autoreconf -fiv
+}
+
+configure() {
+    ${source_dir}/configure --prefix=${prefix} --host=x86_64-frostyos --enable-shared --disable-static ac_cv_func_getdents64=no
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    make install DESTDIR=${dest_dir}
+}

@@ -15,16 +15,27 @@
 #define FBIO_WAITFORVSYNC   0x40044620 /* _IOW('F',0x20,__u32) */
 
 #define FB_TYPE_PACKED_PIXELS 0
+
 #define FB_VISUAL_TRUECOLOR   2
+#define FB_VISUAL_DIRECTCOLOR 4
+
 #define FB_ACCEL_NONE         0
 #define FB_ACTIVATE_NOW 0
 #define FB_ACTIVATE_TEST 2
 #define FB_ACTIVATE_MASK 15
+
 #define FB_VMODE_NONINTERLACED 0
 #define FB_VMODE_INTERLACED 1
+#define FB_VMODE_DOUBLE 2
+#define FB_VMODE_MASK 255
+
 #define FB_BLANK_UNBLANK 0   /* NORMAL=1, VSYNC_SUSPEND=2, HSYNC_SUSPEND=3, POWERDOWN=4 */
+
 #define FB_SYNC_HOR_HIGH_ACT 1
 #define FB_SYNC_VERT_HIGH_ACT 2
+#define FB_SYNC_EXT 4
+#define FB_SYNC_COMP_HIGH_ACT 8
+#define FB_SYNC_BROADCAST 16
 
 struct fb_bitfield { __u32 offset, length, msb_right; };
 

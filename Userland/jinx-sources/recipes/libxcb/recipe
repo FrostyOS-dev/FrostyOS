@@ -1,0 +1,25 @@
+name=libxcb
+version=1.17.0
+revision=1
+tarball_url="https://www.x.org/pub/individual/lib/libxcb-${version}.tar.xz"
+tarball_sha512=945b1f28e8b407a4d0ebf88c99ef3cbef763fd75e6eaa8e971946e44ce8dbe9b478c56ae85aaaadab7fdb25987e88570d9d4fb9ad2febd6d6bf21d644a0e10d0
+source_hostdeps="automake autoconf xorgproto xorg-util-macros libtool pkgconfig xtrans"
+imagedeps="python3 gcc"
+hostdeps="autoconf automake libtool pkgconfig xgcc xbinutils xorg-util-macros"
+deps="base libxau xorgproto xcb-proto"
+
+prepare() {
+    autoreconf -fiv
+}
+
+configure() {
+    ${source_dir}/configure --host=x86_64-frostyos --prefix=${prefix} --disable-static --with-sysroot=${sysroot}
+}
+
+build() {
+    make -j ${parallelism}
+}
+
+package() {
+    make install DESTDIR=${dest_dir}
+}

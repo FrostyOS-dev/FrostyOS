@@ -77,7 +77,7 @@ add_stage(mlibc
     RUN "${JINX} build mlibc-headers && ${JINX} install -f ${SYSROOT} mlibc-headers && ${JINX} build mlibc && ${JINX} install -f ${SYSROOT} mlibc && ${SCRIPTS}/mlibc_compile_commands.sh")
 
 # Stage 3: ported software
-set(PORTS agetty bash binutils coreutils findutils libxcrypt gcc ncurses shadow vim)
+set(PORTS agetty bash binutils coreutils findutils libxcrypt libxcb libx11 gcc ncurses pixman shadow vim xorg-server xf86-video-fbdev xkeyboard-config)
 list(JOIN PORTS " " PORTS_STR)
 add_stage(ports
     DEPENDS mlibc

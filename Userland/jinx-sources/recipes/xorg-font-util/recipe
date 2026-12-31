@@ -1,0 +1,26 @@
+name=xorg-font-util
+version=1.4.2
+revision=1
+tarball_url="https://www.x.org/pub/individual/font/font-util-${version}.tar.xz"
+tarball_sha512=3def5f08bcb30ec3e0008f648478ebe1f65127d03e821613de550e95247812751b4ff31383739ad120123b2f69c87d819c18d44d1edee2ca51075a3c031e3a6f
+source_hostdeps="automake autoconf libtool pkgconfig xorg-util-macros"
+imagedeps="gcc"
+hostdeps="xgcc xbinutils pkgconfig"
+deps="base xorgproto"
+
+prepare() {
+    sed -i 's/AC_PREREQ(\[2\.70\])/AC_PREREQ([2.69])/' configure.ac
+    autoreconf -fiv
+}
+
+configure() {
+    ${source_dir}/configure --prefix=${prefix} --host=x86_64-frostyos
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    make install DESTDIR=${dest_dir}
+}

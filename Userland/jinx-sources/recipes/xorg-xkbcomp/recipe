@@ -1,0 +1,20 @@
+name=xorg-xkbcomp
+version=1.5.0
+revision=1
+tarball_url="https://www.x.org/pub/individual/app/xkbcomp-${version}.tar.xz"
+tarball_sha512=d8ef4906261251e2600b3650660fbe88ed99a44694f1e59b433e0811f1ab5234c4f2f0b3647fa5372fb0f46b56eac60c0219a762bf1af0ab06226b63e4a6b081
+imagedeps="meson ninja-build gcc"
+hostdeps="xgcc xbinutils pkgconfig automake autoconf xorg-util-macros libtool"
+deps="base libxcb xcb-proto libxkbfile"
+
+configure() {
+    meson setup --cross-file=${base_dir}/frostyos.cross-file --prefix=${prefix} ${source_dir}
+}
+
+build() {
+    ninja
+}
+
+package() {
+    DESTDIR=${dest_dir} ninja install
+}

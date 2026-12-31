@@ -1,0 +1,26 @@
+name=libxfont2
+version=2.0.10
+revision=1
+tarball_url="https://www.x.org/pub/individual/lib/libXfont2-${version}.tar.xz"
+tarball_sha512=46ee0d4859cafd691b69936ad416d83e3867ea93aee05419fec15cbdabab42f3c9eccef12eb150cfcd8ced78a65f3dcd81532fae755d16e8b43ea82266f8a058
+source_hostdeps="autoconf automake libtool pkgconfig xorg-util-macros"
+imagedeps="meson ninja-build gcc"
+hostdeps="xgcc xbinutils pkgconfig"
+deps="base xorgproto freetype zlib xtrans libfontenc"
+
+prepare() {
+    sed -i 's/AC_PREREQ(\[2\.70\])/AC_PREREQ([2.69])/' configure.ac
+    autoreconf -fiv
+}
+
+configure() {
+    ${source_dir}/configure --prefix=${prefix} --host=x86_64-frostyos --disable-malloc0returnsnull
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    DESTDIR=${dest_dir} make install
+}

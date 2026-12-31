@@ -1,0 +1,20 @@
+name=xcb-proto
+version=1.17.0
+revision=1
+tarball_url="https://www.x.org/pub/individual/proto/xcb-proto-${version}.tar.xz"
+tarball_sha512=34c3795e5a48a66d89b72ee1777fb0bede489d5ec07018e6c9ef3c13bdd60b0358fc2c04a1f0ed0acb5b681aeeb92033db579036e4f5edd967fe56714c03acdf
+imagedeps="build-essential python3"
+hostdeps="xgcc xbinutils"
+deps="base"
+
+configure() {
+    PYTHON=python3 ${source_dir}/configure --host=x86_64-frostyos --prefix=${prefix}
+}
+
+build() {
+    make -j ${parallelism}
+}
+
+package() {
+    make install DESTDIR=${dest_dir}
+}

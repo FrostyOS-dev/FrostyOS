@@ -1,0 +1,25 @@
+name=xtrans
+version=1.6.0
+revision=1
+tarball_url="https://www.x.org/pub/individual/lib/xtrans-${version}.tar.xz"
+tarball_sha512=e0ac4a2df0eeacdf23cedd74fee063a8eea81d05c4c4c9a9a113b9b4238db7cacb3c831973ac647fe1a5b06426dcdf0b2f8be5ac27862700333269880e25725b
+source_hostdeps="autoconf automake libtool pkgconfig xorg-util-macros"
+imagedeps="meson ninja-build gcc"
+hostdeps="xgcc xbinutils pkgconfig xorg-util-macros"
+deps="base"
+
+prepare() {
+    autoreconf -fvi
+}
+
+configure() {
+    ${source_dir}/configure --prefix=${prefix} --host=x86_64-frostyos
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    DESTDIR=${dest_dir} make install
+}

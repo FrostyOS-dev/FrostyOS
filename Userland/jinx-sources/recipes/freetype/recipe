@@ -1,0 +1,26 @@
+name=freetype
+version=2.15.0
+revision=1
+tarball_url="https://download.savannah.gnu.org/releases/freetype/freetype-${version}.tar.xz"
+tarball_sha512=5c29e8ee1e5c83b10c51251fa171899ee6e65ff7638e58d774eae05e348c42df8363a7bb9de1894f96a66975bde361310edf418a33423aabba377d0a37a48b8e
+source_hostdeps="autoconf automake libtool pkgconfig"
+imagedeps="gcc build-essential"
+hostdeps="xgcc xbinutils pkgconfig"
+deps="base"
+
+prepare() {
+    ./autogen.sh
+    cp /usr/local/share/automake-*/config.sub builds/unix/
+}
+
+configure() {
+    ${source_dir}/configure --prefix=${prefix} --host=x86_64-frostyos --enable-shared --disable-static --with-harfbuzz=no
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    make install DESTDIR=${dest_dir}
+}

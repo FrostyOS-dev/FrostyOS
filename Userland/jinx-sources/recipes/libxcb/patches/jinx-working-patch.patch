@@ -1,0 +1,12 @@
+diff -ruN libxcb-clean/configure.ac libxcb-workdir/configure.ac
+--- libxcb-clean/configure.ac	2024-04-16 01:09:27.000000000 +1000
++++ libxcb-workdir/configure.ac	2026-12-17 20:22:27.891920843 +1000
+@@ -54,7 +54,7 @@
+ PKG_CHECK_MODULES(XCBPROTO, xcb-proto >= 1.17.0)
+ NEEDED="xau >= 0.99.2"
+ case $host_os in
+-linux*|darwin*|solaris*|dragonfly*|freebsd*|netbsd*) ;;
++linux*|darwin*|solaris*|dragonfly*|freebsd*|netbsd*|frostyos*) ;;
+      *) NEEDED="$NEEDED pthread-stubs" ;;
+ esac
+ PKG_CHECK_MODULES(NEEDED, $NEEDED)

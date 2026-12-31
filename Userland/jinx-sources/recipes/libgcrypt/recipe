@@ -1,0 +1,25 @@
+name=libgcrypt
+version=1.12.5
+revision=1
+tarball_url="https://www.gnupg.org/ftp/gcrypt/libgcrypt/libgcrypt-${version}.tar.gz"
+tarball_sha512=0661db307c9eb49154e0fe5e2a8206582b3d824c6df029b586029e47256bf8e96c39b262328aaba4670e154575e0de791cc92d078da7964bfa763e5b81ae06c3
+source_hostdeps="autoconf automake libtool pkgconfig"
+imagedeps="meson ninja-build build-essential"
+hostdeps="xgcc xbinutils pkgconfig libtool"
+deps="base libgpg-error"
+
+prepare() {
+    autoreconf -fiv
+}
+
+configure() {
+    ${source_dir}/configure --prefix=${prefix} --host=x86_64-frostyos --enable-shared --disable-doc --disable-dev-random --disable-asm GPGRT_CONFIG=${sysroot}${prefix}/bin/gpgrt-config
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    make install DESTDIR=${dest_dir}
+}

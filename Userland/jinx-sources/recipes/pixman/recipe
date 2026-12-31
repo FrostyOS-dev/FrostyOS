@@ -1,0 +1,20 @@
+name=pixman
+version=0.46.4
+revision=1
+tarball_url="https://www.cairographics.org/releases/pixman-${version}.tar.gz"
+tarball_sha512=10ddb88b51f5456c440d77a7b4230600b099e818378a9b55f715bbe5ec3d9f1e9da2124d28a2bd3377f1ab20af87e0ec4fa9dadaa20a2f1f880dd2dc7f27ca6c
+imagedeps="meson ninja-build gcc"
+hostdeps="xgcc xbinutils pkgconfig"
+deps="base"
+
+configure() {
+    meson setup --cross-file=${base_dir}/frostyos.cross-file --prefix=${prefix} ${source_dir}
+}
+
+build() {
+    ninja
+}
+
+package() {
+    DESTDIR=${dest_dir} ninja install
+}

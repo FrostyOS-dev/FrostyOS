@@ -1,0 +1,17 @@
+name=xorg-font-util
+revision=1
+from_source=xorg-font-util
+imagedeps="gcc build-essential"
+hostdeps="xgcc xbinutils pkgconfig xorg-util-macros xorgproto"
+
+configure() {
+    ${source_dir}/configure --prefix=${prefix}
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    make install DESTDIR=${dest_dir}
+}

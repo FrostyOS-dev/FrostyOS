@@ -1,0 +1,20 @@
+name=libxkbfile
+version=1.2.0
+revision=1
+tarball_url="https://www.x.org/pub/individual/lib/libxkbfile-${version}.tar.xz"
+tarball_sha512=772035b6bc1d692e8141e095fc2a8cf2ba7daed1d7148def862103160e0d7706f46865367befbbe4c777e7311b224d2cd4474f399d747b122dd395deac3e7cb7
+imagedeps="meson ninja-build gcc"
+hostdeps="xgcc xbinutils pkgconfig"
+deps="base xorgproto libx11"
+
+configure() {
+    meson setup --cross-file=${base_dir}/frostyos.cross-file --prefix=${prefix} ${source_dir}
+}
+
+build() {
+    ninja
+}
+
+package() {
+    DESTDIR=${dest_dir} ninja install
+}
