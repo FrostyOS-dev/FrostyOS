@@ -227,10 +227,14 @@ int DeviceManager::CreateSymlink(const char* name, DeviceInfo* target, mode_t mo
 
     FS::VNode* vnode = nullptr;
     int rc = FS::VFS_CreateSymlinkTo(".", name, target->rootVNode, relative, cwd == nullptr ? m_fs->GetRoot() : cwd, m_cred, mode, &vnode);
+    if (rc < 0)
+        return rc;
 
-    if (rc >= 0 && outVNode != nullptr)
+    if (outVNode != nullptr)
         *outVNode = static_cast<FS::DevTempFSVNode*>(vnode);
-    return rc;
+    else
+        FS::UnrefVNode(vnode);
+    return ESUCCESS;
 }
 
 int DeviceManager::CreateSubItem(const char* path, const CreateParams& params) {
