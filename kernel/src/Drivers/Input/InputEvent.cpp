@@ -15,6 +15,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+#include "EventDevice.hpp"
 #include "InputClient.hpp"
 #include "InputDevice.hpp"
 #include "InputEvent.hpp"
@@ -102,25 +103,19 @@ namespace Input {
     }
 
     int EventManager::FullInit() {
+        m_publishLock.Lock();
         int rc = g_DeviceManager->CreateRootDir("input", DEFAULT_DIR_MODE, &m_rootVNode);
+        m_publishLock.Unlock();
         if (rc < 0)
             return rc;
 
-        m_eventSources.lock();
-        m_eventSources.forEach([&](EventSourceID id, EventSource* s) -> bool {
-            if (s == nullptr)
-                return true;
-            s->dispatchLock.Lock();
-            int r = PublishSourceLocked(s);
-            s->dispatchLock.Unlock();
-            if (r < 0 && r != -EAGAIN) { // -EAGAIN: not ready yet, driver calls PublishEventSource later
-                rc = r;
-                return false;
-            }
-            return true;
-        });
-        m_eventSources.unlock();
-        return rc;
+        const uint64_t count = __atomic_load_n(&m_nextEventSourceID, __ATOMIC_ACQUIRE);
+        for (EventSourceID id = 0; id < count; id++) {
+            rc = PublishEventSource(id);
+            if (rc < 0 && rc != EAGAIN && rc != -ENODEV) // not ready yet, driver calls PublishEventSource later
+                return rc;
+        }
+        return 0;
     }
 
     EventSourceID EventManager::RegisterEventSource(EventSourceType type, InputDevice* device) {
@@ -146,9 +141,9 @@ namespace Input {
         EventSource* s = FindSource(id);
         if (s == nullptr)
             return -ENODEV;
-        s->dispatchLock.Lock();
+        m_publishLock.Lock();
         int rc = PublishSourceLocked(s);
-        s->dispatchLock.Unlock();
+        m_publishLock.Unlock();
         return rc;
     }
 
@@ -156,6 +151,8 @@ namespace Input {
         EventSource* s = FindSource(id);
         if (s == nullptr)
             return;
+
+        m_publishLock.Lock();
 
         s->dispatchLock.Lock();
         if (!s->dead) {
@@ -169,6 +166,9 @@ namespace Input {
             }
         }
         s->dispatchLock.Unlock();
+
+        UnpublishSourceLocked(s);
+        m_publishLock.Unlock();
     }
 
     InputDevice* EventManager::GetDevice(EventSourceID id, EventSourceType* type) {
@@ -319,12 +319,10 @@ namespace Input {
         s->dispatchLock.Unlock();
     }
 
-    int EventManager::SetClaim(InputClient* c, bool claim, Process* proc, const Credential& cred) {
+    int EventManager::SetClaim(InputClient* c, bool claim, Process* proc) {
         EventSource* s = c->m_source;
         if (s == nullptr)
             return -ENODEV;
-        if (claim && cred.euid != 0)
-            return -EPERM;
 
         s->dispatchLock.Lock();
         int rc = 0;
@@ -435,22 +433,71 @@ namespace Input {
     }
 
     int EventManager::PublishSourceLocked(EventSource* s) {
-        if (m_rootVNode == nullptr || s->dead || s->published || s->device == nullptr)
+        if (m_rootVNode == nullptr || s->published)
             return 0;
 
-        DeviceManager::DeviceInfo* info = s->device->GetInfo();
+        s->dispatchLock.Lock();
+        InputDevice* device = s->device;
+        s->dispatchLock.Unlock();
+        if (device == nullptr)
+            return 0;
+
+        DeviceManager::DeviceInfo* info = device->GetInfo();
         if (info == nullptr)
             return -EAGAIN;
 
-        char name[32];
-        int len = snprintf(name, sizeof(name), "input%lu", static_cast<uint64_t>(s->id));
-        if (len <= 0)
-            return -EINVAL;
+        int number = AllocateNodeNumberLocked();
+        if (number < 0)
+            return number;
 
-        int rc = g_DeviceManager->CreateSymlink(name, info, DEFAULT_SYMLINK_MODE, &s->vnode, m_rootVNode);
-        if (rc == 0)
-            s->published = true;
+        s->nodeNumber = number;
+        s->published = true;
+
+        char name[32];
+        snprintf(name, sizeof(name), "input%d", number);
+        int rc = g_DeviceManager->CreateSymlink(name, info, DEFAULT_SYMLINK_MODE, nullptr, m_rootVNode);
+        if (rc >= 0) {
+            EventDevice* eventDevice = new EventDevice(s->id, s->type);
+            if (eventDevice == nullptr)
+                rc = -ENOMEM;
+            else {
+                snprintf(name, sizeof(name), "event%d", number);
+                rc = g_DeviceManager->CreateDeviceNode(name, eventDevice, INPUT_DEVICE_NODE_MODE, m_rootVNode);
+                eventDevice->Release();
+            }
+        }
+
+        if (rc < 0)
+            UnpublishSourceLocked(s);
         return rc;
+    }
+
+    void EventManager::UnpublishSourceLocked(EventSource* s) {
+        if (!s->published)
+            return;
+
+        char name[32];
+        snprintf(name, sizeof(name), "event%d", s->nodeNumber);
+        int eventRC = g_DeviceManager->RemoveItem(name, m_rootVNode);
+        snprintf(name, sizeof(name), "input%d", s->nodeNumber);
+        int inputRC = g_DeviceManager->RemoveItem(name, m_rootVNode);
+
+        if ((eventRC >= 0 || eventRC == -ENOENT) && (inputRC >= 0 || inputRC == -ENOENT))
+            m_nodeNumbers[s->nodeNumber / 64] &= ~(1ULL << (s->nodeNumber % 64));
+
+        s->nodeNumber = -1;
+        s->published = false;
+    }
+
+    int EventManager::AllocateNodeNumberLocked() {
+        for (int i = 0; i < MAX_INPUT_NODES / 64; i++) {
+            if (m_nodeNumbers[i] == UINT64_MAX)
+                continue;
+            int bit = __builtin_ctzll(~m_nodeNumbers[i]);
+            m_nodeNumbers[i] |= 1ULL << bit;
+            return i * 64 + bit;
+        }
+        return -ENOMEM;
     }
 
     void EventManager::Dispatch(EventSource* s, const Frame& in) {

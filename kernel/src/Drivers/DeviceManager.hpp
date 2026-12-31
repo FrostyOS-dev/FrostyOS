@@ -86,6 +86,7 @@ public:
     int CreateRootDir(const char* name, mode_t mode = DEFAULT_DIR_MODE, FS::DevTempFSVNode** outVNode = nullptr);
 
     int CreateSymlink(const char* name, DeviceInfo* target, mode_t mode = DEFAULT_SYMLINK_MODE, FS::DevTempFSVNode** outVNode = nullptr, FS::DevTempFSVNode* cwd = nullptr, bool relative = true);
+    int CreateDeviceNode(const char* name, Device* dev, mode_t mode, FS::DevTempFSVNode* dir = nullptr, FS::DevTempFSVNode** outVNode = nullptr);
 
     // For the following 2 functions:
     // Path must be relative within the previously created root dir for the device.

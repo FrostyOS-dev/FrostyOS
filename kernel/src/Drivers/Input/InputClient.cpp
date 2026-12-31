@@ -17,9 +17,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "InputClient.hpp"
 #include "InputEvent.hpp"
-#include "spinlock.h"
 
 #include <errno.h>
+#include <spinlock.h>
 #include <string.h>
 
 #include <frostyos/input.h>
@@ -60,18 +60,23 @@ int InputClient::Read(void* out, size_t size, int flags, size_t* bytesRead) {
     if (size < sizeof(FOSI_Event))
         return -ERANGE;
 
-    size_t maxEvents = size / sizeof(FOSI_Event);
+    uint8_t* dst = static_cast<uint8_t*>(out);
+    return Drain(size / sizeof(FOSI_Event), flags, [&](const FOSI_Event& ev) {
+        memcpy(dst + *bytesRead, &ev, sizeof(FOSI_Event));
+        *bytesRead += sizeof(FOSI_Event);
+    });
+}
 
+int InputClient::Drain(size_t maxEvents, int flags, FunctionRef<void(const FOSI_Event&)> sink) {
     while (true) {
         spinlock_acquire_int(&m_qLock);
         size_t avail = m_head - m_tail;
         if (avail > 0) {
             size_t n = avail < maxEvents ? avail : maxEvents;
             for (size_t i = 0; i < n; i++)
-                memcpy(static_cast<uint8_t*>(out) + i * sizeof(FOSI_Event), &m_buf[(m_tail + i) & QUEUE_MASK], sizeof(FOSI_Event));
+                sink(m_buf[(m_tail + i) & QUEUE_MASK]);
             m_tail += n;
             spinlock_release_int(&m_qLock);
-            *bytesRead = n * sizeof(FOSI_Event);
             return ESUCCESS;
         }
         bool hangup = m_hangup;

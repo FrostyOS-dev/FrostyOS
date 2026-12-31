@@ -112,7 +112,9 @@ int InputDevice::IoctlFile(void* priv, size_t op, void* arg, int* result, Proces
         int value;
         if (!UserRead(arg, &value, sizeof(int), proc))
             return EFAULT;
-        int rc = Input::g_EventManager->SetClaim(client, value != 0, proc, cred);
+        if (value != 0 && cred.euid != 0)
+            return EPERM;
+        int rc = Input::g_EventManager->SetClaim(client, value != 0, proc);
         if (rc < 0)
             return -rc;
         *result = 0;

@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #ifndef _DRIVERS_INPUT_CLIENT_HPP
 #define _DRIVERS_INPUT_CLIENT_HPP
 
+#include <Function.hpp>
 #include <spinlock.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -39,6 +40,7 @@ public:
     InputClient& operator=(const InputClient&) = delete;
 
     int Read(void* out, size_t size, int flags, size_t* bytesRead);
+    int Drain(size_t maxEvents, int flags, FunctionRef<void(const FOSI_Event&)> sink);
 
     EventWaitQueue* GetWaitQueue() { return &m_waitQueue; }
     uint32_t PollReady(uint32_t events);

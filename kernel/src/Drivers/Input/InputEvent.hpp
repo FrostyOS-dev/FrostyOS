@@ -35,6 +35,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "Key.hpp"
 
 #define MAX_INPUT_FRAMES 256
+#define MAX_INPUT_NODES  256
 
 class InputDevice;
 class InputClient;
@@ -134,8 +135,9 @@ namespace Input {
         EventSourceID id;
         EventSourceType type;
         InputDevice* device;
-        FS::DevTempFSVNode* vnode = nullptr;
+
         bool published = false;
+        int nodeNumber = -1;
 
         Mutex dispatchLock;
         bool dead = false;
@@ -174,7 +176,7 @@ namespace Input {
 
         int AttachClient(EventSourceID id, InputClient* c);
         void DetachClient(InputClient* c);
-        int SetClaim(InputClient* c, bool claim, Process* proc, const Credential& cred);
+        int SetClaim(InputClient* c, bool claim, Process* proc); // permission checks are the responsibility of the caller
         int SetClientClock(InputClient* c, int clock);
         int GetKeyState(InputClient* c, FOSI_KeyState* out);
 
@@ -184,7 +186,10 @@ namespace Input {
 
     private:
         EventSource* FindSource(EventSourceID id);
+
         int PublishSourceLocked(EventSource* s);
+        void UnpublishSourceLocked(EventSource* s);
+        int AllocateNodeNumberLocked();
 
         void Dispatch(EventSource* s, const Frame& f);
         void RunListeners(EventSource* s, const Frame& f);
@@ -204,7 +209,9 @@ namespace Input {
 
         Thread* m_workerThread;
 
+        Mutex m_publishLock;
         FS::DevTempFSVNode* m_rootVNode;
+        uint64_t m_nodeNumbers[MAX_INPUT_NODES / 64] = {};
     };
 
     class FrameBuilder {

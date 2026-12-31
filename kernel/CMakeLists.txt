@@ -132,6 +132,7 @@ set(kernel_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/PS2/PS2Controller.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/PS2/PS2Keyboard.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/PS2/PS2Mouse.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/EventDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/InputClient.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/InputDevice.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Drivers/Input/InputEvent.cpp
