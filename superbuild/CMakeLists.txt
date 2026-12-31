@@ -61,8 +61,8 @@ add_custom_target(jinx_init DEPENDS ${JINX_BUILD}/.jinx-parameters)
 # kernel headers
 set(KHDR ${REPO}/kernel/headers)
 add_stage(kernel_headers_for_mlibc
-    WATCH ${KHDR}/asm
-    RUN "${CMAKE_COMMAND} -E copy_directory ${KHDR}/asm ${JS}/deps/mlibc/sysdeps/frostyos/include/asm")
+    WATCH ${KHDR}/asm ${KHDR}/linux
+    RUN "${CMAKE_COMMAND} -E copy_directory ${KHDR}/asm ${JS}/deps/mlibc/sysdeps/frostyos/include/asm && ${CMAKE_COMMAND} -E copy_directory ${KHDR}/linux ${JS}/deps/mlibc/sysdeps/frostyos/include/linux")
 
 # Stage 1: cross binutils + gcc + libstdc++
 add_stage(toolchain
