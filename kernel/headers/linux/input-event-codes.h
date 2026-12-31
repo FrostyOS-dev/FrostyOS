@@ -137,4 +137,15 @@
 /* ABS_MT_TOOL_TYPE values */
 #define MT_TOOL_MAX 0xf
 
+#define KEY_F20             190
+#define KEY_F21             191
+#define KEY_F22             192
+#define KEY_F23             193
+#define KEY_MICMUTE         248
+#define KEY_TOUCHPAD_TOGGLE 0x212
+#define KEY_TOUCHPAD_ON     0x213
+#define KEY_TOUCHPAD_OFF    0x214
+#define ABS_MT_PRESSURE     0x3a
+#define ABS_MT_DISTANCE     0x3b
+
 #endif /* _LINUX_INPUT_EVENT_CODES_H */
