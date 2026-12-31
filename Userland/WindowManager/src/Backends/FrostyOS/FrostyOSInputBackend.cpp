@@ -20,12 +20,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "../InputDevice.hpp"
 
 #include <algorithm>
-#include <cerrno>
+#include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <memory>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 
 #include <frostyos/input.h>
@@ -158,7 +159,7 @@ namespace WM {
             return false;
         std::vector<std::string> names;
         while (dirent* e = readdir(d)) {
-            if (e->d_name[0] != '.')
+            if (strncmp(e->d_name, "input", 5) == 0 && isdigit((unsigned char)e->d_name[5]))
                 names.push_back(e->d_name);
         }
         closedir(d);

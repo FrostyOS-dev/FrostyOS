@@ -443,7 +443,7 @@ namespace Input {
             return -EAGAIN;
 
         char name[32];
-        int len = snprintf(name, sizeof(name), "event%lu", static_cast<uint64_t>(s->id));
+        int len = snprintf(name, sizeof(name), "input%lu", static_cast<uint64_t>(s->id));
         if (len <= 0)
             return -EINVAL;
 
