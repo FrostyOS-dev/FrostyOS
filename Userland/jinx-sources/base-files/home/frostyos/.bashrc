@@ -16,5 +16,5 @@ alias labc='ls -lap' #alphabetical sort
 alias lf="ls -l | egrep -v '^d'" # files only
 alias ldir="ls -l | egrep '^d'" # directories only
 
-export PATH=$PATH:"$HOME/.local/bin"
+export PATH=/data/bin:"$HOME/.local/bin"
 export PS1='\u@\h:\w$ '

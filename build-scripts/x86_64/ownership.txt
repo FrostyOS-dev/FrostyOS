@@ -1,2 +1,2 @@
-# path          uid   gid
-home/frosty515  1000  1000
+# path         uid   gid
+home/frostyos  1000  1000

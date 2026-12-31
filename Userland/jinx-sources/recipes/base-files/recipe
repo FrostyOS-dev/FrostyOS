@@ -1,8 +1,18 @@
 name=base-files
 version=1.0
-revision=1
+revision=2
 source_dir="base-files"
 
 package() {
     cp -rv ${source_dir}/* ${dest_dir}/
+    install -v -m755 -d ${dest_dir}/bin
+    install -v -m755 -d ${dest_dir}/dev
+    install -v -m755 -d ${dest_dir}/run
+    install -v -m1777 -d ${dest_dir}/tmp
+    install -v -m755 -d ${dest_dir}/var/log
+
+    ln -s /data/bin/sh ${dest_dir}/bin/sh
+
+    # xbps doesn't package directories, only files
+    find "${dest_dir}" -mindepth 1 -type d -empty -exec touch '{}/.keep' \;
 }

@@ -22,6 +22,9 @@ touch "$pending"
 
 changed=$(rsync -aHi "$@" "$rootfs"/ | grep '^[>c<*]' || true)
 
+[ ! -d "$rootfs/root" ] || chmod 750 "$rootfs/root"
+[ ! -d "$rootfs/tmp" ] || chmod 1777 "$rootfs/tmp"
+
 manifest=$(cd "$(dirname "$0")" && pwd)/x86_64/ownership.txt
 
 tar_file=$boot/FrostyOS/initramfs.tar
