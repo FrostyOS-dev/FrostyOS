@@ -286,14 +286,19 @@ namespace FS {
         if (rc < 0)
             return rc;
 
+        if (vnode == g_rootVFS->GetRoot()) {
+            UnrefVNode(vnode);
+            return -EINVAL;
+        }
+
         vnode->Lock();
 
         VAttr attr;
         rc = vnode->GetAttr(&attr);
-        if (rc < 0 || attr.type != VType::DIR || vnode->HasChildren()) {
+        if (rc < 0 || attr.type != VType::DIR) {
             vnode->Unlock();
             UnrefVNode(vnode);
-            return rc < 0 ? rc : (attr.type != VType::DIR ? -ENOTDIR : -ENOTEMPTY);
+            return rc < 0 ? rc : -ENOTDIR;
         }
 
         VFS* vfs = nullptr;
