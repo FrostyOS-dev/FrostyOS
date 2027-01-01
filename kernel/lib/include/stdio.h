@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2022-2026  Frosty515
+Copyright (©) 2022-2027  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -21,19 +21,16 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <stdarg.h>
 #include <stddef.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 #define stdin 0L
 #define stdout 1L
 #define stderr 2L
 #define stddebug 3L
 
-#define SEEK_SET 0
-// FIXME: implement SEEK_CUR and SEEK_END
-
 #define EOF (-1)
+
+#ifdef __cplusplus
+extern "C" {
+#endif
 
 typedef long fd_t;
 
@@ -74,14 +71,12 @@ int fseek(const fd_t file, long int offset, int origin);
 
 void rewind(const fd_t file);
 
-// Non ISO C functions
-
-size_t fgetsize(const fd_t file);
-
-void stdio_force_unlock();
-
 #ifdef __cplusplus
 }
 #endif
+
+// Non ISO C functions
+
+void stdio_force_unlock();
 
 #endif /* _STDIO_H */
