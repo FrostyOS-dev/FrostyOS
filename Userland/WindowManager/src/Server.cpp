@@ -352,7 +352,7 @@ namespace WM {
             Obj o(Type::Window);
             o.window = w;
             c.objects.emplace(b.newID, std::move(o));
-            bands.Add(w.get(), Band::Floating);
+            bands.Add(w.get(), w->target.band);
             return;
         }
         case P::Display::CreateLayerWindow: {
@@ -389,13 +389,14 @@ namespace WM {
             w->id = b.newID;
             w->role = Role::Layer;
             w->layer = spec;
-            w->sizeSource = SizeSource::Assigned;
+            w->target.band = BandForKind(spec.kind);
+            w->target.size = SizeSource::Assigned;
             w->output = home;
 
             Obj o(Type::Window);
             o.window = w;
             c.objects.emplace(b.newID, std::move(o));
-            bands.Add(w.get(), BandForKind(spec.kind));
+            bands.Add(w.get(), w->target.band);
             MarkLayoutDirty(w->output);
             return;
         }
@@ -512,20 +513,21 @@ namespace WM {
             if (w.current && w.current != w.pending && w.current->alive)
                 w.owner->Send(w.current->id, P::Buffer::Release);
             mapStateChanged = (w.current == nullptr) != (w.pending == nullptr);
+            bool resized = w.current != nullptr && w.pending != nullptr && (w.current->width != w.pending->width || w.current->height != w.pending->height);
             w.current = w.pending;
             w.pendingAttach = false;
 
             if (w.current != nullptr && w.role == Role::Normal) {
                 if (!w.placed)
                     PlaceNewWindow(w);
-                else if (w.sizeSource == SizeSource::Buffer)
+                else if (w.target.size == SizeSource::Buffer)
                     FollowBuffer(w);
+                ApplyTarget(w);
             }
 
-            Rect nr = w.GetRect();
-            if (old != nr) {
+            if (mapStateChanged || resized) {
                 AddDamage(old);
-                AddDamage(nr);
+                AddDamage(w.GetRect());
             }
         }
 
@@ -832,7 +834,7 @@ namespace WM {
 
         for (size_t i = 0; i < wins.size(); i++) {
             WindowObj& w = *wins[i];
-            if (w.placed && w.sizeSource == SizeSource::Assigned && w.frame == frames[i])
+            if (w.placed && w.target.frame == frames[i])
                 continue;
             AssignFrame(w, frames[i], 0);
         }
@@ -857,44 +859,45 @@ namespace WM {
         w.output = OutputAt(px, py);
         const Rect& out = outputs[w.output].usable;
 
-        w.insets = ResolveInsets(w);
-        int fw = (int)w.current->width + w.insets.left + w.insets.right;
-        int fh = (int)w.current->height + w.insets.top + w.insets.bottom;
+        Placement& t = w.target;
+        t.insets = ResolveInsets(w);
+        int fw = (int)w.current->width + t.insets.left + t.insets.right;
+        int fh = (int)w.current->height + t.insets.top + t.insets.bottom;
 
         int x = std::max(out.x0, std::min((int)std::lround(px) - fw / 2, out.x1 - fw));
         int y = std::max(out.y0, std::min((int)std::lround(py) - fh / 2, out.y1 - fh));
-        w.frame = {x, y, x + fw, y + fh};
+        t.frame = {x, y, x + fw, y + fh};
         w.placed = true;
     }
 
     void Server::FollowBuffer(WindowObj& w) {
         if (!w.current)
             return;
-        w.insets = ResolveInsets(w);
-        w.frame.x1 = w.frame.x0 + (int)w.current->width + w.insets.left + w.insets.right;
-        w.frame.y1 = w.frame.y0 + (int)w.current->height + w.insets.top + w.insets.bottom;
+        Placement& t = w.target;
+        t.insets = ResolveInsets(w);
+        t.frame.x1 = t.frame.x0 + (int)w.current->width + t.insets.left + t.insets.right;
+        t.frame.y1 = t.frame.y0 + (int)w.current->height + t.insets.top + t.insets.bottom;
     }
 
     void Server::AssignFrame(WindowObj& w, const Rect& frame, uint32_t flags) {
-        Rect old = w.GetRect();
-        w.insets = ResolveInsets(w);
-        w.sizeSource = SizeSource::Assigned;
-        w.frame = frame;
+        w.target.frame = frame;
+        w.target.insets = ResolveInsets(w);
+        w.target.flags = flags;
+        w.target.size = SizeSource::Assigned;
         w.placed = true;
-        AddDamage(old);
-        AddDamage(w.GetRect());
 
-        Rect content = w.Content();
+        Rect content = w.target.Content();
         SendConfigure(w, std::max(1, content.Width()), std::max(1, content.Height()), flags);
+        ApplyTarget(w);
     }
 
     void Server::ReleaseSize(WindowObj& w, uint32_t flags) {
-        Rect old = w.GetRect();
-        w.sizeSource = SizeSource::Buffer;
+        w.target.flags = flags;
+        w.target.size = SizeSource::Buffer;
         FollowBuffer(w);
-        AddDamage(old);
-        AddDamage(w.GetRect());
+
         SendConfigure(w, 0, 0, flags);
+        ApplyTarget(w);
     }
 
     void Server::SendConfigure(WindowObj& w, int width, int height, uint32_t flags) {
@@ -910,6 +913,16 @@ namespace WM {
         if (w.configures.size() > 16)
             w.configures.erase(w.configures.begin());
         SendTo(&w, P::Window::Configure, P::Configure{p.serial, (uint32_t)width, (uint32_t)height, flags});
+    }
+
+    void Server::ApplyTarget(WindowObj& w) {
+        if (w.shown == w.target)
+            return;
+        AddDamage(w.GetRect());
+        if (w.shown.band != w.target.band)
+            bands.Add(&w, w.target.band);
+        w.shown = w.target;
+        AddDamage(w.GetRect());
     }
 
     size_t Server::OutputAt(double x, double y) const {

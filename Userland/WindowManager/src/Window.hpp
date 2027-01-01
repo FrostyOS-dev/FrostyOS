@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2026  Frosty515
+Copyright (©) 2026-2027  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -51,6 +51,20 @@ namespace WM {
         Layer
     };
 
+    struct Placement {
+        Rect frame;
+        Insets insets;
+        Band band = Band::Floating;
+        uint32_t flags = 0;
+        SizeSource size = SizeSource::Buffer;
+
+        bool operator==(const Placement&) const = default;
+
+        Rect Content() const {
+            return {frame.x0 + insets.left, frame.y0 + insets.top, frame.x1 - insets.right, frame.y1 - insets.bottom};
+        }
+    };
+
     struct PendingConfigure {
         uint32_t serial;
         int width, height;
@@ -63,14 +77,12 @@ namespace WM {
         Client* owner = nullptr;
         uint32_t id = 0;
 
-        Rect frame;
-        Insets insets;
-        SizeSource sizeSource = SizeSource::Buffer;
+        Placement target;
+        Placement shown;
         bool placed = false;
         size_t output = 0; // home output, index into Server::outputs
 
         Role role = Role::Normal;
-        Band band = Band::Floating;
         LayerSpec layer;
         LayerSpec pendingLayer;
         bool hasPendingLayer = false;
@@ -90,21 +102,21 @@ namespace WM {
         std::bitset<KeyCount> keysSent;
 
         Rect Content() const {
-            return {frame.x0 + insets.left, frame.y0 + insets.top, frame.x1 - insets.right, frame.y1 - insets.bottom};
+            return shown.Content();
         }
 
         Rect GetRect() const {
             if (!current)
-                return {frame.x0, frame.y0, frame.x0, frame.y0};
-            return frame;
+                return {shown.frame.x0, shown.frame.y0, shown.frame.x0, shown.frame.y0};
+            return shown.frame;
         }
 
         double LocalX(double gx) const {
-            return gx - (frame.x0 + insets.left);
+            return gx - (shown.frame.x0 + shown.insets.left);
         }
 
         double LocalY(double gy) const {
-            return gy - (frame.y0 + insets.top);
+            return gy - (shown.frame.y0 + shown.insets.top);
         }
     };
 }

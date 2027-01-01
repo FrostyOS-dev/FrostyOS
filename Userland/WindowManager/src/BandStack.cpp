@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2026  Frosty515
+Copyright (©) 2026-2027  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -25,12 +25,12 @@ namespace WM {
     void BandStack::Add(WindowObj* win, Band b) {
         if (Contains(win))
             Remove(win);
-        win->band = b;
+        win->shown.band = b;
         m_windows[static_cast<size_t>(b)].push_back(win);
     }
 
     void BandStack::Remove(WindowObj* win) {
-        auto& own = m_windows[static_cast<size_t>(win->band)];
+        auto& own = m_windows[static_cast<size_t>(win->shown.band)];
         auto it = std::find(own.begin(), own.end(), win);
         if (it != own.end()) {
             own.erase(it);
@@ -41,9 +41,9 @@ namespace WM {
     }
 
     bool BandStack::Raise(WindowObj* win) {
-        if (!GetBandInfo(win->band).raisable)
+        if (!GetBandInfo(win->shown.band).raisable)
             return false;
-        auto& v = m_windows[static_cast<size_t>(win->band)];
+        auto& v = m_windows[static_cast<size_t>(win->shown.band)];
         auto it = std::find(v.begin(), v.end(), win);
         if (it == v.end() || it + 1 == v.end())
             return false;

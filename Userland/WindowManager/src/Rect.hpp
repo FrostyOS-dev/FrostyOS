@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2026  Frosty515
+Copyright (©) 2026-2027  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -60,7 +60,10 @@ namespace WM {
         bool operator==(const Rect&) const = default;
     };
 
-    struct Insets { int left = 0, top = 0, right = 0, bottom = 0; };
+    struct Insets {
+        int left = 0, top = 0, right = 0, bottom = 0;
+        bool operator==(const Insets&) const = default;
+    };
 }
 
 #endif /* _WM_RECT_HPP */

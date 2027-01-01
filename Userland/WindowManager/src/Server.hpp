@@ -161,6 +161,7 @@ namespace WM {
         void AssignFrame(WindowObj& w, const Rect& frame, uint32_t flags);
         void ReleaseSize(WindowObj& w, uint32_t flags);
         void SendConfigure(WindowObj& w, int width, int height, uint32_t flags);
+        void ApplyTarget(WindowObj& w);
         size_t OutputAt(double x, double y) const;
 
         template <typename T>
