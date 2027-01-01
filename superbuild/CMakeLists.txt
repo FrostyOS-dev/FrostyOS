@@ -1,4 +1,4 @@
-# Copyright (©) 2026  Frosty515
+# Copyright (©) 2026-2027  Frosty515
 
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -77,7 +77,7 @@ add_stage(mlibc
     RUN "${JINX} build mlibc-headers && ${JINX} install -f ${SYSROOT} mlibc-headers && ${JINX} build mlibc && ${JINX} install -f ${SYSROOT} mlibc && ${SCRIPTS}/mlibc_compile_commands.sh")
 
 # Stage 3: ported software
-set(PORTS agetty bash binutils coreutils findutils libxcrypt libxcb libx11 gcc ncurses pixman shadow vim xorg-server xf86-video-fbdev xf86-input-evdev xkeyboard-config)
+set(PORTS agetty bash binutils coreutils findutils libxcrypt libxcb libx11 gcc ncurses pixman shadow vim xorg-server xf86-video-fbdev xf86-input-evdev xkeyboard-config xterm)
 list(JOIN PORTS " " PORTS_STR)
 add_stage(ports
     DEPENDS mlibc

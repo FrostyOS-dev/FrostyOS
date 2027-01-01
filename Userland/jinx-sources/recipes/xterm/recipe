@@ -1,0 +1,20 @@
+name=xterm
+version=415
+revision=1
+tarball_url="https://invisible-mirror.net/archives/xterm/xterm-${version}.tgz"
+tarball_sha512=b7d0b384d7440a89268596803d2f995ee73fc53c3f8a9489dc0c15acb8b6670af7ae7ffc3c2878ddd4e92504a9cf0bbea940b2cc5635f8ef2da6d22b160dc18f
+imagedeps="build-essential"
+hostdeps="xgcc xbinutils pkgconfig libtool"
+deps="base libx11 libxaw ncurses freetype"
+
+configure() {
+    ${source_dir}/configure --host=x86_64-frostyos --prefix=${prefix} --disable-tcap-fkeys --disable-tcap-query --enable-256-color
+}
+
+build() {
+    make -j ${parallelism} SHLIB_LIBS="-ltinfo"
+}
+
+package() {
+    make install DESTDIR=${dest_dir}
+}

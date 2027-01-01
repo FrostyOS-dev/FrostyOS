@@ -1,0 +1,25 @@
+name=libsm
+version=1.2.6
+revision=1
+tarball_url="https://www.x.org/pub/individual/lib/libSM-${version}.tar.xz"
+tarball_sha512=e544a1dc49a03390f76af35837bfd01f749b806d88d3ee806f20311c47ff53d0aeea4744feb875958031b17d50b57a89dcc41d81241c09333c88b268c44653a7
+source_hostdeps="autoconf automake libtool pkgconfig xorg-util-macros"
+imagedeps="meson build-essential"
+hostdeps="xgcc xbinutils pkgconfig"
+deps="base xorgproto libx11 libice"
+
+prepare() {
+    autoreconf -fiv
+}
+
+configure() {
+    ${source_dir}/configure --prefix=${prefix} --host=x86_64-frostyos --enable-shared --disable-static
+}
+
+build() {
+    make -j${parallelism}
+}
+
+package() {
+    make DESTDIR=${dest_dir} install
+}
