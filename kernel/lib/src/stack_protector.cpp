@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2023-2024  Frosty515
+Copyright (©) 2023-2027  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -24,10 +24,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 extern "C" {
 
-uintptr_t __stack_chk_guard = STACK_CHK_GUARD;
+[[gnu::used]] uintptr_t __stack_chk_guard = STACK_CHK_GUARD;
 
-[[noreturn]] void __stack_chk_fail(void) {
+[[noreturn, gnu::used]] void __stack_chk_fail(void) {
     PANIC("Stack smashing detected");
 }
 
-} /* extern "C" */
+} // extern "C"
