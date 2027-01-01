@@ -1,4 +1,4 @@
-# Copyright (©) 2026  Frosty515
+# Copyright (©) 2026-2027  Frosty515
 
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -25,6 +25,9 @@ set(window_manager_sources
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Keys.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/LayerArranger.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/PixelFormat.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/PoolAccess.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Region.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/Renderer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Seat.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/Server.cpp
 )

@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2026  Frosty515
+Copyright (©) 2026-2027  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -19,6 +19,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "Cursor.hpp"
 #include "Keys.hpp"
 #include "LayerArranger.hpp"
+#include "PoolAccess.hpp"
+#include "Renderer.hpp"
 #include "Server.hpp"
 #include "Window.hpp"
 
@@ -37,9 +39,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include <sys/poll.h>
 #include <sys/signal.h>
-
-#define BACKGROUND_COLOUR 0xFF203040u
-#define LETTERBOX_COLOUR  0xFF0A0A0Au // shown when a window's content is bigger than the buffer from the client
 
 namespace WM {
     static volatile sig_atomic_t g_quit = 0;
@@ -90,8 +89,8 @@ namespace WM {
             o.display = &d;
             o.rect = {x, 0, x + (int)m.width, (int)m.height};
             o.usable = o.rect;
-            o.back.assign((size_t)m.width * m.height, BACKGROUND_COLOUR);
-            o.damage = o.rect;
+            o.back.resize((size_t)m.width * m.height);
+            o.damage.Add(o.rect);
             outputs.push_back(std::move(o));
 
             x += (int)m.width;
@@ -116,6 +115,9 @@ namespace WM {
         sa.sa_handler = OnSignal;
         sigaction(SIGINT, &sa, nullptr);
         sigaction(SIGTERM, &sa, nullptr);
+
+        if (!PoolAccess::InstallHandler())
+            perror("WindowManager: cannot handle SIGBUS, a misbehaving client could crash us");
 
         uint64_t nextFrame = 0;
         uint64_t deadlineMS = timeoutSeconds > 0 ? NowMS() + (uint64_t)timeoutSeconds * 1000 : 0;
@@ -567,24 +569,20 @@ namespace WM {
         w.commits++;
     }
 
-    static inline uint32_t BlendPreMul(uint32_t s, uint32_t d) {
-        uint32_t a = s >> 24;
-        if (a == 255)
-            return s;
-        if (a == 0)
-            return d;
-        uint32_t ia = 255 - a;
-        auto ch = [&](int sh) {
-            uint32_t v = ((s >> sh) & 255) + (((d >> sh) & 255) * ia + 127) / 255;
-            return v > 255 ? 255u : v;
-        };
-        return 0xFF000000 | ch(16) << 16 | ch(8) << 8 | ch(0);
-    }
-
     void Server::Repaint() {
         frameScheduled = false;
+
+        const CursorImage cursor{cursorRect, cursorPixels.data()};
+        std::vector<WindowObj*> broken;
         for (Output& o : outputs)
-            RepaintOutput(o);
+            renderer.Paint(o, bands, seat != nullptr ? &cursor : nullptr, broken);
+
+        for (WindowObj* w : broken) {
+            if (w->owner->dead)
+                continue;
+            fprintf(stderr, "WindowManager: client %d shrank its shared memory, disconnecting it\n", (int)w->owner->pid);
+            w->owner->Error(w->id, P::BadPool);
+        }
 
         uint32_t t = (uint32_t)NowMS();
         bands.ForEachBottomUp([&](WindowObj* w) {
@@ -593,71 +591,6 @@ namespace WM {
                 w->owner->Send(w->id, P::Window::FrameDone, P::FrameDone{t});
             }
         });
-    }
-
-    void Server::RepaintOutput(Output& o) {
-        Rect d = o.damage;
-        o.damage = {};
-        frameScheduled = false;
-        if (d.Empty())
-            return;
-
-        const size_t stride = (size_t)o.rect.Width();
-        auto row = [&](int y, int x) {
-            return &o.back[(size_t)(y - o.rect.y0) * stride + (x - o.rect.x0)];
-        };
-
-        for (int y = d.y0; y < d.y1; y++)
-            std::fill_n(row(y, d.x0), d.x1 - d.x0, BACKGROUND_COLOUR);
-
-        bands.ForEachBottomUp([&](WindowObj* w) {
-            if (!w->current)
-                return;
-
-            Rect content = w->Content();
-            Rect r = w->GetRect().Interset(d);
-            if (r.Empty())
-                return;
-
-            const BufferObj& b = *w->current;
-            const uint8_t* base = b.pool->Data() + b.offset;
-            bool opaque = b.format == P::XRGB8888;
-
-            Rect bufRect{content.x0, content.y0, content.x0 + (int)b.width, content.y0 + (int)b.height};
-            Rect covered = bufRect.Interset(r);
-
-            auto letterbox = [&](int y, int xa, int xb) {
-                if (xb > xa)
-                    std::fill_n(row(y, xa), xb - xa, LETTERBOX_COLOUR);
-            };
-
-            for (int y = r.y0; y < r.y1; y++) {
-                if (covered.Empty() || y < covered.y0 || y >= covered.y1) {
-                    letterbox(y, r.x0, r.x1);
-                    continue;
-                }
-                letterbox(y, r.x0, covered.x0);
-                const uint32_t* src = (const uint32_t*)(base + (size_t)(y - content.y0) * b.stride) + (covered.x0 - content.x0);
-                uint32_t* dst = row(y, covered.x0);
-                for (int x = 0; x < covered.Width(); x++)
-                    dst[x] = opaque ? (src[x] | 0xFF000000) : BlendPreMul(src[x], dst[x]);
-                letterbox(y, covered.x1, r.x1);
-            }
-        });
-
-        if (seat != nullptr) {
-            Rect cr = cursorRect.Interset(d);
-            for (int y = cr.y0; y < cr.y1; y++) {
-                for (int x = cr.x0; x < cr.x1; x++) {
-                    uint32_t px = cursorPixels[(size_t)(y - cursorRect.y0) * CursorWidth + (x - cursorRect.x0)];
-                    uint32_t* dst = row(y, x);
-                    *dst = BlendPreMul(px, *dst);
-                }
-            }
-        }
-
-        // Back buffer -> screen
-        o.display->Present(o.back.data(), stride, d.Moved(-o.rect.x0, -o.rect.y0));
     }
 
     void Server::DropWindows(Client& c) {

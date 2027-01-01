@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2026  Frosty515
+Copyright (©) 2026-2027  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -35,7 +35,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "InputConfig.hpp"
 #include "InputManager.hpp"
 #include "LayerPolicy.hpp"
+#include "Output.hpp"
 #include "Rect.hpp"
+#include "Renderer.hpp"
 #include "Seat.hpp"
 #include "Window.hpp"
 
@@ -59,15 +61,6 @@ namespace WM {
         std::shared_ptr<SharedMemory> pool;
         std::shared_ptr<BufferObj> buffer;
         std::shared_ptr<WindowObj> window;
-    };
-
-    struct Output {
-        VideoDisplay* display = nullptr;
-        Rect rect;
-        Rect usable;
-        bool layoutDirty = true;
-        std::vector<uint32_t> back;
-        Rect damage;
     };
 
     struct Client {
@@ -134,7 +127,6 @@ namespace WM {
             return frameScheduled || std::any_of(outputs.begin(), outputs.end(), [](const Output& o) { return !o.damage.Empty(); });
         }
         void Repaint();
-        void RepaintOutput(Output& o);
         void DropWindows(Client& c);
         void RemoveWindow(WindowObj* w, bool settle = true);
         void SettleFocus();
@@ -182,6 +174,7 @@ namespace WM {
 
         BandStack bands;
         std::vector<Output> outputs;
+        Renderer renderer;
         bool frameScheduled = false;
         uint64_t frameIntervalMS = 16;
 
