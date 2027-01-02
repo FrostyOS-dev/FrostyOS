@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2025-2026  Frosty515
+Copyright (©) 2025-2027  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -19,7 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #define _THREAD_LIST_HPP
 
 #include <Function.hpp>
-#include <spinlock.h>
+#include <Spinlock.hpp>
 #include <stdint.h>
 
 class Thread;

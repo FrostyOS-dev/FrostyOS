@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2025-2026  Frosty515
+Copyright (©) 2025-2027  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -21,8 +21,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include <DataStructures/LinkedList.hpp>
 
 #include <bit>
-#include <cstdint>
-#include <spinlock.h>
+#include <Spinlock.hpp>
+#include <stdint.h>
 #include <util.h>
 
 VMRegionAllocator::VMRegionAllocator() : m_start(UINT64_MAX), m_end(0), m_allPagesTree(true), m_freePagesTree(true), m_freePageCount(0), m_usedPageCount(0), m_reservedPageCount(0), m_totalPageCount(0), m_lock() {

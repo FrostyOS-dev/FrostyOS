@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2026  Frosty515
+Copyright (©) 2026-2027  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -20,7 +20,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #include "../VFS.hpp"
 
-#include <spinlock.h>
 #include <stdint.h>
 #include <string.h>
 #include <util.h>

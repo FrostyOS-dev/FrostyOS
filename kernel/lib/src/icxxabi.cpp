@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2024-2026  Frosty515
+Copyright (©) 2024-2027  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -16,7 +16,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
 #include <icxxabi.h>
-#include <spinlock.h>
 
 #include <HAL/HAL.hpp>
 

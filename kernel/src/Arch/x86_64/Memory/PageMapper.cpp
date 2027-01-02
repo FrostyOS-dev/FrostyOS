@@ -1,5 +1,5 @@
 /*
-Copyright (©) 2026  Frosty515
+Copyright (©) 2026-2027  Frosty515
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -26,7 +26,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #include "../CPUTable.hpp"
 #include "../Processor.hpp"
 
-#include <spinlock.h>
+#include <Spinlock.hpp>
 #include <util.h>
 
 #include <HAL/Processor.hpp>
